@@ -12,9 +12,9 @@ Mientras tanto, lo que el enunciado exige de un LLM evaluador es más acotado: i
 
 **1. Lo determinista primero.** Todo lo que se puede verificar con código se verifica con código: conformidad con el contrato, decisión, contexto extraído, viabilidad, citas. El juez LLM queda para la prosa.
 
-**2. Un juez obligatorio.** La capa semántica obligatoria es el juez propio de `eval/judge/`: cinco criterios con veredicto `si`/`no`/`na`, prompt y rúbrica versionados, y un set de calibración. El modelo se inyecta como una función, así que elegirlo no toca código.
+**2. Un juez obligatorio.** La capa semántica obligatoria es el juez propio de `eval/judge/`: cinco criterios con veredicto `yes`/`no`/`na`, prompt y rúbrica versionados, y un set de calibración. El modelo se inyecta como una función, así que elegirlo no toca código.
 
-**3. Ningún juez sin calibrar.** Antes de reportar un veredicto del juez, se corre contra el set de calibración y se registra una revisión manual en `eval/judge/revision_manual.md`.
+**3. Ningún juez sin calibrar.** Antes de reportar un veredicto del juez, se corre contra el set de calibración y se registra una revisión manual en `eval/judge/manual_review.md`.
 
 **4. RAGAS y DeepEval son extensión.** `eval/metrics/backends.py` arma sus entradas desde el trace, así que sumarlos después es un adaptador. La comparación entre backends informa la diferencia absoluta media; la correlación solo a partir de 10 casos.
 

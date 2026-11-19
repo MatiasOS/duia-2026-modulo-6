@@ -22,14 +22,14 @@ GLOSSARY.md              vocabulario compartido (dominio + evaluación)
 docs/CONTRACT.md         contrato agente ↔ evaluación (interfaz, caso, trace)
 docs/TRAZABILIDAD.md     requisito del enunciado → check → evidencia → dueño
 docs/adr/                decisiones de arquitectura (ADRs)
-data/                    seed determinista: catálogo, guías, perfiles, popularidad
+data/                    seed determinista: catalog, guides, profiles, popularity
 src/                     implementación del agente (a completar)
 eval/
   contract.py            realización en código del contrato
   harness.py             reproduce un caso turno a turno contra un asistente
   seed.py                carga data/
   oracle.py              viabilidad desde el seed + contexto de referencia
-  fixtures/casos.json    los 5 casos del benchmark con su resultado esperado
+  fixtures/cases.json    los 5 casos del benchmark con su resultado esperado
   metrics/conformance.py invariantes del contrato (sin ground truth)
   metrics/deterministic.py   checks por caso, NDCG, τ de Kendall, MRR, fairness
   metrics/latency.py     tiempos por etapa y por turno
@@ -37,7 +37,7 @@ eval/
   judge/                 juez LLM: rúbrica, prompt, calibración, revisión manual
   compare.py             acuerdo entre backends (extensión)
   mock_assistant.py      asistente determinista que cumple el contrato
-  mock_adversario.py     asistente incorrecto que el benchmark debe desaprobar
+  mock_adversary.py      asistente incorrecto que el benchmark debe desaprobar
   run_benchmark.py       entrypoint: corre, persiste y evalúa
   tests/                 tests de la propia evaluación
 requirements.txt         dependencias (sin pin; congelar al entregar)
@@ -54,15 +54,15 @@ python3 eval/run_benchmark.py                     # benchmark contra el mock
 
 El benchmark registra, por caso, la entrada, el resultado esperado, la salida
 observada y el resultado de cada check, y los deja en `eval/results/<run_id>/`
-(`traces.json`, `resultados.json`, `reporte.md`). Termina con exit code 0 solo
+(`traces.json`, `results.json`, `report.md`). Termina con exit code 0 solo
 si todos los casos aprueban.
 
 ```bash
-python3 eval/run_benchmark.py --assistant eval.mock_adversario:assistant   # debe desaprobar
-python3 eval/run_benchmark.py --repeticiones 3 --run-id entrega            # evidencia para el informe
+python3 eval/run_benchmark.py --assistant eval.mock_adversary:assistant   # debe desaprobar
+python3 eval/run_benchmark.py --repetitions 3 --run-id delivery           # evidencia para el informe
 ```
 
-`eval/results/` está fuera de git salvo `eval/results/entrega/`, que es la
+`eval/results/` está fuera de git salvo `eval/results/delivery/`, que es la
 corrida que acompaña al informe.
 
 ## Estado
@@ -80,15 +80,15 @@ corrida que acompaña al informe.
 
 ## Cómo conectar la implementación real
 
-1. Implementar `Assistant` en `src/`: `nuevo_estado(usuario_id)` y
-   `run_turn(estado, mensaje)` (ver `docs/CONTRACT.md`).
-2. Correr `python3 eval/run_benchmark.py --assistant src.<modulo>:<objeto>`.
-3. Para el juez, pasar el modelo elegido como función a `eval/judge/juez.py`
-   (`juzgar`, `calibrar`).
+1. Implementar `Assistant` en `src/`: `new_state(user_id)` y
+   `run_turn(state, message)` (ver `docs/CONTRACT.md`).
+2. Correr `python3 eval/run_benchmark.py --assistant src.<module>:<object>`.
+3. Para el juez, pasar el modelo elegido como función a `eval/judge/judge.py`
+   (`judge`, `calibrate`).
 
 ## Reproducir la validación (al entregar)
 
 El README final debe indicar, desde una copia limpia: versión de Python,
 instalación de dependencias, carga de datos + construcción del índice RAG,
 cómo iniciar la interfaz para la cátedra, y qué entradas usar para un caso
-exitoso (`caso_tipico`) y uno problemático (`restriccion_incumplida`).
+exitoso (`typical_case`) y uno problemático (`unmet_constraint`).

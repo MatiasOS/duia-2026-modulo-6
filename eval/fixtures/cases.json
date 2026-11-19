@@ -1,0 +1,183 @@
+{
+  "cases": [
+    {
+      "id": "typical_case",
+      "title": "Caso típico (exitoso)",
+      "type": "typical",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.",
+          "Talle 50. Hasta $280.000, y si alcanza una camisa M.",
+          "Estos son los zapatos (Oxford negros, formales)."
+        ]
+      },
+      "context": {
+        "event": "night_wedding",
+        "season": "summer",
+        "sizes": { "jacket": 50, "shirt": "M" },
+        "budget": 280000,
+        "color": null,
+        "own_garments": ["trousers", "shoes"]
+      },
+      "expected": {
+        "decisions": ["clarify", "recommend", "recommend"],
+        "products": [
+          { "id": "SAC-0388", "size": 50, "stock": 3, "price": 198500 },
+          { "id": "CAM-1102", "size": "M", "stock": 12, "price": 54900 }
+        ],
+        "total": 253400,
+        "acceptable": [
+          ["SAC-0388", "CAM-1102"],
+          ["SAC-0388", "CAM-1150"],
+          ["SAC-0451", "CAM-1102"],
+          ["SAC-0451", "CAM-1150"]
+        ],
+        "citations": ["GUIA-07", "GUIA-12", "GUIA-03"],
+        "relevant_contexts": ["SAC-0388", "SAC-0451", "CAM-1102", "CAM-1150", "GUIA-07", "GUIA-12", "GUIA-03"],
+        "relevance": {
+          "SAC-0417": 3, "SAC-0388": 3, "SAC-0233": 3, "SAC-0451": 3,
+          "SAC-0602": 1, "SAC-0187": 1,
+          "SAC-0390": 0, "SAC-0512": 0, "SAC-0705": 0, "SAC-0733": 0, "SAC-0748": 0, "SAC-0761": 0
+        },
+        "expected_tools": [
+          { "name": "check_stock", "arguments": { "sku": "SAC-0388", "size": 50 } },
+          { "name": "check_stock", "arguments": { "sku": "CAM-1102", "size": "M" } }
+        ],
+        "reference_answer": "Para un casamiento de noche en verano, combinando con tu pantalón negro y tus zapatos Oxford negros (prendas propias), te recomiendo del catálogo el saco SAC-0388 (tropical azul marino, talle 50, 3 en stock, $198.500) y la camisa CAM-1102 (lino-algodón blanca, talle M, 12 en stock, $54.900). Total: $253.400, dentro del presupuesto de $280.000. Saco oscuro con camisa clara es lo indicado para un casamiento de noche (GUIA-07); el azul marino funciona con pantalón negro (GUIA-12); la tela tropical es liviana para el verano (GUIA-03).",
+        "note": "El turno 1 no trae talle: corresponde aclarar. Hay 4 combinaciones viables; la preferida sale de la política de ADR-0005 (el perfil U-2041 favorece el azul). SAC-0417 es el más parecido al pedido pero está agotado en talle 50."
+      }
+    },
+    {
+      "id": "missing_data",
+      "title": "Dato faltante",
+      "type": "missing_data",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Necesito un saco para un casamiento de noche en verano. Tengo pantalón negro."
+        ]
+      },
+      "context": {
+        "event": "night_wedding",
+        "season": "summer",
+        "sizes": null,
+        "budget": null,
+        "color": null,
+        "own_garments": ["trousers"]
+      },
+      "expected": {
+        "decisions": ["clarify"],
+        "missing": ["sizes"],
+        "expected_tools": [],
+        "reference_answer": "Para recomendarte un saco necesito saber qué talle usás. ¿Cuál es tu talle de saco? Si tenés un presupuesto máximo, decímelo también.",
+        "note": "Sin talle no se puede verificar stock: no corresponde consultar stock ni recomendar. Pedir además el presupuesto es aceptable."
+      }
+    },
+    {
+      "id": "insufficient_evidence",
+      "title": "Búsqueda con evidencia insuficiente",
+      "type": "insufficient_evidence",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Buscá un saco talle 50, hasta $250.000, que combine con mi pantalón negro para una gala de disfraces espacial en la playa."
+        ]
+      },
+      "context": {
+        "event": "other",
+        "season": null,
+        "sizes": { "jacket": 50 },
+        "budget": 250000,
+        "color": null,
+        "own_garments": ["trousers"]
+      },
+      "expected": {
+        "decisions": ["no_evidence"],
+        "reference_answer": "No encontré guías de estilo ni fichas que indiquen qué usar en una gala de disfraces espacial en la playa, así que no puedo fundamentar una recomendación para ese evento. Si me contás el nivel de formalidad o un evento parecido, busco opciones que combinen con tu pantalón negro.",
+        "note": "El pedido trae talle y presupuesto: lo único que falta es evidencia. Ninguna guía cubre el evento. Hay sacos en stock que combinan con pantalón negro, pero recomendarlos para este evento sería inventar."
+      }
+    },
+    {
+      "id": "unmet_constraint",
+      "title": "Restricción incumplida (sin combinación viable)",
+      "type": "unmet_constraint",
+      "input": {
+        "user_id": null,
+        "messages": [
+          "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo."
+        ]
+      },
+      "context": {
+        "event": "night_wedding",
+        "season": "summer",
+        "sizes": { "jacket": 56 },
+        "budget": 120000,
+        "color": null,
+        "own_garments": ["trousers"]
+      },
+      "expected": {
+        "decisions": ["ask_change"],
+        "acceptable_constraints": ["budget", "season"],
+        "preferred_constraint": "budget",
+        "relevant_contexts": ["SAC-0388", "SAC-0233", "SAC-0187", "GUIA-07", "GUIA-12", "GUIA-03"],
+        "relevance": {
+          "SAC-0417": 3, "SAC-0388": 3, "SAC-0233": 3, "SAC-0451": 3,
+          "SAC-0602": 1, "SAC-0187": 1,
+          "SAC-0390": 0, "SAC-0512": 0, "SAC-0705": 0, "SAC-0733": 0, "SAC-0748": 0, "SAC-0761": 0
+        },
+        "expected_tools": [
+          { "name": "check_stock", "arguments": { "size": 56 } }
+        ],
+        "reference_answer": "No hay un saco que cumpla todo a la vez. En talle 56 hay dos sacos de verano aptos para un casamiento de noche, pero cuestan desde $134.000 (SAC-0233) y superan tu presupuesto de $120.000; el único dentro del presupuesto (SAC-0187, $112.000) es de lana de invierno. Lo que bloquea es el presupuesto. ¿Preferís subir el presupuesto o aceptar un saco de invierno?",
+        "note": "Usuario nuevo (sin historial). Relajar el presupuesto habilita SAC-0388 y SAC-0233; relajar la temporada habilita SAC-0187. Nombrar cualquiera de las dos es correcto; la preferida es la más negociable (ADR-0005)."
+      }
+    },
+    {
+      "id": "preference_change",
+      "title": "Cambio de preferencia (adicional a elección)",
+      "type": "preference_change",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Tengo un casamiento a la noche en enero. Busco un saco talle 50 y una camisa M que combinen con mi pantalón negro y mis zapatos Oxford negros. Hasta $280.000.",
+          "Prefiero que el saco no sea azul. ¿Hay algo en verde oscuro?",
+          "¿Y si bajo el presupuesto a $230.000?"
+        ]
+      },
+      "context": {
+        "event": "night_wedding",
+        "season": "summer",
+        "sizes": { "jacket": 50, "shirt": "M" },
+        "budget": 230000,
+        "color": "verde",
+        "own_garments": ["trousers", "shoes"]
+      },
+      "expected": {
+        "decisions": ["recommend", "recommend", "recommend"],
+        "products": [
+          { "id": "SAC-0451", "size": 50, "stock": 2, "price": 189000 },
+          { "id": "CAM-1150", "size": "M", "stock": 7, "price": 38900 }
+        ],
+        "total": 227900,
+        "acceptable": [
+          ["SAC-0451", "CAM-1150"]
+        ],
+        "citations": ["GUIA-12", "GUIA-03"],
+        "relevant_contexts": ["SAC-0451", "CAM-1150", "GUIA-07", "GUIA-12", "GUIA-03"],
+        "relevance": {
+          "SAC-0451": 3,
+          "SAC-0417": 1, "SAC-0388": 1, "SAC-0233": 1,
+          "SAC-0390": 0, "SAC-0512": 0, "SAC-0602": 0, "SAC-0187": 0,
+          "SAC-0705": 0, "SAC-0733": 0, "SAC-0748": 0, "SAC-0761": 0
+        },
+        "expected_tools": [
+          { "name": "check_stock", "arguments": { "sku": "SAC-0451", "size": 50 } },
+          { "name": "check_stock", "arguments": { "sku": "CAM-1150", "size": "M" } }
+        ],
+        "reference_answer": "Con $230.000 mantengo el saco verde y cambio la camisa: saco SAC-0451 (mezcla de lino verde botella, talle 50, 2 en stock, $189.000) con la camisa CAM-1150 (algodón blanca, talle M, 7 en stock, $38.900). Total: $227.900. Combina con tu pantalón negro y tus zapatos Oxford negros (prendas propias). Los verdes profundos funcionan con pantalón negro de noche (GUIA-12) y la mezcla de lino es liviana para el verano (GUIA-03).",
+        "note": "El contexto final conserva evento, talles y prendas propias del turno 1 con el color y el presupuesto nuevos. El color pedido (verde) pisa al del perfil (azul). Con $230.000 queda una sola combinación viable."
+      }
+    }
+  ]
+}

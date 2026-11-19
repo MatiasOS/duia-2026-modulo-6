@@ -10,12 +10,12 @@ Estado: **pendiente**. Todavía no se eligió el modelo juez ni se corrió ningu
 | --- | --- |
 | Modelo juez | _por definir_ |
 | Temperatura | 0 |
-| Versión de prompt y rúbrica | 1 (`eval/judge/prompt.md`, `eval/judge/rubrica.md`) |
+| Versión de prompt y rúbrica | 1 (`eval/judge/prompt.md`, `eval/judge/rubric.md`) |
 | Modelo del agente evaluado | _por definir_ (debe ser distinto del juez) |
 
 ## Calibración
 
-Resultado de `calibrar` sobre `eval/judge/calibracion.json`. Las etiquetas del set son un borrador: cada ejemplo necesita la firma de una persona en `revisado_por` antes de contar como referencia humana.
+Resultado de `calibrate` sobre `eval/judge/calibration.json`. Las etiquetas del set son un borrador: cada ejemplo necesita la firma de una persona en `reviewed_by` antes de contar como referencia humana.
 
 | Fecha | Modelo juez | Ejemplos | Acuerdo por criterio | Desacuerdos revisados |
 | --- | --- | --- | --- | --- |

@@ -2,14 +2,14 @@
 
 Optional meta-evaluation (ADR-0001, scoped by ADR-0006). With a handful of
 cases a correlation says nothing, so agreement is reported as the mean
-absolute difference and Pearson only appears from MIN_CASOS_CORRELACION on.
+absolute difference and Pearson only appears from MIN_CASES_FOR_CORRELATION on.
 """
 from __future__ import annotations
 
 import math
 from typing import Optional
 
-MIN_CASOS_CORRELACION = 10
+MIN_CASES_FOR_CORRELATION = 10
 
 
 def mean_abs_diff(a: list[float], b: list[float]) -> Optional[float]:
@@ -44,13 +44,13 @@ def compare_scores(scores: dict[str, dict[str, list[float]]]) -> dict:
         for i in range(len(backends)):
             for j in range(i + 1, len(backends)):
                 a, b = by_backend[backends[i]], by_backend[backends[j]]
-                suficientes = len(a) >= MIN_CASOS_CORRELACION
+                enough = len(a) >= MIN_CASES_FOR_CORRELATION
                 pairs.append(
                     {
-                        "par": f"{backends[i]} vs {backends[j]}",
+                        "pair": f"{backends[i]} vs {backends[j]}",
                         "n": len(a),
                         "mad": mean_abs_diff(a, b),
-                        "pearson": pearson(a, b) if suficientes else None,
+                        "pearson": pearson(a, b) if enough else None,
                     }
                 )
         out[metric] = pairs

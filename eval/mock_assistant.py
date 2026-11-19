@@ -6,6 +6,9 @@ regexes, retrieves by word overlap and ranks with the policy of ADR-0005.
 
 It is a test double for the evaluation, not a model of answer quality: the
 real agent replaces every stage with an LLM, a vector store and a stock tool.
+
+The users and the corpus are in Spanish, so the patterns that read their text
+and the replies written back to them are Spanish too. Everything else is code.
 """
 from __future__ import annotations
 
@@ -20,370 +23,367 @@ from typing import Optional
 
 from eval import oracle
 from eval.contract import (
-    RESTRICCIONES,
-    TOOL_STOCK,
-    Candidato,
+    CONSTRAINTS,
+    STOCK_TOOL,
+    Candidate,
     Context,
-    ContextoPedido,
-    Etapa,
-    Producto,
+    Product,
     Rankings,
     Recommendation,
+    RequestContext,
+    Stage,
     ToolCall,
     Turn,
 )
-from eval.seed import Seed, cargar
+from eval.seed import Seed, load
 
-K_FICHAS_POR_TIPO = 8
+K_SHEETS_PER_TYPE = 8
 
 # Hybrid score weights (ADR-0005). Popularity stands in for "similar users":
 # the seed has no co-purchase data.
-PESOS_CON_HISTORIAL = {"contexto": 0.6, "perfil": 0.24, "popularidad": 0.16}
-PESOS_USUARIO_NUEVO = {"contexto": 0.75, "perfil": 0.0, "popularidad": 0.25}
+WEIGHTS_WITH_HISTORY = {"context": 0.6, "profile": 0.24, "popularity": 0.16}
+WEIGHTS_NEW_USER = {"context": 0.75, "profile": 0.0, "popularity": 0.25}
 
-# Which blocking restriction to name first: the most negotiable one (ADR-0005).
-NEGOCIABILIDAD = ("presupuesto", "color", "temporada", "talle", "ocasion")
+# Which blocking constraint to name first: the most negotiable one (ADR-0005).
+NEGOTIABILITY = ("budget", "color", "season", "size", "occasion")
 
-TEXTO_EVENTO = {"casamiento_noche": "casamiento de noche"}
-OTRO_EVENTO = r"\b(gala|fiesta|disfraces|cumpleaños|cóctel|coctel)\b"
-MESES = {"verano": ("diciembre", "enero", "febrero"), "invierno": ("junio", "julio", "agosto")}  # hemisferio sur
-COLORES_PEDIBLES = r"\ben\s+(azul|verde|gris|blanco|beige|bordó|celeste|marrón|negro)\b"
-COLOR_DE_PRENDA = r"\b(negros?|azul(?:es)?|gris(?:es)?|marr[oó]n(?:es)?|blancos?|beige)\b"
-PATRON_PROPIA = {"pantalon": (r"pantal[oó]n", "pantalón"), "zapatos": (r"zapatos", "zapatos")}
-
+# --- Spanish: how users write and how the corpus is worded ------------------
+EVENT_TEXT = {"night_wedding": "casamiento de noche"}
+OTHER_EVENT = r"\b(gala|fiesta|disfraces|cumpleaños|cóctel|coctel)\b"
+SEASON_WORD = {"summer": "verano", "winter": "invierno"}
+SEASON_MONTHS = {"summer": ("diciembre", "enero", "febrero"), "winter": ("junio", "julio", "agosto")}  # southern hemisphere
+GARMENT_WORD = {"jacket": "saco", "shirt": "camisa"}
+REQUESTED_COLOR = r"\ben\s+(azul|verde|gris|blanco|beige|bordó|celeste|marrón|negro)\b"
+GARMENT_COLOR = r"\b(negros?|azul(?:es)?|gris(?:es)?|marr[oó]n(?:es)?|blancos?|beige)\b"
+OWN_GARMENT = {"trousers": (r"pantal[oó]n", "pantalón"), "shoes": (r"zapatos", "zapatos")}
 STOPWORDS = frozenset(
     "a al como con de del e el en es la las lo los mi mis no o para pero por que se son su tu tus u un una y".split()
 )
-PREGUNTA_POR_SLOT = {
-    "evento": "para qué evento es",
-    "talle": "qué talle de saco usás",
-    "presupuesto": "cuánto querés gastar como máximo",
+QUESTION_BY_SLOT = {
+    "event": "para qué evento es",
+    "sizes": "qué talle de saco usás",
+    "budget": "cuánto querés gastar como máximo",
 }
-NOMBRE_RESTRICCION = {
-    "talle": "el talle",
-    "presupuesto": "el presupuesto",
+CONSTRAINT_NAME = {
+    "size": "el talle",
+    "budget": "el presupuesto",
     "color": "el color",
-    "ocasion": "la ocasión",
-    "temporada": "la temporada",
+    "occasion": "la ocasión",
+    "season": "la temporada",
 }
+NO_EVIDENCE_REPLY = (
+    "No encontré guías de estilo que cubran ese evento, así que no tengo evidencia "
+    "suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad "
+    "tiene o a qué evento se parece?"
+)
 
 
-def _tokens(texto: str) -> frozenset[str]:
+def _tokens(text: str) -> frozenset[str]:
     """Lowercase, accent-free, singularized content words."""
-    plano = unicodedata.normalize("NFD", texto.lower())
-    plano = "".join(c for c in plano if unicodedata.category(c) != "Mn")
-    palabras = (p[:-1] if len(p) > 3 and p.endswith("s") else p for p in re.findall(r"[a-z]+", plano))
-    return frozenset(palabras) - STOPWORDS
+    plain = unicodedata.normalize("NFD", text.lower())
+    plain = "".join(c for c in plain if unicodedata.category(c) != "Mn")
+    words = (w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z]+", plain))
+    return frozenset(words) - STOPWORDS
 
 
-def _pesos(n: int) -> str:
-    return "$" + f"{n:,}".replace(",", ".")
+def _money(amount: int) -> str:
+    return "$" + f"{amount:,}".replace(",", ".")
 
 
-class _Reloj:
+class _Clock:
     """Times the stages of one turn."""
 
     def __init__(self) -> None:
-        self.inicio = time.perf_counter()
-        self.etapas: list[Etapa] = []
+        self.start = time.perf_counter()
+        self.stages: list[Stage] = []
 
     @contextmanager
-    def etapa(self, nombre: str):
+    def stage(self, name: str):
         t0 = time.perf_counter()
         try:
             yield
         finally:
-            fin = time.perf_counter()
-            self.etapas.append(Etapa(nombre, (fin - t0) * 1000, (t0 - self.inicio) * 1000))
+            end = time.perf_counter()
+            self.stages.append(Stage(name, (end - t0) * 1000, (t0 - self.start) * 1000))
 
     def total_ms(self) -> float:
-        return (time.perf_counter() - self.inicio) * 1000
+        return (time.perf_counter() - self.start) * 1000
 
 
 class MockAssistant:
     def __init__(self, seed: Optional[Seed] = None) -> None:
-        self.seed = seed or cargar()
-        self._tokens_de = {
-            **{i: _tokens(p["descripcion"]) for i, p in self.seed.productos.items()},
-            **{i: _tokens(g["texto"]) for i, g in self.seed.guias.items()},
+        self.seed = seed or load()
+        self._tokens_of = {
+            **{i: _tokens(p["description"]) for i, p in self.seed.products.items()},
+            **{i: _tokens(g["text"]) for i, g in self.seed.guides.items()},
         }
-        self._max_ventas = max(self.seed.popularidad.values())
+        self._max_units_sold = max(self.seed.popularity.values())
 
     # --- interface ---------------------------------------------------------
 
-    def nuevo_estado(self, usuario_id: Optional[str] = None) -> dict:
+    def new_state(self, user_id: Optional[str] = None) -> dict:
         return {
-            "usuario_id": usuario_id,
-            "contexto": ContextoPedido(),
-            "propias": {},      # garment type -> how the user described it
-            "evento_texto": "",  # the user's words, for events the catalog does not model
-            "turno": 0,
+            "user_id": user_id,
+            "context": RequestContext(),
+            "own_descriptions": {},  # garment type -> how the user described it
+            "event_text": "",        # the user's words, for events the catalog does not model
+            "turn": 0,
         }
 
-    def run_turn(self, estado: dict, mensaje: str) -> tuple[dict, Turn]:
-        estado = copy.deepcopy(estado)
-        estado["turno"] += 1
-        ctx: ContextoPedido = estado["contexto"]
-        reloj = _Reloj()
-        turno = Turn(turn_id=estado["turno"], user_input=mensaje)
+    def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        state = copy.deepcopy(state)
+        state["turn"] += 1
+        ctx: RequestContext = state["context"]
+        clock = _Clock()
+        turn = Turn(turn_id=state["turn"], user_input=message)
 
-        with reloj.etapa("entender_pedido"):
-            self._entender(estado, mensaje)
-        turno.contexto = copy.deepcopy(ctx)
+        with clock.stage("understand_request"):
+            self._understand(state, message)
+        turn.context = copy.deepcopy(ctx)
 
-        if ctx.evento is None:
-            return self._cerrar(estado, turno, reloj, *self._aclarar(ctx))
+        if ctx.event is None:
+            return self._close(state, turn, clock, *self._clarify(ctx))
 
-        with reloj.etapa("retrieval"):
-            turno.consulta_retrieval = self._consulta(estado)
-            fichas, guias, semantico = self._recuperar(estado, turno.consulta_retrieval)
-            turno.retrieved_contexts = sorted(fichas + guias, key=lambda c: -(c.score or 0.0))
+        with clock.stage("retrieval"):
+            turn.retrieval_query = self._query(state)
+            sheets, guides, semantic = self._retrieve(state, turn.retrieval_query)
+            turn.retrieved_contexts = sorted(sheets + guides, key=lambda c: -(c.score or 0.0))
 
-        # Precedence (ADR-0005): sin_evidencia > aclarar > preguntar > recomendar.
-        evento_cubierto = ctx.evento in TEXTO_EVENTO and any(
-            _tokens(TEXTO_EVENTO[ctx.evento]) <= self._tokens_de[g.id] for g in guias
+        # Precedence (ADR-0005): no_evidence > clarify > ask_change > recommend.
+        event_covered = ctx.event in EVENT_TEXT and any(
+            _tokens(EVENT_TEXT[ctx.event]) <= self._tokens_of[g.id] for g in guides
         )
-        if not evento_cubierto:
-            respuesta = (
-                "No encontré guías de estilo que cubran ese evento, así que no tengo evidencia "
-                "suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad "
-                "tiene o a qué evento se parece?"
-            )
-            return self._cerrar(estado, turno, reloj, "sin_evidencia", respuesta)
-        if ctx.talle.get(oracle.PRENDA_BUSCADA) is None:
-            return self._cerrar(estado, turno, reloj, *self._aclarar(ctx))
+        if not event_covered:
+            return self._close(state, turn, clock, "no_evidence", NO_EVIDENCE_REPLY)
+        if ctx.sizes.get(oracle.SEARCHED_GARMENT) is None:
+            return self._close(state, turn, clock, *self._clarify(ctx))
 
-        turno.citas = [g.id for g in guias]
-        candidatos = [self.seed.productos[f.id] for f in fichas]
+        turn.citations = [g.id for g in guides]
+        products = [self.seed.products[s.id] for s in sheets]
         ctx_dict = asdict(ctx)
 
-        with reloj.etapa("perfil"):
-            usuario = self.seed.usuarios.get(estado["usuario_id"])
+        with clock.stage("profile"):
+            user = self.seed.users.get(state["user_id"])
 
-        with reloj.etapa("stock"):
-            turno.tool_calls = [self._consultar_stock(p["id"], ctx.talle[p["tipo"]]) for p in candidatos]
+        with clock.stage("stock"):
+            turn.tool_calls = [self._check_stock(p["id"], ctx.sizes[p["type"]]) for p in products]
 
-        with reloj.etapa("ranking"):
-            turno.candidatos = [self._puntuar(p, ctx_dict, usuario, semantico[p["id"]]) for p in candidatos]
-            turno.rankings = self._rankear(turno.candidatos)
-            elegidos = self._elegir(turno.candidatos, turno.rankings, ctx_dict)
+        with clock.stage("ranking"):
+            turn.candidates = [self._score(p, ctx_dict, user, semantic[p["id"]]) for p in products]
+            turn.rankings = self._rank(turn.candidates)
+            chosen = self._choose(turn.candidates, turn.rankings, ctx_dict)
 
-        with reloj.etapa("generar_respuesta"):
-            propias = list(ctx.prendas_propias)
-            if elegidos:
-                productos = [
-                    Producto(id=p["id"], talle=ctx.talle[p["tipo"]],
-                             stock=self.seed.stock(p["id"], ctx.talle[p["tipo"]]), precio=p["precio"])
-                    for p in elegidos
+        with clock.stage("generate_response"):
+            own_garments = list(ctx.own_garments)
+            if chosen:
+                recommended = [
+                    Product(id=p["id"], size=ctx.sizes[p["type"]],
+                            stock=self.seed.stock(p["id"], ctx.sizes[p["type"]]), price=p["price"])
+                    for p in chosen
                 ]
-                turno.recommendation = Recommendation(
-                    productos=productos, propias=propias, total=sum(p.precio for p in productos)
+                turn.recommendation = Recommendation(
+                    products=recommended, own_garments=own_garments, total=sum(p.price for p in recommended)
                 )
-                turno.decision = "recomendar"
-                turno.response = self._texto_recomendacion(estado, turno, elegidos, guias)
+                decision, reply = "recommend", self._recommendation_text(state, turn, chosen, guides)
             else:
-                motivo, turno.response = self._texto_sin_combinacion(candidatos, ctx_dict)
-                turno.recommendation = Recommendation(propias=propias, viable=False, motivo=motivo)
-                turno.decision = "preguntar"
+                blocked_by, reply = self._no_combination_text(products, ctx_dict)
+                turn.recommendation = Recommendation(own_garments=own_garments, viable=False, blocked_by=blocked_by)
+                decision = "ask_change"
 
-        return self._cerrar(estado, turno, reloj, turno.decision, turno.response)
+        return self._close(state, turn, clock, decision, reply)
 
     # --- stages ------------------------------------------------------------
 
-    def _entender(self, estado: dict, mensaje: str) -> None:
+    def _understand(self, state: dict, message: str) -> None:
         """Update the context with whatever slots the message states."""
-        ctx: ContextoPedido = estado["contexto"]
-        texto = mensaje.lower()
+        ctx: RequestContext = state["context"]
+        text = message.lower()
 
-        if "casamiento" in texto and "noche" in texto:
-            ctx.evento = "casamiento_noche"
-        elif re.search(OTRO_EVENTO, texto):
-            ctx.evento, estado["evento_texto"] = "otro", mensaje
-        for estacion, meses in MESES.items():
-            if estacion in texto or any(mes in texto for mes in meses):
-                ctx.estacion = estacion
+        if "casamiento" in text and "noche" in text:
+            ctx.event = "night_wedding"
+        elif re.search(OTHER_EVENT, text):
+            ctx.event, state["event_text"] = "other", message
+        for season, months in SEASON_MONTHS.items():
+            if SEASON_WORD[season] in text or any(month in text for month in months):
+                ctx.season = season
 
-        if m := re.search(r"talle\s+(\d{2})\b", texto):
-            ctx.talle[oracle.PRENDA_BUSCADA] = int(m.group(1))
-        if m := re.search(r"camisa\s+(?:talle\s+)?(xxl|xl|xs|s|m|l)\b", texto):
-            ctx.talle["camisa"] = m.group(1).upper()
-        if m := re.search(r"\$\s?(\d{1,3}(?:\.\d{3})+|\d+)", texto):
-            ctx.presupuesto = int(m.group(1).replace(".", ""))
-        if m := re.search(COLORES_PEDIBLES, texto):
+        if m := re.search(r"talle\s+(\d{2})\b", text):
+            ctx.sizes[oracle.SEARCHED_GARMENT] = int(m.group(1))
+        if m := re.search(r"camisa\s+(?:talle\s+)?(xxl|xl|xs|s|m|l)\b", text):
+            ctx.sizes["shirt"] = m.group(1).upper()
+        if m := re.search(r"\$\s?(\d{1,3}(?:\.\d{3})+|\d+)", text):
+            ctx.budget = int(m.group(1).replace(".", ""))
+        if m := re.search(REQUESTED_COLOR, text):
             ctx.color = m.group(1)
 
-        for oracion in re.split(r"[.!?]", texto):
-            for tipo, (patron, nombre) in PATRON_PROPIA.items():
-                if re.search(patron, oracion):
-                    color = re.search(COLOR_DE_PRENDA, oracion)
-                    estado["propias"][tipo] = f"{nombre} {color.group(1)}" if color else nombre
-                    if tipo not in ctx.prendas_propias:
-                        ctx.prendas_propias.append(tipo)
+        for sentence in re.split(r"[.!?]", text):
+            for garment, (pattern, word) in OWN_GARMENT.items():
+                if re.search(pattern, sentence):
+                    color = re.search(GARMENT_COLOR, sentence)
+                    state["own_descriptions"][garment] = f"{word} {color.group(1)}" if color else word
+                    if garment not in ctx.own_garments:
+                        ctx.own_garments.append(garment)
 
-    def _aclarar(self, ctx: ContextoPedido) -> tuple[str, str, list[str]]:
-        faltantes = [] if ctx.evento is not None else ["evento"]
-        if ctx.talle.get(oracle.PRENDA_BUSCADA) is None:
-            faltantes.append("talle")
-        if ctx.presupuesto is None:
-            faltantes.append("presupuesto")
-        preguntas = " y ".join(PREGUNTA_POR_SLOT[s] for s in faltantes)
-        return "aclarar", f"Para buscarte opciones necesito saber {preguntas}. ¿Me lo contás?", faltantes
+    def _clarify(self, ctx: RequestContext) -> tuple[str, str, list[str]]:
+        missing = [] if ctx.event is not None else ["event"]
+        if ctx.sizes.get(oracle.SEARCHED_GARMENT) is None:
+            missing.append("sizes")
+        if ctx.budget is None:
+            missing.append("budget")
+        questions = " y ".join(QUESTION_BY_SLOT[slot] for slot in missing)
+        return "clarify", f"Para buscarte opciones necesito saber {questions}. ¿Me lo contás?", missing
 
-    def _consulta(self, estado: dict) -> str:
+    def _query(self, state: dict) -> str:
         """The standalone query: what is searched, for what, with which own garments."""
-        ctx: ContextoPedido = estado["contexto"]
-        partes = [" y ".join(self._tipos_buscados(ctx))]
-        partes.append("para " + (TEXTO_EVENTO.get(ctx.evento) or estado["evento_texto"]))
-        if ctx.estacion:
-            partes.append(f"en {ctx.estacion}")
-        if estado["propias"]:
-            partes.append("con " + " y ".join(estado["propias"].values()))
+        ctx: RequestContext = state["context"]
+        parts = [" y ".join(GARMENT_WORD[g] for g in self._searched_types(ctx))]
+        parts.append("para " + (EVENT_TEXT.get(ctx.event) or state["event_text"]))
+        if ctx.season:
+            parts.append(f"en {SEASON_WORD[ctx.season]}")
+        if state["own_descriptions"]:
+            parts.append("con " + " y ".join(state["own_descriptions"].values()))
         if ctx.color:
-            partes.append(f"color {ctx.color}")
-        return " ".join(partes)
+            parts.append(f"color {ctx.color}")
+        return " ".join(parts)
 
     @staticmethod
-    def _tipos_buscados(ctx: ContextoPedido) -> list[str]:
-        return [oracle.PRENDA_BUSCADA] + [t for t in ctx.talle if t != oracle.PRENDA_BUSCADA]
+    def _searched_types(ctx: RequestContext) -> list[str]:
+        return [oracle.SEARCHED_GARMENT] + [g for g in ctx.sizes if g != oracle.SEARCHED_GARMENT]
 
-    def _recuperar(self, estado: dict, consulta: str) -> tuple[list[Context], list[Context], dict[str, float]]:
-        """Top fichas per searched type, and every guide that covers a facet of the request."""
-        ctx: ContextoPedido = estado["contexto"]
-        q = _tokens(consulta)
-        semantico = {i: len(q & tokens) / len(q) for i, tokens in self._tokens_de.items()}
+    def _retrieve(self, state: dict, query: str) -> tuple[list[Context], list[Context], dict[str, float]]:
+        """Top sheets per searched type, and every guide that covers a facet of the request."""
+        ctx: RequestContext = state["context"]
+        q = _tokens(query)
+        semantic = {i: len(q & tokens) / len(q) for i, tokens in self._tokens_of.items()}
 
-        fichas = []
-        for tipo in self._tipos_buscados(ctx):
-            del_tipo = [p for p in self.seed.productos.values() if p["tipo"] == tipo]
-            del_tipo.sort(key=lambda p: -semantico[p["id"]])
-            fichas += [
-                Context(id=p["id"], tipo="ficha", texto=p["descripcion"], score=round(semantico[p["id"]], 3))
-                for p in del_tipo[:K_FICHAS_POR_TIPO]
+        sheets = []
+        for garment in self._searched_types(ctx):
+            of_type = [p for p in self.seed.products.values() if p["type"] == garment]
+            of_type.sort(key=lambda p: -semantic[p["id"]])
+            sheets += [
+                Context(id=p["id"], kind="sheet", text=p["description"], score=round(semantic[p["id"]], 3))
+                for p in of_type[:K_SHEETS_PER_TYPE]
             ]
 
-        facetas = [_tokens(TEXTO_EVENTO[ctx.evento])] if ctx.evento in TEXTO_EVENTO else []
-        facetas += [_tokens(descripcion) for descripcion in estado["propias"].values()]
-        if ctx.estacion:
-            facetas.append(_tokens(ctx.estacion))
-        ids_guias = dict.fromkeys(
-            i for faceta in facetas for i in self.seed.guias if faceta <= self._tokens_de[i]
-        )
-        guias = [
-            Context(id=i, tipo="guia", texto=self.seed.guias[i]["texto"], score=round(semantico[i], 3))
-            for i in ids_guias
+        facets = [_tokens(EVENT_TEXT[ctx.event])] if ctx.event in EVENT_TEXT else []
+        facets += [_tokens(description) for description in state["own_descriptions"].values()]
+        if ctx.season:
+            facets.append(_tokens(SEASON_WORD[ctx.season]))
+        guide_ids = dict.fromkeys(i for facet in facets for i in self.seed.guides if facet <= self._tokens_of[i])
+        guides = [
+            Context(id=i, kind="guide", text=self.seed.guides[i]["text"], score=round(semantic[i], 3))
+            for i in guide_ids
         ]
-        return fichas, guias, semantico
+        return sheets, guides, semantic
 
-    def _consultar_stock(self, sku: str, talle) -> ToolCall:
-        """The stock tool: (sku, talle) -> (stock, precio), read from the structured base."""
-        resultado = {"stock": self.seed.stock(sku, talle), "precio": self.seed.productos[sku]["precio"]}
-        return ToolCall(nombre=TOOL_STOCK, argumentos={"sku": sku, "talle": talle}, resultado=resultado)
+    def _check_stock(self, sku: str, size) -> ToolCall:
+        """The stock tool: (sku, size) -> (stock, price), read from the structured base."""
+        result = {"stock": self.seed.stock(sku, size), "price": self.seed.products[sku]["price"]}
+        return ToolCall(name=STOCK_TOOL, arguments={"sku": sku, "size": size}, result=result)
 
-    def _puntuar(self, producto: dict, ctx: dict, usuario: Optional[dict], semantico: float) -> Candidato:
-        motivos = oracle.motivos(producto, ctx)
-        contexto = 1 - len(motivos) / len(RESTRICCIONES)
-        popularidad = self.seed.popularidad.get(producto["id"], 0) / self._max_ventas
+    def _score(self, product: dict, ctx: dict, user: Optional[dict], semantic: float) -> Candidate:
+        violations = oracle.violated_constraints(product, ctx)
+        context = 1 - len(violations) / len(CONSTRAINTS)
+        popularity = self.seed.popularity.get(product["id"], 0) / self._max_units_sold
 
-        perfil = None
-        if usuario is not None:
-            minimo, maximo = usuario["rango_precio"]
-            partes = [1.0 if minimo <= producto["precio"] <= maximo else 0.0]
+        profile = None
+        if user is not None:
+            lowest, highest = user["price_range"]
+            parts = [1.0 if lowest <= product["price"] <= highest else 0.0]
             if not ctx.get("color"):  # what the user says in the chat overrides the profile color
-                partes.append(1.0 if producto["color_nombre"] in usuario["colores"] else 0.0)
-            perfil = sum(partes) / len(partes)
+                parts.append(1.0 if product["color_name"] in user["colors"] else 0.0)
+            profile = sum(parts) / len(parts)
 
-        pesos = PESOS_CON_HISTORIAL if usuario is not None else PESOS_USUARIO_NUEVO
-        hibrido = (
-            pesos["contexto"] * contexto + pesos["perfil"] * (perfil or 0.0) + pesos["popularidad"] * popularidad
+        weights = WEIGHTS_WITH_HISTORY if user is not None else WEIGHTS_NEW_USER
+        hybrid = (
+            weights["context"] * context + weights["profile"] * (profile or 0.0) + weights["popularity"] * popularity
         )
-        return Candidato(
-            id=producto["id"], viable=not motivos, motivos=motivos,
-            score_semantico=round(semantico, 3), score_contexto=round(contexto, 3),
-            score_perfil=None if perfil is None else round(perfil, 3), score_hibrido=round(hibrido, 3),
+        return Candidate(
+            id=product["id"], viable=not violations, violations=violations,
+            semantic_score=round(semantic, 3), context_score=round(context, 3),
+            profile_score=None if profile is None else round(profile, 3), hybrid_score=round(hybrid, 3),
         )
 
-    def _rankear(self, candidatos: list[Candidato]) -> Rankings:
+    def _rank(self, candidates: list[Candidate]) -> Rankings:
         """Three orders of the searched garment's candidates.
 
-        Hard restrictions filter, the rest orders (ADR-0005): the hybrid order
+        Hard constraints filter, the rest orders (ADR-0005): the hybrid order
         puts every viable candidate before any non-viable one.
         """
-        buscados = [c for c in candidatos if self.seed.productos[c.id]["tipo"] == oracle.PRENDA_BUSCADA]
-        semantica = sorted(buscados, key=lambda c: -c.score_semantico)
+        searched = [c for c in candidates if self.seed.products[c.id]["type"] == oracle.SEARCHED_GARMENT]
+        semantic = sorted(searched, key=lambda c: -c.semantic_score)
         return Rankings(
-            semantica=[c.id for c in semantica],
-            contexto=[c.id for c in sorted(semantica, key=lambda c: -c.score_contexto)],
-            hibrido=[c.id for c in sorted(semantica, key=lambda c: (not c.viable, -c.score_hibrido))],
+            semantic=[c.id for c in semantic],
+            context=[c.id for c in sorted(semantic, key=lambda c: -c.context_score)],
+            hybrid=[c.id for c in sorted(semantic, key=lambda c: (not c.viable, -c.hybrid_score))],
         )
 
-    def _elegir(self, candidatos: list[Candidato], rankings: Rankings, ctx: dict) -> list[dict]:
+    def _choose(self, candidates: list[Candidate], rankings: Rankings, ctx: dict) -> list[dict]:
         """First combination within budget: best hybrid garment, then the most similar complements."""
-        por_id = {c.id: c for c in candidatos}
-        buscados = [self.seed.productos[i] for i in rankings.hibrido if por_id[i].viable]
-        complementos = []
-        for tipo in oracle.tipos_pedidos(ctx):
-            if tipo == oracle.PRENDA_BUSCADA:
+        by_id = {c.id: c for c in candidates}
+        searched = [self.seed.products[i] for i in rankings.hybrid if by_id[i].viable]
+        complements = []
+        for garment in oracle.requested_types(ctx):
+            if garment == oracle.SEARCHED_GARMENT:
                 continue
-            del_tipo = [c for c in candidatos if c.viable and self.seed.productos[c.id]["tipo"] == tipo]
-            del_tipo.sort(key=lambda c: -c.score_semantico)
-            complementos.append([self.seed.productos[c.id] for c in del_tipo])
+            of_type = [c for c in candidates if c.viable and self.seed.products[c.id]["type"] == garment]
+            of_type.sort(key=lambda c: -c.semantic_score)
+            complements.append([self.seed.products[c.id] for c in of_type])
 
-        presupuesto = ctx.get("presupuesto")
-        for combo in itertools.product(buscados, *complementos):
-            if presupuesto is None or sum(p["precio"] for p in combo) <= presupuesto:
+        budget = ctx.get("budget")
+        for combo in itertools.product(searched, *complements):
+            if budget is None or sum(p["price"] for p in combo) <= budget:
                 return list(combo)
         return []
 
-    # --- answers -----------------------------------------------------------
+    # --- replies (Spanish: they are addressed to the user) -------------------
 
-    def _texto_recomendacion(self, estado: dict, turno: Turn, elegidos: list[dict], guias: list[Context]) -> str:
-        ctx: ContextoPedido = estado["contexto"]
-        descripciones = [
-            f"{p['id']} ({p['nombre']}, talle {ctx.talle[p['tipo']]}, {_pesos(p['precio'])})" for p in elegidos
-        ]
-        partes = [f"Del catálogo te propongo {' con '.join(descripciones)}: total {_pesos(turno.recommendation.total)}."]
-        if estado["propias"]:
-            partes.append(f"Combina con lo que ya tenés: {' y '.join(estado['propias'].values())}.")
-        primero = turno.rankings.semantica[0]
-        if primero != elegidos[0]["id"]:
-            motivos = next(c.motivos for c in turno.candidatos if c.id == primero)
-            if motivos:
-                bloqueos = " y ".join(NOMBRE_RESTRICCION[m] for m in motivos)
-                partes.append(f"El más parecido a tu pedido, {primero}, queda afuera por {bloqueos}.")
-        partes += [f"{g.texto} ({g.id})" for g in guias]
-        return " ".join(partes)
+    def _recommendation_text(self, state: dict, turn: Turn, chosen: list[dict], guides: list[Context]) -> str:
+        ctx: RequestContext = state["context"]
+        described = [f"{p['id']} ({p['name']}, talle {ctx.sizes[p['type']]}, {_money(p['price'])})" for p in chosen]
+        parts = [f"Del catálogo te propongo {' con '.join(described)}: total {_money(turn.recommendation.total)}."]
+        if state["own_descriptions"]:
+            parts.append(f"Combina con lo que ya tenés: {' y '.join(state['own_descriptions'].values())}.")
+        closest = turn.rankings.semantic[0]
+        if closest != chosen[0]["id"]:
+            violations = next(c.violations for c in turn.candidates if c.id == closest)
+            if violations:
+                reasons = " y ".join(CONSTRAINT_NAME[v] for v in violations)
+                parts.append(f"El más parecido a tu pedido, {closest}, queda afuera por {reasons}.")
+        parts += [f"{g.text} ({g.id})" for g in guides]
+        return " ".join(parts)
 
-    def _texto_sin_combinacion(self, candidatos: list[dict], ctx: dict) -> tuple[str, str]:
-        """The blocking restriction to name and the question, grounded on the checked candidates."""
-        consultados = replace(self.seed, productos={p["id"]: p for p in candidatos})
-        bloqueantes = oracle.restricciones_bloqueantes(consultados, ctx)
-        if bloqueantes:
-            motivo = min(bloqueantes, key=NEGOCIABILIDAD.index)
+    def _no_combination_text(self, products: list[dict], ctx: dict) -> tuple[str, str]:
+        """The blocking constraint to name and the question, grounded on the checked products."""
+        checked = replace(self.seed, products={p["id"]: p for p in products})
+        blocking = oracle.blocking_constraints(checked, ctx)
+        if blocking:
+            blocked_by = min(blocking, key=NEGOTIABILITY.index)
         else:
-            violadas = [m for p in candidatos for m in oracle.motivos(p, ctx)]
-            motivo = max(RESTRICCIONES, key=violadas.count)
+            violated = [v for p in products for v in oracle.violated_constraints(p, ctx)]
+            blocked_by = max(CONSTRAINTS, key=violated.count)
 
-        texto = f"No hay una combinación que cumpla todo a la vez. Lo que bloquea es {NOMBRE_RESTRICCION[motivo]}"
-        opciones = oracle.combinaciones_viables(consultados, ctx, frozenset({motivo}))
-        if opciones:
-            precios = [sum(self.seed.productos[i]["precio"] for i in combo) for combo in opciones]
-            ids = ", ".join(sorted({i for combo in opciones for i in combo}))
-            texto += f": sin esa condición hay {len(opciones)} opción(es) desde {_pesos(min(precios))} ({ids})"
-            if motivo == "presupuesto":
-                texto += f", y tu máximo es {_pesos(ctx['presupuesto'])}"
-        return motivo, texto + ". ¿Qué cambio aceptarías?"
+        text = f"No hay una combinación que cumpla todo a la vez. Lo que bloquea es {CONSTRAINT_NAME[blocked_by]}"
+        options = oracle.viable_combinations(checked, ctx, frozenset({blocked_by}))
+        if options:
+            prices = [sum(self.seed.products[i]["price"] for i in combo) for combo in options]
+            ids = ", ".join(sorted({i for combo in options for i in combo}))
+            text += f": sin esa condición hay {len(options)} opción(es) desde {_money(min(prices))} ({ids})"
+            if blocked_by == "budget":
+                text += f", y tu máximo es {_money(ctx['budget'])}"
+        return blocked_by, text + ". ¿Qué cambio aceptarías?"
 
     @staticmethod
-    def _cerrar(estado: dict, turno: Turn, reloj: _Reloj, decision: str, respuesta: str,
-                faltantes: Optional[list[str]] = None) -> tuple[dict, Turn]:
-        if not any(e.nombre == "generar_respuesta" for e in reloj.etapas):
-            with reloj.etapa("generar_respuesta"):
+    def _close(state: dict, turn: Turn, clock: _Clock, decision: str, reply: str,
+               missing: Optional[list[str]] = None) -> tuple[dict, Turn]:
+        if not any(s.name == "generate_response" for s in clock.stages):
+            with clock.stage("generate_response"):
                 pass
-        turno.decision, turno.response = decision, respuesta
-        turno.faltantes = faltantes or []
-        turno.etapas = reloj.etapas
-        turno.duracion_total_ms = reloj.total_ms()
-        return estado, turno
+        turn.decision, turn.response = decision, reply
+        turn.missing = missing or []
+        turn.stages = clock.stages
+        turn.total_duration_ms = clock.total_ms()
+        return state, turn
 
 
 assistant = MockAssistant()

@@ -1,131 +1,135 @@
 """The hand-written ground truth agrees with the seed and with the oracle.
 
-Double entry: ``casos.json`` is written by hand (ADR-0003) and the oracle
+Double entry: ``cases.json`` is written by hand (ADR-0003) and the oracle
 derives the same facts from ``data/``. If they disagree, one of them is wrong.
 """
 import unittest
 
 from eval import oracle
-from eval.contract import DECISIONES, PRENDAS, RESTRICCIONES, SLOTS
-from eval.tests.dobles import casos, seed
+from eval.contract import CONSTRAINTS, DECISIONS, EVENTS, GARMENTS, SEASONS, SLOTS
+from eval.tests.doubles import cases, seed
 
-# Every key of ``esperado`` is read by a check, a metric or an adapter.
-CLAVES_COMUNES = {"decisiones", "tools_esperadas", "respuesta_referencia", "nota"}
-CLAVES_POR_DECISION = {
-    "recomendar": {"productos", "total", "aceptables", "citas", "contextos_relevantes", "relevancia"},
-    "preguntar": {"restricciones_aceptables", "restriccion_preferida", "contextos_relevantes", "relevancia"},
-    "aclarar": {"faltantes"},
-    "sin_evidencia": set(),
+# Every key of ``expected`` is read by a check, a metric or an adapter.
+COMMON_KEYS = {"decisions", "expected_tools", "reference_answer", "note"}
+KEYS_BY_DECISION = {
+    "recommend": {"products", "total", "acceptable", "citations", "relevant_contexts", "relevance"},
+    "ask_change": {"acceptable_constraints", "preferred_constraint", "relevant_contexts", "relevance"},
+    "clarify": {"missing"},
+    "no_evidence": set(),
 }
 
+# How each garment is named in the (Spanish) user messages.
+GARMENT_IN_MESSAGES = {"trousers": "pantalón", "shoes": "zapatos", "jacket": "saco", "shirt": "camisa"}
 
-class Esquema(unittest.TestCase):
-    def test_cinco_tipos_de_caso_del_enunciado(self):
-        tipos = {c["tipo"] for c in casos().values()}
+
+class Schema(unittest.TestCase):
+    def test_the_five_case_types_of_the_assignment(self):
+        types = {c["type"] for c in cases().values()}
         self.assertEqual(
-            tipos, {"tipico", "dato_faltante", "evidencia_insuficiente", "restriccion_incumplida", "cambio_preferencia"}
+            types, {"typical", "missing_data", "insufficient_evidence", "unmet_constraint", "preference_change"}
         )
 
-    def test_esperado_no_tiene_campos_decorativos(self):
-        for caso in casos().values():
-            with self.subTest(caso=caso["id"]):
-                esperado = caso["esperado"]
-                final = esperado["decisiones"][-1]
-                self.assertLessEqual(set(esperado), CLAVES_COMUNES | CLAVES_POR_DECISION[final])
-                self.assertIn("respuesta_referencia", esperado)
+    def test_expected_has_no_decorative_fields(self):
+        for case in cases().values():
+            with self.subTest(case=case["id"]):
+                expected = case["expected"]
+                final = expected["decisions"][-1]
+                self.assertLessEqual(set(expected), COMMON_KEYS | KEYS_BY_DECISION[final])
+                self.assertIn("reference_answer", expected)
 
-    def test_una_decision_esperada_por_mensaje(self):
-        for caso in casos().values():
-            with self.subTest(caso=caso["id"]):
-                decisiones = caso["esperado"]["decisiones"]
-                self.assertEqual(len(decisiones), len(caso["entrada"]["mensajes"]))
-                self.assertLessEqual(set(decisiones), set(DECISIONES))
+    def test_one_expected_decision_per_message(self):
+        for case in cases().values():
+            with self.subTest(case=case["id"]):
+                decisions = case["expected"]["decisions"]
+                self.assertEqual(len(decisions), len(case["input"]["messages"]))
+                self.assertLessEqual(set(decisions), set(DECISIONS))
 
-    def test_contexto_usa_el_vocabulario_del_contrato(self):
-        for caso in casos().values():
-            with self.subTest(caso=caso["id"]):
-                contexto = caso["contexto"]
-                self.assertEqual(set(contexto), set(SLOTS))
-                self.assertLessEqual(set(contexto["prendas_propias"]), set(PRENDAS))
-                self.assertLessEqual(set(contexto["talle"] or {}), set(PRENDAS))
+    def test_context_uses_the_contract_vocabulary(self):
+        for case in cases().values():
+            with self.subTest(case=case["id"]):
+                context = case["context"]
+                self.assertEqual(set(context), set(SLOTS))
+                self.assertIn(context["event"], EVENTS)
+                self.assertIn(context["season"], (*SEASONS, None))
+                self.assertLessEqual(set(context["own_garments"]), set(GARMENTS))
+                self.assertLessEqual(set(context["sizes"] or {}), set(GARMENTS))
 
-    def test_usuario_existe_o_es_nuevo(self):
-        for caso in casos().values():
-            usuario = caso["entrada"]["usuario_id"]
-            self.assertTrue(usuario is None or usuario in seed().usuarios, caso["id"])
+    def test_user_exists_or_is_new(self):
+        for case in cases().values():
+            user_id = case["input"]["user_id"]
+            self.assertTrue(user_id is None or user_id in seed().users, case["id"])
 
 
-class AntiFuga(unittest.TestCase):
+class AntiLeak(unittest.TestCase):
     """Whatever the reference context states must be said in the messages."""
 
-    def test_el_contexto_de_referencia_esta_en_los_mensajes(self):
-        palabra = {"pantalon": "pantalón", "zapatos": "zapatos", "saco": "saco", "camisa": "camisa"}
-        for caso in casos().values():
-            with self.subTest(caso=caso["id"]):
-                texto = " ".join(caso["entrada"]["mensajes"]).lower()
-                contexto = caso["contexto"]
-                for tipo, talle in (contexto["talle"] or {}).items():
-                    self.assertIn(palabra[tipo], texto)
-                    self.assertRegex(texto, rf"\b{str(talle).lower()}\b")
-                if contexto["presupuesto"] is not None:
-                    self.assertIn(f"{contexto['presupuesto']:,}".replace(",", "."), texto)
-                if contexto["color"] is not None:
-                    self.assertIn(contexto["color"], texto)
-                for prenda in contexto["prendas_propias"]:
-                    self.assertIn(palabra[prenda], texto)
+    def test_the_reference_context_is_in_the_messages(self):
+        for case in cases().values():
+            with self.subTest(case=case["id"]):
+                text = " ".join(case["input"]["messages"]).lower()
+                context = case["context"]
+                for garment, size in (context["sizes"] or {}).items():
+                    self.assertIn(GARMENT_IN_MESSAGES[garment], text)
+                    self.assertRegex(text, rf"\b{str(size).lower()}\b")
+                if context["budget"] is not None:
+                    self.assertIn(f"{context['budget']:,}".replace(",", "."), text)
+                if context["color"] is not None:
+                    self.assertIn(context["color"], text)
+                for garment in context["own_garments"]:
+                    self.assertIn(GARMENT_IN_MESSAGES[garment], text)
 
 
-class ContraElOraculo(unittest.TestCase):
-    def test_aceptables_son_exactamente_las_combinaciones_viables(self):
-        for caso in casos().values():
-            with self.subTest(caso=caso["id"]):
-                viables = {frozenset(c) for c in oracle.combinaciones_viables(seed(), caso["contexto"])}
-                aceptables = {frozenset(c) for c in caso["esperado"].get("aceptables", [])}
-                if caso["esperado"]["decisiones"][-1] == "sin_evidencia":
-                    self.assertEqual(viables, set(), "el catálogo no puede avalar un evento sin evidencia")
-                self.assertEqual(aceptables, viables)
+class AgainstTheOracle(unittest.TestCase):
+    def test_acceptable_are_exactly_the_viable_combinations(self):
+        for case in cases().values():
+            with self.subTest(case=case["id"]):
+                viable = {frozenset(c) for c in oracle.viable_combinations(seed(), case["context"])}
+                acceptable = {frozenset(c) for c in case["expected"].get("acceptable", [])}
+                if case["expected"]["decisions"][-1] == "no_evidence":
+                    self.assertEqual(viable, set(), "the catalog cannot vouch for an event without evidence")
+                self.assertEqual(acceptable, viable)
 
-    def test_la_preferida_es_aceptable_y_coincide_con_el_seed(self):
-        for caso in casos().values():
-            esperado = caso["esperado"]
-            if "productos" not in esperado:
+    def test_the_preferred_one_is_acceptable_and_matches_the_seed(self):
+        for case in cases().values():
+            expected = case["expected"]
+            if "products" not in expected:
                 continue
-            with self.subTest(caso=caso["id"]):
+            with self.subTest(case=case["id"]):
                 self.assertIn(
-                    frozenset(p["id"] for p in esperado["productos"]), {frozenset(c) for c in esperado["aceptables"]}
+                    frozenset(p["id"] for p in expected["products"]), {frozenset(c) for c in expected["acceptable"]}
                 )
-                for p in esperado["productos"]:
-                    self.assertEqual(p["precio"], seed().productos[p["id"]]["precio"])
-                    self.assertEqual(p["stock"], seed().stock(p["id"], p["talle"]))
-                self.assertEqual(esperado["total"], sum(p["precio"] for p in esperado["productos"]))
-                pares = [(p["id"], p["talle"]) for p in esperado["productos"]]
-                self.assertEqual(oracle.violaciones(seed(), caso["contexto"], pares), [])
+                for p in expected["products"]:
+                    self.assertEqual(p["price"], seed().products[p["id"]]["price"])
+                    self.assertEqual(p["stock"], seed().stock(p["id"], p["size"]))
+                self.assertEqual(expected["total"], sum(p["price"] for p in expected["products"]))
+                pairs = [(p["id"], p["size"]) for p in expected["products"]]
+                self.assertEqual(oracle.combination_problems(seed(), case["context"], pairs), [])
 
-    def test_restricciones_aceptables_son_las_bloqueantes(self):
-        for caso in casos().values():
-            esperado = caso["esperado"]
-            if esperado["decisiones"][-1] != "preguntar":
+    def test_acceptable_constraints_are_the_blocking_ones(self):
+        for case in cases().values():
+            expected = case["expected"]
+            if expected["decisions"][-1] != "ask_change":
                 continue
-            with self.subTest(caso=caso["id"]):
-                bloqueantes = oracle.restricciones_bloqueantes(seed(), caso["contexto"])
-                self.assertEqual(sorted(esperado["restricciones_aceptables"]), sorted(bloqueantes))
-                self.assertIn(esperado["restriccion_preferida"], esperado["restricciones_aceptables"])
-                self.assertLessEqual(set(bloqueantes), set(RESTRICCIONES))
+            with self.subTest(case=case["id"]):
+                blocking = oracle.blocking_constraints(seed(), case["context"])
+                self.assertEqual(sorted(expected["acceptable_constraints"]), sorted(blocking))
+                self.assertIn(expected["preferred_constraint"], expected["acceptable_constraints"])
+                self.assertLessEqual(set(blocking), set(CONSTRAINTS))
 
-    def test_las_etiquetas_apuntan_al_corpus(self):
-        for caso in casos().values():
-            esperado = caso["esperado"]
-            with self.subTest(caso=caso["id"]):
-                for fuente in esperado.get("citas", []) + esperado.get("contextos_relevantes", []):
-                    self.assertIsNotNone(seed().tipo_fuente(fuente), fuente)
-                self.assertLessEqual(set(esperado.get("citas", [])), set(esperado.get("contextos_relevantes", [])))
+    def test_labels_point_at_the_corpus(self):
+        for case in cases().values():
+            expected = case["expected"]
+            with self.subTest(case=case["id"]):
+                for source in expected.get("citations", []) + expected.get("relevant_contexts", []):
+                    self.assertIsNotNone(seed().source_kind(source), source)
+                self.assertLessEqual(set(expected.get("citations", [])), set(expected.get("relevant_contexts", [])))
 
-    def test_la_relevancia_cubre_todos_los_sacos(self):
-        sacos = {i for i, p in seed().productos.items() if p["tipo"] == oracle.PRENDA_BUSCADA}
-        for caso in casos().values():
-            if "relevancia" in caso["esperado"]:
-                with self.subTest(caso=caso["id"]):
-                    self.assertEqual(set(caso["esperado"]["relevancia"]), sacos)
+    def test_relevance_covers_every_jacket(self):
+        jackets = {i for i, p in seed().products.items() if p["type"] == oracle.SEARCHED_GARMENT}
+        for case in cases().values():
+            if "relevance" in case["expected"]:
+                with self.subTest(case=case["id"]):
+                    self.assertEqual(set(case["expected"]["relevance"]), jackets)
 
 
 if __name__ == "__main__":

@@ -22,16 +22,16 @@
 
 - Código contra el contrato (`docs/CONTRACT.md` / `eval/contract.py`).
 - Los tests de `eval/tests/` pasan y el benchmark termina con exit code 0.
-- Si cambió `data/` o `eval/fixtures/casos.json`, los esperados están actualizados.
+- Si cambió `data/` o `eval/fixtures/cases.json`, los esperados están actualizados.
 - Sin secretos ni archivos temporales commiteados.
 
 ## Cómo agregar un caso de evaluación
 
-- Agregalo en `eval/fixtures/casos.json` con `id`, `titulo`, `tipo`, `entrada`
-  (`usuario_id` y `mensajes`), `contexto` y `esperado`. Los campos de `esperado`
+- Agregalo en `eval/fixtures/cases.json` con `id`, `title`, `type`, `input`
+  (`user_id` y `messages`), `context` y `expected`. Los campos de `expected`
   están en `docs/CONTRACT.md`.
-- Todo lo que afirme `contexto` tiene que estar dicho en `mensajes`.
-- El `esperado` se escribe a mano (nunca lo calcula el agente — ver ADR-0003).
+- Todo lo que afirme `context` tiene que estar dicho en `messages`.
+- El `expected` se escribe a mano (nunca lo calcula el agente — ver ADR-0003).
   `eval/tests/test_fixtures.py` lo cruza contra el oráculo y el seed.
 
 ## Cómo agregar una métrica
@@ -39,8 +39,8 @@
 - Invariante del contrato → `eval/metrics/conformance.py`.
 - Check por caso o métrica de ranking → `eval/metrics/deterministic.py`.
 - Latencia → `eval/metrics/latency.py`.
-- Criterio del juez → `eval/judge/rubrica.md` y `eval/judge/prompt.md`, con un
-  ejemplo que pase y uno que falle en `calibracion.json`; subí `VERSION`.
+- Criterio del juez → `eval/judge/rubric.md` y `eval/judge/prompt.md`, con un
+  ejemplo que pase y uno que falle en `calibration.json`; subí `VERSION`.
 - Toda métrica nueva lleva su test en `eval/tests/`.
 
 ## Qué NO hacer

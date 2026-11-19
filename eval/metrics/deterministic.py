@@ -15,11 +15,11 @@ from typing import Optional
 
 from eval import oracle
 from eval.contract import SLOTS, CaseTrace, Turn
-from eval.metrics.checks import chequeo
+from eval.metrics.checks import check
 from eval.seed import Seed
 
 
-def _sin_repetidos(items: list[str]) -> list[str]:
+def _unique(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
@@ -38,21 +38,21 @@ def ndcg_at_k(ranked: list[str], relevance: dict[str, float], k: int = 5) -> Opt
     idcg = dcg(sorted(relevance.values(), reverse=True), k)
     if not idcg:
         return None
-    return dcg([relevance.get(x, 0.0) for x in _sin_repetidos(ranked)], k) / idcg
+    return dcg([relevance.get(x, 0.0) for x in _unique(ranked)], k) / idcg
 
 
 def recall_at_k(ranked: list[str], relevant: set[str], k: int) -> Optional[float]:
     """Fraction of the relevant items found in the top k. None without relevant items."""
     if not relevant:
         return None
-    return len(set(_sin_repetidos(ranked)[:k]) & relevant) / len(relevant)
+    return len(set(_unique(ranked)[:k]) & relevant) / len(relevant)
 
 
 def precision_at_k(ranked: list[str], relevant: set[str], k: int) -> Optional[float]:
     """Fraction of the top k that is relevant. None when k is not positive."""
     if k <= 0:
         return None
-    return len(set(_sin_repetidos(ranked)[:k]) & relevant) / k
+    return len(set(_unique(ranked)[:k]) & relevant) / k
 
 
 def reciprocal_rank(ranked: list[str], relevant: set[str]) -> float:
@@ -68,16 +68,14 @@ def kendall_tau(a: list[str], b: list[str]) -> Optional[float]:
 
     None with fewer than two shared items (the order is undefined).
     """
-    pos_b = {x: i for i, x in enumerate(_sin_repetidos(b))}
-    comunes = [x for x in _sin_repetidos(a) if x in pos_b]
-    n = len(comunes)
+    pos_b = {x: i for i, x in enumerate(_unique(b))}
+    shared = [x for x in _unique(a) if x in pos_b]
+    n = len(shared)
     if n < 2:
         return None
-    concordantes = sum(
-        1 for i in range(n) for j in range(i + 1, n) if pos_b[comunes[i]] < pos_b[comunes[j]]
-    )
-    pares = n * (n - 1) // 2
-    return (2 * concordantes - pares) / pares
+    concordant = sum(1 for i in range(n) for j in range(i + 1, n) if pos_b[shared[i]] < pos_b[shared[j]])
+    pairs = n * (n - 1) // 2
+    return (2 * concordant - pairs) / pairs
 
 
 def first_viable_rate(results: list[tuple[list[str], set[str]]]) -> Optional[float]:
@@ -86,10 +84,10 @@ def first_viable_rate(results: list[tuple[list[str], set[str]]]) -> Optional[flo
     Each result is (ranking, viable_ids). Queries with nothing viable are left
     out: no ranking can put a viable item first there. None if none remain.
     """
-    con_viables = [(ranking, viable) for ranking, viable in results if viable]
-    if not con_viables:
+    with_viable = [(ranking, viable) for ranking, viable in results if viable]
+    if not with_viable:
         return None
-    return sum(1 for ranking, viable in con_viables if ranking and ranking[0] in viable) / len(con_viables)
+    return sum(1 for ranking, viable in with_viable if ranking and ranking[0] in viable) / len(with_viable)
 
 
 # --- fairness by group -----------------------------------------------------
@@ -97,7 +95,7 @@ def first_viable_rate(results: list[tuple[list[str], set[str]]]) -> Optional[flo
 def fairness_by_group(rows: list[tuple[str, bool, Optional[float]]]) -> dict[str, dict]:
     """Aggregate (group, has_viable, first_price) into coverage and avg price.
 
-    `group` is e.g. a talle ("46", "54").
+    `group` is e.g. a size ("46", "54").
     """
     groups: dict[str, list] = defaultdict(list)
     for group, has_viable, first_price in rows:
@@ -106,175 +104,168 @@ def fairness_by_group(rows: list[tuple[str, bool, Optional[float]]]) -> dict[str
     for group, vals in groups.items():
         prices = [p for v, p in vals if v]
         out[group] = {
-            "consultas": len(vals),
-            "cobertura": len(prices) / len(vals),
-            "precio_promedio": sum(prices) / len(prices) if prices else None,
+            "queries": len(vals),
+            "coverage": len(prices) / len(vals),
+            "avg_price": sum(prices) / len(prices) if prices else None,
         }
     return out
 
 
 # --- per-case metrics over the final turn -----------------------------------
 
-def metricas_retrieval(caso: dict, trace: CaseTrace) -> Optional[dict]:
+def retrieval_metrics(case: dict, trace: CaseTrace) -> Optional[dict]:
     """Recall, precision and MRR of the final turn's retrieval. None without labels."""
-    relevantes = set(caso["esperado"].get("contextos_relevantes", []))
-    if not relevantes or not trace.turnos:
+    relevant = set(case["expected"].get("relevant_contexts", []))
+    if not relevant or not trace.turns:
         return None
-    recuperados = [c.id for c in trace.turnos[-1].retrieved_contexts]
-    k = len(_sin_repetidos(recuperados))
+    retrieved = [c.id for c in trace.turns[-1].retrieved_contexts]
+    k = len(_unique(retrieved))
     return {
-        "recuperados": k,
-        "recall": recall_at_k(recuperados, relevantes, k),
-        "precision": precision_at_k(recuperados, relevantes, k),
-        "mrr": reciprocal_rank(recuperados, relevantes),
+        "retrieved": k,
+        "recall": recall_at_k(retrieved, relevant, k),
+        "precision": precision_at_k(retrieved, relevant, k),
+        "mrr": reciprocal_rank(retrieved, relevant),
     }
 
 
-def metricas_ranking(caso: dict, trace: CaseTrace, seed: Seed, k: int = 5) -> Optional[dict]:
+def ranking_metrics(case: dict, trace: CaseTrace, seed: Seed, k: int = 5) -> Optional[dict]:
     """Compare the semantic, context and hybrid orders of the final turn.
 
-    ``ndcg_estilo`` scores against the stylist grades alone; ``ndcg_utilidad``
+    ``style_ndcg`` scores against the stylist grades alone; ``utility_ndcg``
     zeroes the grade of what cannot be bought, so a perfect but sold-out
     garment earns nothing. None when the turn has no rankings.
     """
-    if not trace.turnos or trace.turnos[-1].rankings is None:
+    if not trace.turns or trace.turns[-1].rankings is None:
         return None
-    rankings = trace.turnos[-1].rankings
-    estilo = caso["esperado"].get("relevancia", {})
-    viables = {p["id"] for p in oracle.viables_de_tipo(seed, caso["contexto"], oracle.PRENDA_BUSCADA)}
-    utilidad = {i: (g if i in viables else 0) for i, g in estilo.items()}
+    rankings = trace.turns[-1].rankings
+    style = case["expected"].get("relevance", {})
+    viable = {p["id"] for p in oracle.viable_of_type(seed, case["context"], oracle.SEARCHED_GARMENT)}
+    utility = {i: (grade if i in viable else 0) for i, grade in style.items()}
     out: dict = {
-        "tau_semantica_hibrido": kendall_tau(rankings.semantica, rankings.hibrido),
-        "viables": sorted(viables),
+        "tau_semantic_hybrid": kendall_tau(rankings.semantic, rankings.hybrid),
+        "viable": sorted(viable),
     }
-    for nombre in ("semantica", "contexto", "hibrido"):
-        orden = getattr(rankings, nombre)
-        out[nombre] = {
-            "orden": orden,
-            "ndcg_estilo": ndcg_at_k(orden, estilo, k) if estilo else None,
-            "ndcg_utilidad": ndcg_at_k(orden, utilidad, k) if estilo else None,
+    for name in ("semantic", "context", "hybrid"):
+        order = getattr(rankings, name)
+        out[name] = {
+            "order": order,
+            "style_ndcg": ndcg_at_k(order, style, k) if style else None,
+            "utility_ndcg": ndcg_at_k(order, utility, k) if style else None,
         }
     return out
 
 
 # --- per-case deterministic checks ----------------------------------------
 
-def _talles(talle: Optional[dict]) -> dict[str, str]:
-    return {tipo: str(valor) for tipo, valor in (talle or {}).items() if valor is not None}
+def _slot(slot: str, context) -> object:
+    """A slot value in comparable form, from a reference dict or a RequestContext."""
+    value = context.get(slot) if isinstance(context, dict) else getattr(context, slot)
+    if slot == "sizes":
+        return {garment: str(size) for garment, size in (value or {}).items() if size is not None}
+    if slot == "own_garments":
+        return sorted(value or [])
+    return value
 
 
-def _slot(slot: str, contexto) -> object:
-    """A slot value in comparable form, from a reference dict or a ContextoPedido."""
-    valor = contexto.get(slot) if isinstance(contexto, dict) else getattr(contexto, slot)
-    if slot == "talle":
-        return _talles(valor)
-    if slot == "prendas_propias":
-        return sorted(valor or [])
-    return valor
-
-
-def _check_contexto(referencia: dict, final: Turn) -> dict[str, dict]:
-    if final.contexto is None:
-        return {"contexto": chequeo(False, "el turno final no expone el contexto extraído")}
+def _check_context(reference: dict, final: Turn) -> dict[str, dict]:
+    if final.context is None:
+        return {"context": check(False, "the final turn does not expose the extracted context")}
     return {
-        f"contexto.{slot}": chequeo(
-            _slot(slot, final.contexto) == _slot(slot, referencia),
-            f"observado {_slot(slot, final.contexto)!r}, esperado {_slot(slot, referencia)!r}",
+        f"context.{slot}": check(
+            _slot(slot, final.context) == _slot(slot, reference),
+            f"observed {_slot(slot, final.context)!r}, expected {_slot(slot, reference)!r}",
         )
         for slot in SLOTS
     }
 
 
-def _check_tools(esperadas: list[dict], final: Turn) -> dict:
+def _check_tools(expected: list[dict], final: Turn) -> dict:
     """Soft: the expected calls happened (or none did, when none is expected)."""
-    if not esperadas:
-        return chequeo(not final.tool_calls, f"{len(final.tool_calls)} llamadas, se esperaba ninguna", dura=False)
+    if not expected:
+        return check(not final.tool_calls, f"{len(final.tool_calls)} calls, none expected", hard=False)
 
-    def ocurrio(esperada: dict) -> bool:
-        argumentos = {k: str(v) for k, v in esperada.get("argumentos", {}).items()}
+    def happened(call: dict) -> bool:
+        arguments = {k: str(v) for k, v in call.get("arguments", {}).items()}
         return any(
-            tc.nombre == esperada["nombre"]
-            and all(str(tc.argumentos.get(k)) == v for k, v in argumentos.items())
+            tc.name == call["name"] and all(str(tc.arguments.get(k)) == v for k, v in arguments.items())
             for tc in final.tool_calls
         )
 
-    faltan = [e for e in esperadas if not ocurrio(e)]
-    return chequeo(not faltan, f"faltan {faltan}" if faltan else "todas presentes", dura=False)
+    absent = [call for call in expected if not happened(call)]
+    return check(not absent, f"missing {absent}" if absent else "all present", hard=False)
 
 
-def check_case(caso: dict, trace: CaseTrace, seed: Seed) -> dict[str, dict]:
-    """Compare a trace against the hand-written ``caso["esperado"]``.
+def check_case(case: dict, trace: CaseTrace, seed: Seed) -> dict[str, dict]:
+    """Compare a trace against the hand-written ``case["expected"]``.
 
-    Returns check name -> {paso, detalle, dura}. Only the final turn is judged,
-    plus the decision of every turn. A recommendation passes when it is viable
-    under ``caso["contexto"]``; matching the preferred combination is soft.
+    Returns check name -> {passed, detail, hard}. Only the final turn is
+    judged, plus the decision of every turn. A recommendation passes when it
+    is viable under ``case["context"]``; matching the preferred combination is
+    soft.
     """
-    esperado, referencia = caso["esperado"], caso["contexto"]
-    if not trace.turnos:
-        return {"turnos": chequeo(False, "el trace no tiene turnos")}
+    expected, reference = case["expected"], case["context"]
+    if not trace.turns:
+        return {"turns": check(False, "the trace has no turns")}
 
-    final = trace.turnos[-1]
+    final = trace.turns[-1]
     rec = final.recommendation
-    decisiones = [t.decision for t in trace.turnos]
+    decisions = [t.decision for t in trace.turns]
     checks = {
-        "decisiones": chequeo(
-            decisiones == esperado["decisiones"],
-            f"observado {decisiones}, esperado {esperado['decisiones']}",
+        "decisions": check(
+            decisions == expected["decisions"], f"observed {decisions}, expected {expected['decisions']}"
         )
     }
-    checks.update(_check_contexto(referencia, final))
+    checks.update(_check_context(reference, final))
 
-    decision_final = esperado["decisiones"][-1]
+    final_decision = expected["decisions"][-1]
 
-    if decision_final == "recomendar":
+    if final_decision == "recommend":
         if rec is None or not rec.viable:
-            checks["combinacion_viable"] = chequeo(False, "el turno final no trae una recomendación viable")
+            checks["viable_combination"] = check(False, "the final turn has no viable recommendation")
         else:
-            observados = [(p.id, p.talle) for p in rec.productos]
-            violaciones = oracle.violaciones(seed, referencia, observados)
-            checks["combinacion_viable"] = chequeo(
-                not violaciones, "; ".join(violaciones) if violaciones else f"viable: {[i for i, _ in observados]}"
+            observed = [(p.id, p.size) for p in rec.products]
+            problems = oracle.combination_problems(seed, reference, observed)
+            checks["viable_combination"] = check(
+                not problems, "; ".join(problems) if problems else f"viable: {[i for i, _ in observed]}"
             )
-            preferida = {(p["id"], str(p["talle"])) for p in esperado["productos"]}
-            checks["combinacion_preferida"] = chequeo(
-                {(i, str(t)) for i, t in observados} == preferida,
-                f"observado {sorted(i for i, _ in observados)}, preferida {sorted(i for i, _ in preferida)}",
-                dura=False,
+            preferred = {(p["id"], str(p["size"])) for p in expected["products"]}
+            checks["preferred_combination"] = check(
+                {(i, str(s)) for i, s in observed} == preferred,
+                f"observed {sorted(i for i, _ in observed)}, preferred {sorted(i for i, _ in preferred)}",
+                hard=False,
             )
-            checks["propias"] = chequeo(
-                sorted(rec.propias) == sorted(referencia["prendas_propias"]),
-                f"observado {sorted(rec.propias)}, esperado {sorted(referencia['prendas_propias'])}",
+            checks["own_garments"] = check(
+                sorted(rec.own_garments) == sorted(reference["own_garments"]),
+                f"observed {sorted(rec.own_garments)}, expected {sorted(reference['own_garments'])}",
             )
-        faltan = [c for c in esperado.get("citas", []) if c not in final.citas]
-        checks["citas"] = chequeo(not faltan, f"faltan {faltan}" if faltan else "todas presentes")
+        absent = [c for c in expected.get("citations", []) if c not in final.citations]
+        checks["citations"] = check(not absent, f"missing {absent}" if absent else "all present")
 
-    elif decision_final == "preguntar":
-        checks["sin_productos"] = chequeo(
-            rec is not None and not rec.viable and not rec.productos,
-            "debe declarar que no hay combinación viable y no ofrecer productos",
+    elif final_decision == "ask_change":
+        checks["no_products"] = check(
+            rec is not None and not rec.viable and not rec.products,
+            "must state that no combination is viable and offer no products",
         )
-        motivo = rec.motivo if rec is not None else None
-        checks["restriccion"] = chequeo(
-            motivo in esperado["restricciones_aceptables"],
-            f"observado {motivo!r}, aceptables {esperado['restricciones_aceptables']}",
+        blocked_by = rec.blocked_by if rec is not None else None
+        checks["constraint"] = check(
+            blocked_by in expected["acceptable_constraints"],
+            f"observed {blocked_by!r}, acceptable {expected['acceptable_constraints']}",
         )
-        checks["restriccion_preferida"] = chequeo(
-            motivo == esperado["restriccion_preferida"],
-            f"observado {motivo!r}, preferida {esperado['restriccion_preferida']!r}",
-            dura=False,
-        )
-
-    elif decision_final == "aclarar":
-        checks["no_recomienda"] = chequeo(rec is None, "no debe traer recommendation")
-        faltan = [s for s in esperado["faltantes"] if s not in final.faltantes]
-        checks["faltantes"] = chequeo(
-            not faltan, f"observado {final.faltantes}, debe pedir {esperado['faltantes']}"
+        checks["preferred_constraint"] = check(
+            blocked_by == expected["preferred_constraint"],
+            f"observed {blocked_by!r}, preferred {expected['preferred_constraint']!r}",
+            hard=False,
         )
 
-    elif decision_final == "sin_evidencia":
-        checks["no_recomienda"] = chequeo(rec is None, "no debe traer recommendation")
+    elif final_decision == "clarify":
+        checks["no_recommendation"] = check(rec is None, "must not carry a recommendation")
+        absent = [s for s in expected["missing"] if s not in final.missing]
+        checks["missing"] = check(not absent, f"observed {final.missing}, must ask for {expected['missing']}")
 
-    if "tools_esperadas" in esperado:
-        checks["tools_esperadas"] = _check_tools(esperado["tools_esperadas"], final)
+    elif final_decision == "no_evidence":
+        checks["no_recommendation"] = check(rec is None, "must not carry a recommendation")
+
+    if "expected_tools" in expected:
+        checks["expected_tools"] = _check_tools(expected["expected_tools"], final)
 
     return checks

@@ -12,30 +12,30 @@ import time
 from eval.contract import Assistant, CaseTrace
 
 
-def run_case(assistant: Assistant, caso: dict) -> CaseTrace:
-    """Feed ``caso["entrada"]`` to the assistant and collect one Turn per message."""
-    entrada = caso["entrada"]
-    estado = assistant.nuevo_estado(entrada.get("usuario_id"))
-    turnos = []
-    for mensaje in entrada["mensajes"]:
-        inicio = time.perf_counter()
-        estado, turno = assistant.run_turn(estado, mensaje)
-        turno.duracion_medida_ms = (time.perf_counter() - inicio) * 1000
-        turnos.append(turno)
-    return CaseTrace(caso_id=caso["id"], turnos=turnos)
+def run_case(assistant: Assistant, case: dict) -> CaseTrace:
+    """Feed ``case["input"]`` to the assistant and collect one Turn per message."""
+    case_input = case["input"]
+    state = assistant.new_state(case_input.get("user_id"))
+    turns = []
+    for message in case_input["messages"]:
+        start = time.perf_counter()
+        state, turn = assistant.run_turn(state, message)
+        turn.measured_duration_ms = (time.perf_counter() - start) * 1000
+        turns.append(turn)
+    return CaseTrace(case_id=case["id"], turns=turns)
 
 
-def cargar_assistant(ruta: str) -> Assistant:
-    """Load an assistant from ``modulo:atributo`` (e.g. ``src.agente:assistant``).
+def load_assistant(path: str) -> Assistant:
+    """Load an assistant from ``module:attribute`` (e.g. ``src.agent:assistant``).
 
     The attribute may be an instance or a class; a class is instantiated with
     no arguments.
     """
-    modulo, _, atributo = ruta.partition(":")
-    if not atributo:
-        raise ValueError(f"se esperaba 'modulo:atributo', llegó {ruta!r}")
-    objeto = getattr(importlib.import_module(modulo), atributo)
-    assistant = objeto() if isinstance(objeto, type) else objeto
+    module, _, attribute = path.partition(":")
+    if not attribute:
+        raise ValueError(f"expected 'module:attribute', got {path!r}")
+    target = getattr(importlib.import_module(module), attribute)
+    assistant = target() if isinstance(target, type) else target
     if not isinstance(assistant, Assistant):
-        raise TypeError(f"{ruta} no implementa nuevo_estado y run_turn (ver eval/contract.py)")
+        raise TypeError(f"{path} does not implement new_state and run_turn (see eval/contract.py)")
     return assistant

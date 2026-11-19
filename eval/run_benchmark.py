@@ -1,15 +1,15 @@
 """Benchmark runner.
 
 Runs every case through an assistant once per repetition, persists the traces,
-evaluates them from what was persisted, and writes the entrada / esperado /
-observado / resultado record the enunciado requires.
+evaluates them from what was persisted, and writes the input / expected /
+observed / validation record the assignment requires.
 
     python3 eval/run_benchmark.py                                    # mock
-    python3 eval/run_benchmark.py --assistant src.agente:assistant   # real agent
-    python3 eval/run_benchmark.py --repeticiones 3 --run-id entrega
+    python3 eval/run_benchmark.py --assistant src.agent:assistant    # real agent
+    python3 eval/run_benchmark.py --repetitions 3 --run-id delivery
 
-Output goes to ``eval/results/<run_id>/``: ``traces.json``, ``resultados.json``
-and ``reporte.md``. Exit code 0 only when every case passes its hard checks in
+Output goes to ``eval/results/<run_id>/``: ``traces.json``, ``results.json``
+and ``report.md``. Exit code 0 only when every case passes its hard checks in
 every repetition, so the benchmark works as a regression suite.
 """
 from __future__ import annotations
@@ -31,325 +31,321 @@ if __package__ in (None, ""):
 from eval import harness, oracle  # noqa: E402
 from eval.contract import CaseTrace  # noqa: E402
 from eval.metrics import deterministic, latency  # noqa: E402
-from eval.metrics.checks import aprobado  # noqa: E402
-from eval.metrics.conformance import check_conformidad  # noqa: E402
-from eval.seed import Seed, cargar  # noqa: E402
+from eval.metrics.checks import hard_checks_pass  # noqa: E402
+from eval.metrics.conformance import check_conformance  # noqa: E402
+from eval.seed import Seed, load  # noqa: E402
 
-CASOS = ROOT / "eval" / "fixtures" / "casos.json"
-RESULTADOS = ROOT / "eval" / "results"
-ASSISTANT_POR_DEFECTO = "eval.mock_assistant:assistant"
-ORDENES = ("semantica", "contexto", "hibrido")
+CASES = ROOT / "eval" / "fixtures" / "cases.json"
+RESULTS = ROOT / "eval" / "results"
+DEFAULT_ASSISTANT = "eval.mock_assistant:assistant"
+ORDERS = ("semantic", "context", "hybrid")
+CHECK_GROUPS = ("conformance", "checks")
 
 
-def cargar_casos(ruta: Path = CASOS) -> list[dict]:
-    with open(ruta, encoding="utf-8") as f:
-        return json.load(f)["casos"]
+def load_cases(path: Path = CASES) -> list[dict]:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["cases"]
 
 
 # --- run -------------------------------------------------------------------
 
-def ejecutar(assistant, casos: list[dict], repeticiones: int) -> list[dict]:
+def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
     """One trace per case and repetition. A crash is recorded, never raised."""
-    corridas = []
-    for repeticion in range(1, repeticiones + 1):
-        for caso in casos:
-            corrida = {"caso_id": caso["id"], "repeticion": repeticion, "trace": None, "error": None}
+    runs = []
+    for repetition in range(1, repetitions + 1):
+        for case in cases:
+            record = {"case_id": case["id"], "repetition": repetition, "trace": None, "error": None}
             try:
-                corrida["trace"] = harness.run_case(assistant, caso).to_dict()
+                record["trace"] = harness.run_case(assistant, case).to_dict()
             except Exception as e:  # the benchmark must survive a broken case
-                corrida["error"] = f"{type(e).__name__}: {e}"
-            corridas.append(corrida)
-    return corridas
+                record["error"] = f"{type(e).__name__}: {e}"
+            runs.append(record)
+    return runs
 
 
 # --- evaluate --------------------------------------------------------------
 
-def _observado(trace: CaseTrace) -> dict:
-    final = trace.turnos[-1]
+def _observed(trace: CaseTrace) -> dict:
+    final = CaseTrace(trace.case_id, [trace.turns[-1]]).to_dict()["turns"][0]
     return {
-        "decisiones": [t.decision for t in trace.turnos],
-        "respuestas": [t.response for t in trace.turnos],
-        "final": {
-            k: v
-            for k, v in CaseTrace(trace.caso_id, [final]).to_dict()["turnos"][0].items()
-            if k in ("contexto", "recommendation", "faltantes", "citas")
-        },
+        "decisions": [t.decision for t in trace.turns],
+        "responses": [t.response for t in trace.turns],
+        "final": {k: final[k] for k in ("context", "recommendation", "missing", "citations")},
     }
 
 
-def evaluar(casos: list[dict], corridas: list[dict], seed: Seed) -> list[dict]:
+def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> list[dict]:
     """Per case: the checks of every repetition plus the metrics of the first one."""
-    resultados = []
-    for caso in casos:
-        repeticiones, primera = [], None
-        for corrida in (c for c in corridas if c["caso_id"] == caso["id"]):
-            evaluada = {"repeticion": corrida["repeticion"], "error": corrida["error"], "conformidad": {}, "checks": {}}
-            if corrida["trace"] is not None and corrida["trace"]["turnos"]:
-                trace = CaseTrace.from_dict(corrida["trace"])
-                primera = primera or trace
-                evaluada["conformidad"] = check_conformidad(caso["entrada"]["mensajes"], trace, seed)
-                evaluada["checks"] = deterministic.check_case(caso, trace, seed)
-                evaluada["aprobado"] = aprobado(evaluada["conformidad"]) and aprobado(evaluada["checks"])
+    results = []
+    for case in cases:
+        repetitions, first = [], None
+        for record in (r for r in runs if r["case_id"] == case["id"]):
+            evaluated = {"repetition": record["repetition"], "error": record["error"], "conformance": {}, "checks": {}}
+            if record["trace"] is not None and record["trace"]["turns"]:
+                trace = CaseTrace.from_dict(record["trace"])
+                first = first or trace
+                evaluated["conformance"] = check_conformance(case["input"]["messages"], trace, seed)
+                evaluated["checks"] = deterministic.check_case(case, trace, seed)
+                evaluated["passed"] = all(hard_checks_pass(evaluated[group]) for group in CHECK_GROUPS)
             else:
-                evaluada["error"] = corrida["error"] or "el trace no tiene turnos"
-                evaluada["aprobado"] = False
-            repeticiones.append(evaluada)
-        resultados.append({
-            "id": caso["id"],
-            "titulo": caso["titulo"],
-            "tipo": caso["tipo"],
-            "entrada": caso["entrada"],
-            "esperado": caso["esperado"],
-            "observado": _observado(primera) if primera else None,
-            "repeticiones": repeticiones,
-            "aprobadas": sum(r["aprobado"] for r in repeticiones),
-            "aprobado": all(r["aprobado"] for r in repeticiones),
-            "retrieval": deterministic.metricas_retrieval(caso, primera) if primera else None,
-            "ranking": deterministic.metricas_ranking(caso, primera, seed) if primera else None,
+                evaluated["error"] = record["error"] or "the trace has no turns"
+                evaluated["passed"] = False
+            repetitions.append(evaluated)
+        results.append({
+            "id": case["id"],
+            "title": case["title"],
+            "type": case["type"],
+            "input": case["input"],
+            "expected": case["expected"],
+            "observed": _observed(first) if first else None,
+            "repetitions": repetitions,
+            "passed_repetitions": sum(r["passed"] for r in repetitions),
+            "passed": all(r["passed"] for r in repetitions),
+            "retrieval": deterministic.retrieval_metrics(case, first) if first else None,
+            "ranking": deterministic.ranking_metrics(case, first, seed) if first else None,
         })
-    return resultados
+    return results
 
 
 def _commit() -> str | None:
     try:
-        salida = subprocess.run(
+        out = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=5
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    return salida.stdout.strip() or None
+    return out.stdout.strip() or None
 
 
-def resumir(casos: list[dict], corridas: list[dict], resultados: list[dict], seed: Seed, args, run_id: str) -> dict:
-    traces = [CaseTrace.from_dict(c["trace"]) for c in corridas if c["trace"] is not None]
-    rankeados = [r["ranking"] for r in resultados if r["ranking"]]
-    presupuestos = sorted({c["contexto"]["presupuesto"] for c in casos if c["contexto"]["presupuesto"]})
-    usos = [t.uso for tr in traces for t in tr.turnos if t.uso]
+def summarize(cases: list[dict], runs: list[dict], results: list[dict], seed: Seed, args, run_id: str) -> dict:
+    traces = [CaseTrace.from_dict(r["trace"]) for r in runs if r["trace"] is not None]
+    ranked = [r["ranking"] for r in results if r["ranking"]]
+    budgets = sorted({c["context"]["budget"] for c in cases if c["context"]["budget"]})
+    usages = [t.usage for trace in traces for t in trace.turns if t.usage]
     return {
         "run_id": run_id,
-        "fecha": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "date": time.strftime("%Y-%m-%d %H:%M:%S"),
         "assistant": args.assistant,
-        "repeticiones": args.repeticiones,
+        "repetitions": args.repetitions,
         "python": platform.python_version(),
         "commit": _commit(),
-        "meta_agente": next((tr.meta for tr in traces if tr.meta), {}),
-        "casos": len(resultados),
-        "casos_aprobados": sum(r["aprobado"] for r in resultados),
-        "primer_viable": {
-            orden: deterministic.first_viable_rate([(r[orden]["orden"], set(r["viables"])) for r in rankeados])
-            for orden in ORDENES
+        "agent_meta": next((trace.meta for trace in traces if trace.meta), {}),
+        "cases": len(results),
+        "cases_passed": sum(r["passed"] for r in results),
+        "first_viable": {
+            order: deterministic.first_viable_rate([(r[order]["order"], set(r["viable"])) for r in ranked])
+            for order in ORDERS
         },
-        "latencia": {
-            "turnos_medidos": latency.turnos_agregados(traces),
-            "etapas_declaradas": latency.etapas_agregadas(traces),
+        "latency": {
+            "measured_turns": latency.aggregate_turns(traces),
+            "reported_stages": latency.aggregate_stages(traces),
         },
-        "uso": {
-            clave: sum(u.get(clave, 0) for u in usos)
-            for clave in sorted({k for u in usos for k in u if isinstance(u[k], (int, float))})
+        "usage": {
+            key: sum(u.get(key, 0) for u in usages)
+            for key in sorted({k for u in usages for k in u if isinstance(u[k], (int, float))})
         },
-        "fairness_por_talle": {
-            "presupuestos": presupuestos,
-            "grupos": deterministic.fairness_by_group(oracle.cobertura_por_talle(seed, presupuestos)),
+        "fairness_by_size": {
+            "budgets": budgets,
+            "groups": deterministic.fairness_by_group(oracle.coverage_by_size(seed, budgets)),
         },
     }
 
 
 # --- report ----------------------------------------------------------------
 
-def _n(valor, formato: str = ".3f") -> str:
-    return "n/d" if valor is None else format(valor, formato)
+def _num(value, spec: str = ".3f") -> str:
+    return "n/a" if value is None else format(value, spec)
 
 
-def _pesos(monto: float) -> str:
-    return "$" + f"{monto:,.0f}".replace(",", ".")
+def _money(amount: float) -> str:
+    return "$" + f"{amount:,.0f}".replace(",", ".")
 
 
-def _marca(check: dict) -> str:
-    if check["paso"]:
-        return "PASÓ"
-    return "FALLÓ" if check["dura"] else "DIFIERE"
+def _status(check: dict) -> str:
+    if check["passed"]:
+        return "PASS"
+    return "FAIL" if check["hard"] else "DIFFERS"
 
 
-def _lineas_checks(evaluada: dict) -> list[str]:
+def _check_lines(evaluated: dict) -> list[str]:
     """Console lines for one repetition: failures in full, passing groups collapsed."""
-    lineas = []
-    for grupo, colapsar in (("conformidad", ""), ("checks", "contexto.")):
-        checks = evaluada[grupo]
-        colapsables = [n for n in checks if n.startswith(colapsar)]
-        if colapsables and all(checks[n]["paso"] for n in colapsables):
-            etiqueta = "invariantes del contrato" if grupo == "conformidad" else "slots coinciden con la referencia"
-            lineas.append(f"    - {grupo}.{colapsar.rstrip('.') or '*'}: PASÓ · {len(colapsables)} {etiqueta}")
+    lines = []
+    for group, prefix, label in (
+        ("conformance", "", "contract invariants hold"),
+        ("checks", "context.", "slots match the reference"),
+    ):
+        checks = evaluated[group]
+        collapsible = [n for n in checks if n.startswith(prefix)]
+        if collapsible and all(checks[n]["passed"] for n in collapsible):
+            lines.append(f"    - {group}.{prefix.rstrip('.') or '*'}: PASS · {len(collapsible)} {label}")
         else:
-            colapsables = []
-        lineas += [
-            f"    - {grupo}.{nombre}: {_marca(check)} · {check['detalle']}"
-            for nombre, check in checks.items()
-            if nombre not in colapsables
+            collapsible = []
+        lines += [
+            f"    - {group}.{name}: {_status(check)} · {check['detail']}"
+            for name, check in checks.items()
+            if name not in collapsible
         ]
-    return lineas
+    return lines
 
 
-def _lineas_metricas(resumen: dict, resultados: list[dict]) -> list[str]:
+def _metric_lines(summary: dict, results: list[dict]) -> list[str]:
     """Metric sections, shared by the console and the markdown report."""
-    lineas = ["", "## Recuperación (turno final, contra `contextos_relevantes`)", ""]
-    con_retrieval = [r for r in resultados if r["retrieval"]]
-    for r in con_retrieval:
+    lines = ["", "## Retrieval (final turn, against `relevant_contexts`)", ""]
+    with_retrieval = [r for r in results if r["retrieval"]]
+    for r in with_retrieval:
         m = r["retrieval"]
-        lineas.append(
-            f"- {r['id']}: {m['recuperados']} recuperados · recall {_n(m['recall'])} · "
-            f"precision {_n(m['precision'])} · MRR {_n(m['mrr'])}"
+        lines.append(
+            f"- {r['id']}: {m['retrieved']} retrieved · recall {_num(m['recall'])} · "
+            f"precision {_num(m['precision'])} · MRR {_num(m['mrr'])}"
         )
-    if not con_retrieval:
-        lineas.append("- sin casos con retrieval etiquetado")
+    if not with_retrieval:
+        lines.append("- no case has labeled retrieval")
 
-    lineas += ["", "## Ordenamiento: semántica vs. contexto vs. híbrido (NDCG@5)", ""]
-    for r in (r for r in resultados if r["ranking"]):
+    lines += ["", "## Ordering: semantic vs. context vs. hybrid (NDCG@5)", ""]
+    for r in (r for r in results if r["ranking"]):
         m = r["ranking"]
-        lineas.append(f"- {r['id']}: τ(semántica, híbrido) {_n(m['tau_semantica_hibrido'])} · viables {m['viables'] or 'ninguno'}")
-        for orden in ORDENES:
-            lineas.append(
-                f"    - {orden}: primero {m[orden]['orden'][0] if m[orden]['orden'] else '—'} · "
-                f"NDCG estilo {_n(m[orden]['ndcg_estilo'])} · NDCG utilidad {_n(m[orden]['ndcg_utilidad'])}"
+        lines.append(f"- {r['id']}: τ(semantic, hybrid) {_num(m['tau_semantic_hybrid'])} · viable {m['viable'] or 'none'}")
+        for order in ORDERS:
+            lines.append(
+                f"    - {order}: first {m[order]['order'][0] if m[order]['order'] else '—'} · "
+                f"style NDCG {_num(m[order]['style_ndcg'])} · utility NDCG {_num(m[order]['utility_ndcg'])}"
             )
-    tasas = " · ".join(f"{orden} {_n(resumen['primer_viable'][orden], '.0%')}" for orden in ORDENES)
-    lineas.append(f"- % de consultas con el primero viable (solo donde hay algo viable): {tasas}")
+    rates = " · ".join(f"{order} {_num(summary['first_viable'][order], '.0%')}" for order in ORDERS)
+    lines.append(f"- queries whose first item is viable (only where something is viable): {rates}")
 
-    fairness = resumen["fairness_por_talle"]
-    lineas += ["", "## Cobertura del catálogo por talle (casamiento de noche, verano)", ""]
-    lineas.append(f"Presupuestos de la grilla: {fairness['presupuestos']}. No depende del agente: mide el stock.")
-    lineas.append("")
-    for talle, g in fairness["grupos"].items():
-        precio = g["precio_promedio"]
-        mas_barato = "sin saco viable" if precio is None else f"saco viable más barato, en promedio {_pesos(precio)}"
-        lineas.append(f"- talle {talle}: cobertura {g['cobertura']:.0%} de {g['consultas']} consultas · {mas_barato}")
+    fairness = summary["fairness_by_size"]
+    lines += ["", "## Catalog coverage by size (night wedding, summer)", ""]
+    lines.append(f"Budget grid: {fairness['budgets']}. Agent-independent: it measures the stock.")
+    lines.append("")
+    for size, group in fairness["groups"].items():
+        price = group["avg_price"]
+        cheapest = "no viable jacket" if price is None else f"cheapest viable jacket, on average {_money(price)}"
+        lines.append(f"- size {size}: coverage {group['coverage']:.0%} of {group['queries']} queries · {cheapest}")
 
-    lat = resumen["latencia"]
-    lineas += ["", "## Latencia", ""]
-    t = lat["turnos_medidos"]
-    if t:
-        p95 = "n/d" if t["p95"] is None else f"{t['p95']:.2f} ms"
-        lineas.append(
-            f"- turno (medido por el harness): n={t['n']} · p50 {t['p50']:.2f} ms · media {t['mean']:.2f} ms · "
-            f"p95 {p95} · máx {t['max']:.2f} ms"
+    lines += ["", "## Latency", ""]
+    turns = summary["latency"]["measured_turns"]
+    if turns:
+        p95 = "n/a" if turns["p95"] is None else f"{turns['p95']:.2f} ms"
+        lines.append(
+            f"- turn (measured by the harness): n={turns['n']} · p50 {turns['p50']:.2f} ms · "
+            f"mean {turns['mean']:.2f} ms · p95 {p95} · max {turns['max']:.2f} ms"
         )
-    for nombre, s in lat["etapas_declaradas"].items():
-        lineas.append(
-            f"- {nombre} (declarada por el agente): n={s['n']} · p50 {s['p50']:.2f} ms · "
-            f"media {s['mean']:.2f} ms · máx {s['max']:.2f} ms"
+    for name, s in summary["latency"]["reported_stages"].items():
+        lines.append(
+            f"- {name} (reported by the agent): n={s['n']} · p50 {s['p50']:.2f} ms · "
+            f"mean {s['mean']:.2f} ms · max {s['max']:.2f} ms"
         )
-    lineas.append(f"- p95 se informa a partir de {latency.MIN_MUESTRAS_P95} muestras; con menos es el máximo.")
-    uso = resumen["uso"]
-    lineas.append("- uso: " + (", ".join(f"{k}={v}" for k, v in uso.items()) if uso else "el asistente no informa tokens ni costo"))
-    return lineas
+    lines.append(f"- p95 is reported from {latency.MIN_SAMPLES_P95} samples on; with fewer it is just the maximum.")
+    usage = summary["usage"]
+    lines.append("- usage: " + (", ".join(f"{k}={v}" for k, v in usage.items()) if usage else "the assistant reports no tokens or cost"))
+    return lines
 
 
-def imprimir(resumen: dict, resultados: list[dict]) -> None:
+def print_summary(summary: dict, results: list[dict]) -> None:
     print("=" * 78)
-    print(f"BENCHMARK · {resumen['assistant']} · corrida {resumen['run_id']} · {resumen['repeticiones']} repetición(es)")
+    print(f"BENCHMARK · {summary['assistant']} · run {summary['run_id']} · {summary['repetitions']} repetition(s)")
     print("=" * 78)
-    for r in resultados:
-        estado = "APROBADO" if r["aprobado"] else "DESAPROBADO"
-        print(f"\n[{r['id']}] {r['titulo']} — {estado} ({r['aprobadas']}/{len(r['repeticiones'])} repeticiones)")
-        primera = r["repeticiones"][0]
-        if primera["error"]:
-            print(f"    - ERROR: {primera['error']}")
-        print("\n".join(_lineas_checks(primera)))
-    print("\n".join(linea.replace("## ", "").replace("`", "") for linea in _lineas_metricas(resumen, resultados)))
+    for r in results:
+        verdict = "PASSED" if r["passed"] else "FAILED"
+        print(f"\n[{r['id']}] {r['title']} — {verdict} ({r['passed_repetitions']}/{len(r['repetitions'])} repetitions)")
+        first = r["repetitions"][0]
+        if first["error"]:
+            print(f"    - ERROR: {first['error']}")
+        print("\n".join(_check_lines(first)))
+    print("\n".join(line.replace("## ", "").replace("`", "") for line in _metric_lines(summary, results)))
     print("\n" + "=" * 78)
-    print(f"RESULTADO: {resumen['casos_aprobados']}/{resumen['casos']} casos aprobados")
+    print(f"RESULT: {summary['cases_passed']}/{summary['cases']} cases passed")
 
 
-def reporte_md(resumen: dict, resultados: list[dict]) -> str:
-    def bloque(dato) -> list[str]:
-        return ["```json", json.dumps(dato, ensure_ascii=False, indent=2), "```"]
+def render_report(summary: dict, results: list[dict]) -> str:
+    def block(data) -> list[str]:
+        return ["```json", json.dumps(data, ensure_ascii=False, indent=2), "```"]
 
-    lineas = [
-        "# Benchmark · Asistente de vestuario",
+    lines = [
+        "# Benchmark · Outfit assistant",
         "",
-        f"Corrida `{resumen['run_id']}` · {resumen['fecha']} · asistente `{resumen['assistant']}` · "
-        f"{resumen['repeticiones']} repetición(es) · Python {resumen['python']} · commit `{resumen['commit'] or 'n/d'}`",
+        f"Run `{summary['run_id']}` · {summary['date']} · assistant `{summary['assistant']}` · "
+        f"{summary['repetitions']} repetition(s) · Python {summary['python']} · commit `{summary['commit'] or 'n/a'}`",
         "",
-        f"**Resultado: {resumen['casos_aprobados']}/{resumen['casos']} casos aprobados.** "
-        "Un caso aprueba cuando pasa todos los checks duros (conformidad con el contrato y checks del caso) "
-        "en todas las repeticiones. Los checks blandos se informan como DIFIERE y no desaprueban.",
+        f"**Result: {summary['cases_passed']}/{summary['cases']} cases passed.** "
+        "A case passes when every hard check (contract conformance and case checks) passes in every repetition. "
+        "Soft checks are reported as DIFFERS and never fail a case.",
         "",
-        "| Caso | Tipo | Decisiones observadas | Repeticiones aprobadas | Resultado |",
+        "| Case | Type | Observed decisions | Repetitions passed | Result |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for r in resultados:
-        decisiones = " → ".join(r["observado"]["decisiones"]) if r["observado"] else "—"
-        lineas.append(
-            f"| `{r['id']}` | {r['tipo']} | {decisiones} | {r['aprobadas']}/{len(r['repeticiones'])} | "
-            f"{'APROBADO' if r['aprobado'] else 'DESAPROBADO'} |"
+    for r in results:
+        decisions = " → ".join(r["observed"]["decisions"]) if r["observed"] else "—"
+        lines.append(
+            f"| `{r['id']}` | {r['type']} | {decisions} | {r['passed_repetitions']}/{len(r['repetitions'])} | "
+            f"{'PASSED' if r['passed'] else 'FAILED'} |"
         )
 
-    for r in resultados:
-        usuario = r["entrada"]["usuario_id"]
-        quien = f"usuario `{usuario}`" if usuario else "usuario nuevo, sin historial"
-        lineas += ["", f"## `{r['id']}` — {r['titulo']}", "", f"### Entrada ({quien})", ""]
-        lineas += [f"{i}. {m}" for i, m in enumerate(r["entrada"]["mensajes"], start=1)]
-        lineas += ["", "### Resultado esperado", ""] + bloque(r["esperado"])
-        lineas += ["", "### Salida observada", ""]
-        if r["observado"]:
-            for i, (decision, respuesta) in enumerate(zip(r["observado"]["decisiones"], r["observado"]["respuestas"]), start=1):
-                lineas += [f"{i}. **{decision}** — {respuesta}"]
-            lineas += ["", "Turno final:", ""] + bloque(r["observado"]["final"])
+    for r in results:
+        user_id = r["input"]["user_id"]
+        who = f"user `{user_id}`" if user_id else "new user, no history"
+        lines += ["", f"## `{r['id']}` — {r['title']}", "", f"### Input ({who})", ""]
+        lines += [f"{i}. {m}" for i, m in enumerate(r["input"]["messages"], start=1)]
+        lines += ["", "### Expected result", ""] + block(r["expected"])
+        lines += ["", "### Observed output", ""]
+        if r["observed"]:
+            for i, (decision, response) in enumerate(zip(r["observed"]["decisions"], r["observed"]["responses"]), start=1):
+                lines += [f"{i}. **{decision}** — {response}"]
+            lines += ["", "Final turn:", ""] + block(r["observed"]["final"])
         else:
-            lineas.append("Sin trace.")
-        lineas += ["", "### Resultado de la validación", ""]
-        for evaluada in r["repeticiones"]:
-            if len(r["repeticiones"]) > 1:
-                lineas += [f"Repetición {evaluada['repeticion']}: {'aprobada' if evaluada['aprobado'] else 'desaprobada'}", ""]
-            if evaluada["error"]:
-                lineas += [f"**Error:** {evaluada['error']}", ""]
+            lines.append("No trace.")
+        lines += ["", "### Validation result", ""]
+        for evaluated in r["repetitions"]:
+            if len(r["repetitions"]) > 1:
+                lines += [f"Repetition {evaluated['repetition']}: {'passed' if evaluated['passed'] else 'failed'}", ""]
+            if evaluated["error"]:
+                lines += [f"**Error:** {evaluated['error']}", ""]
                 continue
-            lineas += ["| Check | Tipo | Resultado | Detalle |", "| --- | --- | --- | --- |"]
-            for grupo in ("conformidad", "checks"):
-                for nombre, check in evaluada[grupo].items():
-                    detalle = check["detalle"].replace("|", "\\|")
-                    lineas.append(
-                        f"| `{grupo}.{nombre}` | {'duro' if check['dura'] else 'blando'} | {_marca(check)} | {detalle} |"
-                    )
-            lineas.append("")
-    lineas += _lineas_metricas(resumen, resultados)
-    return "\n".join(lineas) + "\n"
+            lines += ["| Check | Kind | Result | Detail |", "| --- | --- | --- | --- |"]
+            for group in CHECK_GROUPS:
+                for name, check in evaluated[group].items():
+                    detail = check["detail"].replace("|", "\\|")
+                    lines.append(f"| `{group}.{name}` | {'hard' if check['hard'] else 'soft'} | {_status(check)} | {detail} |")
+            lines.append("")
+    lines += _metric_lines(summary, results)
+    return "\n".join(lines) + "\n"
 
 
 # --- entrypoint ------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Corre el benchmark del asistente de vestuario.")
-    parser.add_argument("--assistant", default=ASSISTANT_POR_DEFECTO, help="modulo:atributo del asistente")
-    parser.add_argument("--repeticiones", type=int, default=1, help="veces que se corre cada caso")
-    parser.add_argument("--run-id", default=None, help="nombre de la corrida (por defecto, fecha y hora)")
-    parser.add_argument("--salida", default=None, help="directorio de salida (por defecto eval/results/<run_id>)")
+    parser = argparse.ArgumentParser(description="Run the outfit assistant benchmark.")
+    parser.add_argument("--assistant", default=DEFAULT_ASSISTANT, help="module:attribute of the assistant")
+    parser.add_argument("--repetitions", type=int, default=1, help="times each case is run")
+    parser.add_argument("--run-id", default=None, help="name of the run (default: date and time)")
+    parser.add_argument("--output", default=None, help="output directory (default: eval/results/<run_id>)")
     args = parser.parse_args(argv)
-    if args.repeticiones < 1:
-        parser.error("--repeticiones debe ser al menos 1")
+    if args.repetitions < 1:
+        parser.error("--repetitions must be at least 1")
 
-    casos, seed = cargar_casos(), cargar()
-    assistant = harness.cargar_assistant(args.assistant)
+    cases, seed = load_cases(), load()
+    assistant = harness.load_assistant(args.assistant)
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
-    salida = Path(args.salida) if args.salida else RESULTADOS / run_id
-    salida.mkdir(parents=True, exist_ok=True)
+    output = Path(args.output) if args.output else RESULTS / run_id
+    output.mkdir(parents=True, exist_ok=True)
 
     # Persist first, then evaluate what was persisted: the files are the evidence.
-    ruta_traces = salida / "traces.json"
-    ruta_traces.write_text(
-        json.dumps(ejecutar(assistant, casos, args.repeticiones), ensure_ascii=False, indent=2), encoding="utf-8"
+    traces_path = output / "traces.json"
+    traces_path.write_text(
+        json.dumps(run(assistant, cases, args.repetitions), ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    corridas = json.loads(ruta_traces.read_text(encoding="utf-8"))
+    runs = json.loads(traces_path.read_text(encoding="utf-8"))
 
-    resultados = evaluar(casos, corridas, seed)
-    resumen = resumir(casos, corridas, resultados, seed, args, run_id)
-    (salida / "resultados.json").write_text(
-        json.dumps({"resumen": resumen, "casos": resultados}, ensure_ascii=False, indent=2), encoding="utf-8"
+    results = evaluate(cases, runs, seed)
+    summary = summarize(cases, runs, results, seed, args, run_id)
+    (output / "results.json").write_text(
+        json.dumps({"summary": summary, "cases": results}, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    (salida / "reporte.md").write_text(reporte_md(resumen, resultados), encoding="utf-8")
+    (output / "report.md").write_text(render_report(summary, results), encoding="utf-8")
 
-    imprimir(resumen, resultados)
-    print(f"Evidencia: {salida}")
-    return 0 if resumen["casos_aprobados"] == resumen["casos"] else 1
+    print_summary(summary, results)
+    print(f"Evidence: {output}")
+    return 0 if summary["cases_passed"] == summary["cases"] else 1
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
-  "periodo": "unidades vendidas en los últimos 90 días (dato simulado)",
-  "ventas": {
+  "period": "units sold in the last 90 days (simulated)",
+  "units_sold": {
     "SAC-0417": 75,
     "SAC-0390": 60,
     "SAC-0388": 70,

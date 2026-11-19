@@ -30,58 +30,66 @@ tienda, usando RAG y verificando talle/stock/precio contra una base estructurada
 
 ## Reglas duras (no negociables)
 
-1. Implementá la interfaz `Assistant`: `nuevo_estado(usuario_id) -> estado` y
-   `run_turn(estado, mensaje) -> (estado, Turn)`. La UI y la evaluación manejan
+1. Implementá la interfaz `Assistant`: `new_state(user_id) -> state` y
+   `run_turn(state, message) -> (state, Turn)`. La UI y la evaluación manejan
    al agente con esos dos métodos; reproducir un caso es tarea del harness
    (`eval/harness.py`).
-2. **Anti-fuga**: la única entrada del agente son el `usuario_id` y los mensajes
+2. **Anti-fuga**: la única entrada del agente son el `user_id` y los mensajes
    que recibe `run_turn`. `eval/fixtures/` es ground truth del evaluador: código
    de `src/` que lo lea invalida la evaluación.
-3. Usá los nombres de etapa canónicos (`ETAPAS_CANONICAS`), en ese orden, para
-   `Turn.etapas`: `entender_pedido`, `retrieval`, `perfil`, `stock`, `ranking`,
-   `generar_respuesta`.
-4. Cada producto recomendado lleva `id`, `talle`, `stock` y `precio` reales, y
-   una llamada `consultar_stock(sku, talle)` en el mismo turno que lo respalda.
-5. La `decision` fija la forma del turno (`recommendation`, `faltantes`,
+3. Usá los nombres de etapa canónicos (`CANONICAL_STAGES`), en ese orden, para
+   `Turn.stages`: `understand_request`, `retrieval`, `profile`, `stock`,
+   `ranking`, `generate_response`.
+4. Cada producto recomendado lleva `id`, `size`, `stock` y `price` reales, y
+   una llamada `check_stock(sku, size)` en el mismo turno que lo respalda.
+5. La `decision` fija la forma del turno (`recommendation`, `missing`,
    etapas). La tabla está en `docs/CONTRACT.md`, sección Decisión.
 6. Un cambio de contrato va en `docs/CONTRACT.md` y `eval/contract.py` a la vez,
    coordinado con la evaluación.
 7. Un cambio en `data/*.json` va junto con los esperados de
-   `eval/fixtures/casos.json`. `eval/tests/test_fixtures.py` falla si quedan
+   `eval/fixtures/cases.json`. `eval/tests/test_fixtures.py` falla si quedan
    desalineados.
 8. Los secretos (`.env`, API keys) viven fuera del repo.
+9. **El código se escribe en inglés**: identificadores, nombres de archivos de
+   código y de datos, claves y valores de vocabulario de los JSON, comentarios,
+   docstrings, prompts y todo texto que emite el código (errores, consola,
+   reporte). En español va solo el contenido para quien lee: la documentación
+   (`*.md`), las respuestas del asistente y los datos de dominio (nombres de
+   productos, textos de guías, mensajes de los casos).
+   `eval/tests/test_code_language.py` falla ante un identificador en español.
+   Excepción: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` queda como está.
 
 ## Cómo ejecutar las acciones (pipeline)
 
 Un turno corre las etapas que necesita, en este orden, y cada una emite un
 `Etapa` con su duración (usá `time.perf_counter()` alrededor de cada una).
-`entender_pedido` y `generar_respuesta` corren siempre.
+`understand_request` y `generate_response` corren siempre.
 
-1. `entender_pedido` (LLM) — extraé evento, estación, talle, presupuesto, color
-   y prendas propias. Emití lo entendido hasta ahora, acumulado, en
-   `Turn.contexto`: lo que el usuario dijo en un turno anterior sigue valiendo.
+1. `understand_request` (LLM) — extraé evento, estación, talle, presupuesto,
+   color y prendas propias. Emití lo entendido hasta ahora, acumulado, en
+   `Turn.context`: lo que el usuario dijo en un turno anterior sigue valiendo.
 2. `retrieval` (RAG) — búsqueda semántica sobre fichas de producto y guías.
    Emití lo recuperado en `retrieved_contexts` y la consulta en
-   `consulta_retrieval`.
-3. `perfil` — personalización con el historial de `usuario_id`, o popularidad
-   (`data/popularidad.json`) si es `None`.
-4. `stock` (base estructurada) — llamá `consultar_stock(sku, talle)` y emití
-   cada llamada como `ToolCall` con su resultado `{stock, precio}`.
-5. `ranking` — emití `Rankings`: tres órdenes (`semantica`, `contexto`,
-   `hibrido`) del mismo conjunto de candidatos.
-6. `generar_respuesta` (LLM) — elegí la `decision`, escribí la respuesta y
-   listá en `citas` las fuentes que usa.
+   `retrieval_query`.
+3. `profile` — personalización con el historial de `user_id`, o popularidad
+   (`data/popularity.json`) si es `None`.
+4. `stock` (base estructurada) — llamá `check_stock(sku, size)` y emití cada
+   llamada como `ToolCall` con su resultado `{stock, price}`.
+5. `ranking` — emití `Rankings`: tres órdenes (`semantic`, `context`,
+   `hybrid`) del mismo conjunto de candidatos.
+6. `generate_response` (LLM) — elegí la `decision`, escribí la respuesta y
+   listá en `citations` las fuentes que usa.
 
 ## Cómo verificar
 
 ```bash
 python3 -m unittest discover -s eval/tests -t .
-python3 eval/run_benchmark.py --assistant src.<modulo>:<objeto>
+python3 eval/run_benchmark.py --assistant src.<module>:<object>
 ```
 
 - Sin `--assistant` corre contra `eval/mock_assistant.py`.
-- Exit code 0 significa que todos los casos aprueban. `conformidad.*` verifica
-  el contrato y `checks.*` el caso; un check blando figura como DIFIERE y no
+- Exit code 0 significa que todos los casos aprueban. `conformance.*` verifica
+  el contrato y `checks.*` el caso; un check blando figura como DIFFERS y no
   desaprueba.
 - Cada corrida deja traces, resultados y reporte en `eval/results/<run_id>/`.
 
@@ -90,5 +98,3 @@ python3 eval/run_benchmark.py --assistant src.<modulo>:<objeto>
 - Corré todo desde la raíz del repo e importá el contrato como
   `from eval.contract import ...`.
 - Python 3.11; dependencias en `requirements.txt` (sin pin; congelar al entregar).
-- Documentación en español; código, identificadores y prompts en inglés.
-- Datos de dominio (nombres de productos, textos de guías) en español.

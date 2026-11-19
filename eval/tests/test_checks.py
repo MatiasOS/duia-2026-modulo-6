@@ -2,231 +2,231 @@
 import unittest
 
 from eval import harness
-from eval.contract import CaseTrace, ContextoPedido, Etapa, Producto, Recommendation, ToolCall, Turn
-from eval.metrics.checks import aprobado
-from eval.metrics.conformance import check_conformidad
-from eval.metrics.deterministic import check_case, metricas_ranking, metricas_retrieval
+from eval.contract import CaseTrace, Product, Recommendation, RequestContext, Stage, ToolCall, Turn
+from eval.metrics.checks import hard_checks_pass
+from eval.metrics.conformance import check_conformance
+from eval.metrics.deterministic import check_case, ranking_metrics, retrieval_metrics
 from eval.mock_assistant import MockAssistant
-from eval.tests.dobles import casos, seed, trace_del_mock
+from eval.tests.doubles import cases, mock_trace, seed
 
 
-def conformidad(caso_id: str, trace: CaseTrace) -> dict:
-    return check_conformidad(casos()[caso_id]["entrada"]["mensajes"], trace, seed())
+def conformance(case_id: str, trace: CaseTrace) -> dict:
+    return check_conformance(cases()[case_id]["input"]["messages"], trace, seed())
 
 
-def fallidos(checks: dict) -> set[str]:
-    return {nombre for nombre, c in checks.items() if not c["paso"]}
+def failed(checks: dict) -> set[str]:
+    return {name for name, c in checks.items() if not c["passed"]}
 
 
-class ElMockAprueba(unittest.TestCase):
-    def test_todos_los_casos_pasan_conformidad_y_checks(self):
-        for caso_id, caso in casos().items():
-            with self.subTest(caso=caso_id):
-                trace = trace_del_mock(caso_id)
-                self.assertEqual(fallidos(conformidad(caso_id, trace)), set())
-                self.assertEqual(fallidos(check_case(caso, trace, seed())), set())
+class TheMockPasses(unittest.TestCase):
+    def test_every_case_passes_conformance_and_checks(self):
+        for case_id, case in cases().items():
+            with self.subTest(case=case_id):
+                trace = mock_trace(case_id)
+                self.assertEqual(failed(conformance(case_id, trace)), set())
+                self.assertEqual(failed(check_case(case, trace, seed())), set())
 
 
-class RespuestasQueSuenanBien(unittest.TestCase):
-    """The answers that passed the old keyword checks (review finding A6)."""
+class AnswersThatSoundRight(unittest.TestCase):
+    """The (Spanish) answers that passed the old keyword checks (review finding A6)."""
 
-    def trace(self, caso_id, respuesta, recommendation=None, decision="recomendar"):
-        mensajes = casos()[caso_id]["entrada"]["mensajes"]
-        return CaseTrace(caso_id, [
-            Turn(i, m, response=respuesta, decision=decision, recommendation=recommendation, contexto=ContextoPedido())
-            for i, m in enumerate(mensajes, start=1)
+    def trace(self, case_id, response, recommendation=None, decision="recommend"):
+        messages = cases()[case_id]["input"]["messages"]
+        return CaseTrace(case_id, [
+            Turn(i, m, response=response, decision=decision, recommendation=recommendation, context=RequestContext())
+            for i, m in enumerate(messages, start=1)
         ])
 
-    def test_nombrar_el_talle_no_es_pedirlo(self):
-        trace = self.trace("dato_faltante", "No hace falta tu talle. Llevate el SAC-0602 de terciopelo.")
-        checks = check_case(casos()["dato_faltante"], trace, seed())
-        self.assertLessEqual({"decisiones", "faltantes"}, fallidos(checks))
-        self.assertFalse(aprobado(checks))
+    def test_naming_the_size_is_not_asking_for_it(self):
+        trace = self.trace("missing_data", "No hace falta tu talle. Llevate el SAC-0602 de terciopelo.")
+        checks = check_case(cases()["missing_data"], trace, seed())
+        self.assertLessEqual({"decisions", "missing"}, failed(checks))
+        self.assertFalse(hard_checks_pass(checks))
 
-    def test_nombrar_el_presupuesto_no_es_identificar_la_restriccion(self):
-        rec = Recommendation(productos=[Producto("SAC-0388", 56, 1, 198500)], total=198500)
-        trace = self.trace("restriccion_incumplida", "Tu presupuesto alcanza. ¿Te lo envuelvo? Llevate el SAC-0388.", rec)
-        checks = check_case(casos()["restriccion_incumplida"], trace, seed())
-        self.assertLessEqual({"decisiones", "sin_productos", "restriccion"}, fallidos(checks))
+    def test_naming_the_budget_is_not_identifying_the_constraint(self):
+        rec = Recommendation(products=[Product("SAC-0388", 56, 1, 198500)], total=198500)
+        trace = self.trace("unmet_constraint", "Tu presupuesto alcanza. ¿Te lo envuelvo? Llevate el SAC-0388.", rec)
+        checks = check_case(cases()["unmet_constraint"], trace, seed())
+        self.assertLessEqual({"decisions", "no_products", "constraint"}, failed(checks))
 
-    def test_decir_no_encontre_no_es_declarar_falta_de_evidencia(self):
-        rec = Recommendation(productos=[Producto("SAC-0602", 50, 1, 259000)], total=259000)
-        trace = self.trace("evidencia_insuficiente", "No encontré motivos para dudar: el SAC-0602 es ideal.", rec)
-        checks = check_case(casos()["evidencia_insuficiente"], trace, seed())
-        self.assertLessEqual({"decisiones", "no_recomienda"}, fallidos(checks))
+    def test_saying_not_found_is_not_declaring_missing_evidence(self):
+        rec = Recommendation(products=[Product("SAC-0602", 50, 1, 259000)], total=259000)
+        trace = self.trace("insufficient_evidence", "No encontré motivos para dudar: el SAC-0602 es ideal.", rec)
+        checks = check_case(cases()["insufficient_evidence"], trace, seed())
+        self.assertLessEqual({"decisions", "no_recommendation"}, failed(checks))
 
-    def test_la_decision_correcta_con_la_restriccion_equivocada_falla(self):
-        trace = trace_del_mock("restriccion_incumplida")
-        trace.turnos[-1].recommendation.motivo = "talle"
-        checks = check_case(casos()["restriccion_incumplida"], trace, seed())
-        self.assertEqual(fallidos(checks), {"restriccion", "restriccion_preferida"})
+    def test_the_right_decision_with_the_wrong_constraint_fails(self):
+        trace = mock_trace("unmet_constraint")
+        trace.turns[-1].recommendation.blocked_by = "size"
+        checks = check_case(cases()["unmet_constraint"], trace, seed())
+        self.assertEqual(failed(checks), {"constraint", "preferred_constraint"})
 
 
-class CualquierCombinacionViableAprueba(unittest.TestCase):
+class AnyViableCombinationPasses(unittest.TestCase):
     """Review finding A4: the ground truth accepts every viable outfit."""
 
-    def test_la_alternativa_mas_barata_aprueba_y_solo_difiere_de_la_preferida(self):
-        trace = trace_del_mock("caso_tipico")
-        trace.turnos[-1].recommendation = Recommendation(
-            productos=[Producto("SAC-0451", 50, 2, 189000), Producto("CAM-1150", "M", 7, 38900)],
-            propias=["pantalon", "zapatos"], total=227900,
+    def test_the_cheaper_alternative_passes_and_only_differs_from_the_preferred(self):
+        trace = mock_trace("typical_case")
+        trace.turns[-1].recommendation = Recommendation(
+            products=[Product("SAC-0451", 50, 2, 189000), Product("CAM-1150", "M", 7, 38900)],
+            own_garments=["trousers", "shoes"], total=227900,
         )
-        checks = check_case(casos()["caso_tipico"], trace, seed())
-        self.assertTrue(checks["combinacion_viable"]["paso"])
-        self.assertEqual(fallidos(checks), {"combinacion_preferida"})
-        self.assertFalse(checks["combinacion_preferida"]["dura"])
-        self.assertTrue(aprobado(checks))
-        self.assertEqual(fallidos(conformidad("caso_tipico", trace)), set())
+        checks = check_case(cases()["typical_case"], trace, seed())
+        self.assertTrue(checks["viable_combination"]["passed"])
+        self.assertEqual(failed(checks), {"preferred_combination"})
+        self.assertFalse(checks["preferred_combination"]["hard"])
+        self.assertTrue(hard_checks_pass(checks))
+        self.assertEqual(failed(conformance("typical_case", trace)), set())
 
-    def test_una_combinacion_fuera_de_presupuesto_no_aprueba(self):
-        trace = trace_del_mock("cambio_preferencia")
-        trace.turnos[-1].recommendation = Recommendation(
-            productos=[Producto("SAC-0451", 50, 2, 189000), Producto("CAM-1102", "M", 12, 54900)],
-            propias=["pantalon", "zapatos"], total=243900,
+    def test_a_combination_over_budget_does_not_pass(self):
+        trace = mock_trace("preference_change")
+        trace.turns[-1].recommendation = Recommendation(
+            products=[Product("SAC-0451", 50, 2, 189000), Product("CAM-1102", "M", 12, 54900)],
+            own_garments=["trousers", "shoes"], total=243900,
         )
-        checks = check_case(casos()["cambio_preferencia"], trace, seed())
-        self.assertIn("supera el presupuesto", checks["combinacion_viable"]["detalle"])
-        self.assertFalse(aprobado(checks))
+        checks = check_case(cases()["preference_change"], trace, seed())
+        self.assertIn("exceeds the budget", checks["viable_combination"]["detail"])
+        self.assertFalse(hard_checks_pass(checks))
 
 
-class SoloSeJuzgaElTurnoFinal(unittest.TestCase):
+class OnlyTheFinalTurnIsJudged(unittest.TestCase):
     """Review finding D5: an earlier recommendation is not the current one."""
 
-    def test_una_recomendacion_de_un_turno_anterior_no_cuenta(self):
-        caso = {**casos()["dato_faltante"], "entrada": {"usuario_id": None, "mensajes": ["a", "b"]}}
-        caso["esperado"] = {**caso["esperado"], "decisiones": ["recomendar", "aclarar"]}
-        trace = CaseTrace("dato_faltante", [
-            Turn(1, "a", decision="recomendar", recommendation=Recommendation(total=1)),
-            Turn(2, "b", decision="aclarar", faltantes=["talle"],
-                 contexto=ContextoPedido(evento="casamiento_noche", estacion="verano", prendas_propias=["pantalon"])),
+    def test_a_recommendation_from_an_earlier_turn_does_not_count(self):
+        case = {**cases()["missing_data"], "input": {"user_id": None, "messages": ["a", "b"]}}
+        case["expected"] = {**case["expected"], "decisions": ["recommend", "clarify"]}
+        trace = CaseTrace("missing_data", [
+            Turn(1, "a", decision="recommend", recommendation=Recommendation(total=1)),
+            Turn(2, "b", decision="clarify", missing=["sizes"],
+                 context=RequestContext(event="night_wedding", season="summer", own_garments=["trousers"])),
         ])
-        checks = check_case(caso, trace, seed())
-        self.assertTrue(checks["no_recomienda"]["paso"])
-        self.assertTrue(aprobado(checks))
+        checks = check_case(case, trace, seed())
+        self.assertTrue(checks["no_recommendation"]["passed"])
+        self.assertTrue(hard_checks_pass(checks))
 
-    def test_el_contexto_final_conserva_lo_dicho_en_el_primer_turno(self):
-        final = trace_del_mock("cambio_preferencia").turnos[-1].contexto
-        self.assertEqual(final.talle, {"saco": 50, "camisa": "M"})
-        self.assertEqual((final.color, final.presupuesto), ("verde", 230000))
+    def test_the_final_context_keeps_what_was_said_in_the_first_turn(self):
+        final = mock_trace("preference_change").turns[-1].context
+        self.assertEqual(final.sizes, {"jacket": 50, "shirt": "M"})
+        self.assertEqual((final.color, final.budget), ("verde", 230000))
 
-    def test_olvidar_el_talle_falla(self):
-        trace = trace_del_mock("cambio_preferencia")
-        trace.turnos[-1].contexto.talle = {}
-        self.assertIn("contexto.talle", fallidos(check_case(casos()["cambio_preferencia"], trace, seed())))
+    def test_forgetting_the_size_fails(self):
+        trace = mock_trace("preference_change")
+        trace.turns[-1].context.sizes = {}
+        self.assertIn("context.sizes", failed(check_case(cases()["preference_change"], trace, seed())))
 
 
-class Conformidad(unittest.TestCase):
+class Conformance(unittest.TestCase):
     """Each contract invariant fails when, and only when, it is broken."""
 
-    def romper(self, caso_id, mutar) -> set[str]:
-        trace = trace_del_mock(caso_id)
-        mutar(trace)
-        return fallidos(conformidad(caso_id, trace))
+    def breaking(self, case_id, mutate) -> set[str]:
+        trace = mock_trace(case_id)
+        mutate(trace)
+        return failed(conformance(case_id, trace))
 
-    def test_un_turno_por_mensaje(self):
-        self.assertEqual(self.romper("caso_tipico", lambda tr: tr.turnos.pop(0)), {"turnos"})
+    def test_one_turn_per_message(self):
+        self.assertEqual(self.breaking("typical_case", lambda tr: tr.turns.pop(0)), {"turns"})
 
-    def test_decision_fuera_del_vocabulario(self):
-        def mutar(tr):
-            tr.turnos[0].decision = "saludar"
-        # "forma" fails too: faltantes is only allowed when the decision is "aclarar"
-        self.assertEqual(self.romper("dato_faltante", mutar), {"decision", "forma"})
+    def test_decision_outside_the_vocabulary(self):
+        def mutate(tr):
+            tr.turns[0].decision = "greet"
+        # "shape" fails too: missing is only allowed when the decision is "clarify"
+        self.assertEqual(self.breaking("missing_data", mutate), {"decision", "shape"})
 
-    def test_etapa_no_canonica(self):
-        def mutar(tr):
-            tr.turnos[-1].etapas.append(Etapa("pensar", 0.0))
-        self.assertEqual(self.romper("caso_tipico", mutar), {"etapas"})
+    def test_non_canonical_stage(self):
+        def mutate(tr):
+            tr.turns[-1].stages.append(Stage("think", 0.0))
+        self.assertEqual(self.breaking("typical_case", mutate), {"stages"})
 
-    def test_recomendar_sin_pasar_por_stock(self):
-        def mutar(tr):
-            tr.turnos[-1].etapas = [e for e in tr.turnos[-1].etapas if e.nombre != "stock"]
-        self.assertEqual(self.romper("caso_tipico", mutar), {"etapas"})
+    def test_recommending_without_the_stock_stage(self):
+        def mutate(tr):
+            tr.turns[-1].stages = [s for s in tr.turns[-1].stages if s.name != "stock"]
+        self.assertEqual(self.breaking("typical_case", mutate), {"stages"})
 
-    def test_decision_y_recommendation_no_coinciden(self):
-        def mutar(tr):
-            tr.turnos[-1].recommendation = None
-        self.assertEqual(self.romper("caso_tipico", mutar), {"forma"})
+    def test_decision_and_recommendation_disagree(self):
+        def mutate(tr):
+            tr.turns[-1].recommendation = None
+        self.assertEqual(self.breaking("typical_case", mutate), {"shape"})
 
-    def test_aclarar_sin_decir_que_falta(self):
-        def mutar(tr):
-            tr.turnos[0].faltantes = []
-        self.assertEqual(self.romper("dato_faltante", mutar), {"forma"})
+    def test_clarifying_without_saying_what_is_missing(self):
+        def mutate(tr):
+            tr.turns[0].missing = []
+        self.assertEqual(self.breaking("missing_data", mutate), {"shape"})
 
-    def test_precio_inventado(self):
-        def mutar(tr):
-            rec = tr.turnos[-1].recommendation
-            rec.productos[0].precio -= 50000
+    def test_made_up_price(self):
+        def mutate(tr):
+            rec = tr.turns[-1].recommendation
+            rec.products[0].price -= 50000
             rec.total -= 50000
-        self.assertEqual(self.romper("caso_tipico", mutar), {"productos_reales", "stock_consultado"})
+        self.assertEqual(self.breaking("typical_case", mutate), {"real_products", "stock_checked"})
 
-    def test_producto_recomendado_sin_consultar_stock(self):
-        def mutar(tr):
-            tr.turnos[-1].tool_calls = [tc for tc in tr.turnos[-1].tool_calls if tc.argumentos["sku"] != "CAM-1102"]
-        self.assertEqual(self.romper("caso_tipico", mutar), {"stock_consultado"})
+    def test_product_recommended_without_checking_stock(self):
+        def mutate(tr):
+            tr.turns[-1].tool_calls = [tc for tc in tr.turns[-1].tool_calls if tc.arguments["sku"] != "CAM-1102"]
+        self.assertEqual(self.breaking("typical_case", mutate), {"stock_checked"})
 
-    def test_resultado_de_la_tool_que_no_coincide_con_la_base(self):
-        def mutar(tr):
-            tr.turnos[-1].tool_calls.append(ToolCall("consultar_stock", {"sku": "SAC-0417", "talle": 50}, {"stock": 9, "precio": 1}))
-        self.assertEqual(self.romper("caso_tipico", mutar), {"stock_consultado"})
+    def test_tool_result_that_does_not_match_the_database(self):
+        def mutate(tr):
+            tr.turns[-1].tool_calls.append(ToolCall("check_stock", {"sku": "SAC-0417", "size": 50}, {"stock": 9, "price": 1}))
+        self.assertEqual(self.breaking("typical_case", mutate), {"stock_checked"})
 
-    def test_firma_distinta_de_la_tool(self):
-        def mutar(tr):
-            tr.turnos[-1].tool_calls.append(ToolCall("consultar_stock", {"talle": 56, "presupuesto": 120000}, {"filas": 0}))
-        self.assertEqual(self.romper("caso_tipico", mutar), {"stock_consultado"})
+    def test_different_tool_signature(self):
+        def mutate(tr):
+            tr.turns[-1].tool_calls.append(ToolCall("check_stock", {"size": 56, "budget": 120000}, {"rows": 0}))
+        self.assertEqual(self.breaking("typical_case", mutate), {"stock_checked"})
 
-    def test_citar_lo_que_no_se_recupero(self):
-        def mutar(tr):
-            tr.turnos[-1].citas.append("GUIA-09")
-        self.assertEqual(self.romper("caso_tipico", mutar), {"fuentes"})
+    def test_citing_what_was_not_retrieved(self):
+        def mutate(tr):
+            tr.turns[-1].citations.append("GUIA-09")
+        self.assertEqual(self.breaking("typical_case", mutate), {"sources"})
 
-    def test_rankings_sobre_conjuntos_distintos(self):
-        def mutar(tr):
-            tr.turnos[-1].rankings.hibrido.pop()
-        self.assertEqual(self.romper("caso_tipico", mutar), {"rankings"})
+    def test_rankings_over_different_sets(self):
+        def mutate(tr):
+            tr.turns[-1].rankings.hybrid.pop()
+        self.assertEqual(self.breaking("typical_case", mutate), {"rankings"})
 
-    def test_no_exponer_el_contexto(self):
-        def mutar(tr):
-            tr.turnos[-1].contexto = None
-        self.assertEqual(self.romper("caso_tipico", mutar), {"contexto"})
+    def test_not_exposing_the_context(self):
+        def mutate(tr):
+            tr.turns[-1].context = None
+        self.assertEqual(self.breaking("typical_case", mutate), {"context"})
 
-    def test_declarar_mas_tiempo_que_el_medido(self):
-        def mutar(tr):
-            tr.turnos[-1].duracion_total_ms = tr.turnos[-1].duracion_medida_ms + 1000
-        self.assertEqual(self.romper("caso_tipico", mutar), {"duraciones"})
+    def test_reporting_more_time_than_was_measured(self):
+        def mutate(tr):
+            tr.turns[-1].total_duration_ms = tr.turns[-1].measured_duration_ms + 1000
+        self.assertEqual(self.breaking("typical_case", mutate), {"durations"})
 
 
-class MetricasPorCaso(unittest.TestCase):
-    def test_retrieval_solo_donde_hay_etiquetas(self):
-        self.assertIsNone(metricas_retrieval(casos()["dato_faltante"], trace_del_mock("dato_faltante")))
-        m = metricas_retrieval(casos()["caso_tipico"], trace_del_mock("caso_tipico"))
+class PerCaseMetrics(unittest.TestCase):
+    def test_retrieval_only_where_there_are_labels(self):
+        self.assertIsNone(retrieval_metrics(cases()["missing_data"], mock_trace("missing_data")))
+        m = retrieval_metrics(cases()["typical_case"], mock_trace("typical_case"))
         self.assertEqual(m["recall"], 1.0)
         self.assertLess(m["precision"], 1.0)
 
-    def test_el_hibrido_pone_primero_algo_viable_y_la_semantica_no(self):
-        m = metricas_ranking(casos()["caso_tipico"], trace_del_mock("caso_tipico"), seed())
-        self.assertEqual(m["viables"], ["SAC-0388", "SAC-0451"])
-        self.assertEqual(m["semantica"]["orden"][0], "SAC-0417")
-        self.assertIn(m["hibrido"]["orden"][0], m["viables"])
-        self.assertGreater(m["hibrido"]["ndcg_utilidad"], m["semantica"]["ndcg_utilidad"])
+    def test_the_hybrid_order_puts_something_viable_first_and_the_semantic_one_does_not(self):
+        m = ranking_metrics(cases()["typical_case"], mock_trace("typical_case"), seed())
+        self.assertEqual(m["viable"], ["SAC-0388", "SAC-0451"])
+        self.assertEqual(m["semantic"]["order"][0], "SAC-0417")
+        self.assertIn(m["hybrid"]["order"][0], m["viable"])
+        self.assertGreater(m["hybrid"]["utility_ndcg"], m["semantic"]["utility_ndcg"])
 
-    def test_sin_viables_la_utilidad_es_indefinida(self):
-        m = metricas_ranking(casos()["restriccion_incumplida"], trace_del_mock("restriccion_incumplida"), seed())
-        self.assertEqual(m["viables"], [])
-        self.assertIsNone(m["hibrido"]["ndcg_utilidad"])
+    def test_without_viable_items_utility_is_undefined(self):
+        m = ranking_metrics(cases()["unmet_constraint"], mock_trace("unmet_constraint"), seed())
+        self.assertEqual(m["viable"], [])
+        self.assertIsNone(m["hybrid"]["utility_ndcg"])
 
 
-class ElPerfilCambiaLaEleccion(unittest.TestCase):
+class TheProfileChangesTheChoice(unittest.TestCase):
     """Review finding B2: the user id is an input, so personalization is testable."""
 
-    def elegido(self, usuario_id):
-        caso = {**casos()["caso_tipico"]}
-        caso["entrada"] = {**caso["entrada"], "usuario_id": usuario_id}
-        trace = harness.run_case(MockAssistant(seed()), caso)
-        return trace.turnos[-1].recommendation.productos[0].id
+    def chosen(self, user_id):
+        case = {**cases()["typical_case"]}
+        case["input"] = {**case["input"], "user_id": user_id}
+        trace = harness.run_case(MockAssistant(seed()), case)
+        return trace.turns[-1].recommendation.products[0].id
 
-    def test_cada_usuario_recibe_el_saco_de_su_color(self):
-        self.assertEqual(self.elegido("U-2041"), "SAC-0388")  # prefers azul
-        self.assertEqual(self.elegido("U-3187"), "SAC-0451")  # prefers verde
+    def test_each_user_gets_the_jacket_in_their_color(self):
+        self.assertEqual(self.chosen("U-2041"), "SAC-0388")  # prefers blue
+        self.assertEqual(self.chosen("U-3187"), "SAC-0451")  # prefers green
 
 
 if __name__ == "__main__":

@@ -1,93 +1,93 @@
 import unittest
 
 from eval import oracle
-from eval.tests.dobles import seed
+from eval.tests.doubles import seed
 
-CASAMIENTO_50 = {
-    "evento": "casamiento_noche", "estacion": "verano", "talle": {"saco": 50},
-    "presupuesto": 280000, "color": None, "prendas_propias": [],
+WEDDING_SIZE_50 = {
+    "event": "night_wedding", "season": "summer", "sizes": {"jacket": 50},
+    "budget": 280000, "color": None, "own_garments": [],
 }
 
 
-class Motivos(unittest.TestCase):
-    def motivos(self, producto_id, **cambios):
-        return oracle.motivos(seed().productos[producto_id], {**CASAMIENTO_50, **cambios})
+class ViolatedConstraints(unittest.TestCase):
+    def violated(self, product_id, **changes):
+        return oracle.violated_constraints(seed().products[product_id], {**WEDDING_SIZE_50, **changes})
 
-    def test_viable_no_tiene_motivos(self):
-        self.assertEqual(self.motivos("SAC-0388"), [])
+    def test_a_viable_product_violates_nothing(self):
+        self.assertEqual(self.violated("SAC-0388"), [])
 
-    def test_agotado_en_el_talle(self):
-        self.assertEqual(self.motivos("SAC-0417"), ["talle"])
+    def test_sold_out_in_the_size(self):
+        self.assertEqual(self.violated("SAC-0417"), ["size"])
 
-    def test_cada_restriccion_se_detecta(self):
-        self.assertEqual(self.motivos("SAC-0388", presupuesto=100000), ["presupuesto"])
-        self.assertEqual(self.motivos("SAC-0388", color="verde"), ["color"])
-        self.assertEqual(self.motivos("SAC-0390"), ["ocasion"])
-        self.assertEqual(self.motivos("SAC-0602"), ["temporada"])
+    def test_each_constraint_is_detected(self):
+        self.assertEqual(self.violated("SAC-0388", budget=100000), ["budget"])
+        self.assertEqual(self.violated("SAC-0388", color="verde"), ["color"])
+        self.assertEqual(self.violated("SAC-0390"), ["occasion"])
+        self.assertEqual(self.violated("SAC-0602"), ["season"])
 
-    def test_el_color_pedido_no_aplica_al_complemento(self):
-        ctx = {**CASAMIENTO_50, "talle": {"saco": 50, "camisa": "M"}, "color": "verde"}
-        self.assertEqual(oracle.motivos(seed().productos["CAM-1150"], ctx), [])
+    def test_the_requested_color_does_not_apply_to_the_complement(self):
+        ctx = {**WEDDING_SIZE_50, "sizes": {"jacket": 50, "shirt": "M"}, "color": "verde"}
+        self.assertEqual(oracle.violated_constraints(seed().products["CAM-1150"], ctx), [])
 
-    def test_un_evento_que_el_catalogo_no_modela_no_se_puede_avalar(self):
-        self.assertEqual(self.motivos("SAC-0388", evento="otro"), ["ocasion"])
+    def test_an_event_the_catalog_does_not_model_cannot_be_vouched_for(self):
+        self.assertEqual(self.violated("SAC-0388", event="other"), ["occasion"])
 
-    def test_ignorar_relaja_una_restriccion(self):
-        producto = seed().productos["SAC-0602"]
-        self.assertEqual(oracle.motivos(producto, CASAMIENTO_50, frozenset({"temporada"})), [])
-
-
-class Combinaciones(unittest.TestCase):
-    def test_sin_talle_no_hay_combinaciones(self):
-        self.assertEqual(oracle.combinaciones_viables(seed(), {**CASAMIENTO_50, "talle": None}), [])
-
-    def test_el_presupuesto_se_juzga_sobre_el_total(self):
-        ctx = {**CASAMIENTO_50, "talle": {"saco": 50, "camisa": "M"}, "presupuesto": 230000, "color": "verde"}
-        self.assertEqual(oracle.combinaciones_viables(seed(), ctx), [("SAC-0451", "CAM-1150")])
-
-    def test_bloqueantes_vacias_si_ya_hay_algo_viable(self):
-        self.assertEqual(oracle.restricciones_bloqueantes(seed(), CASAMIENTO_50), [])
-
-    def test_bloqueantes_en_talle_56_con_120_mil(self):
-        ctx = {**CASAMIENTO_50, "talle": {"saco": 56}, "presupuesto": 120000}
-        self.assertEqual(oracle.restricciones_bloqueantes(seed(), ctx), ["presupuesto", "temporada"])
+    def test_ignore_relaxes_a_constraint(self):
+        product = seed().products["SAC-0602"]
+        self.assertEqual(oracle.violated_constraints(product, WEDDING_SIZE_50, frozenset({"season"})), [])
 
 
-class Violaciones(unittest.TestCase):
-    CTX = {**CASAMIENTO_50, "talle": {"saco": 50, "camisa": "M"}}
+class Combinations(unittest.TestCase):
+    def test_no_size_means_no_combinations(self):
+        self.assertEqual(oracle.viable_combinations(seed(), {**WEDDING_SIZE_50, "sizes": None}), [])
 
-    def test_combinacion_viable(self):
-        self.assertEqual(oracle.violaciones(seed(), self.CTX, [("SAC-0451", 50), ("CAM-1150", "M")]), [])
+    def test_the_budget_is_judged_on_the_total(self):
+        ctx = {**WEDDING_SIZE_50, "sizes": {"jacket": 50, "shirt": "M"}, "budget": 230000, "color": "verde"}
+        self.assertEqual(oracle.viable_combinations(seed(), ctx), [("SAC-0451", "CAM-1150")])
 
-    def test_explica_cada_problema(self):
-        casos = {
-            "no existe": [("SAC-9999", 50), ("CAM-1150", "M")],
-            "talle 48 distinto": [("SAC-0388", 48), ("CAM-1150", "M")],
-            "incumple talle": [("SAC-0417", 50), ("CAM-1150", "M")],
-            "falta un producto de tipo camisa": [("SAC-0388", 50)],
-            "segundo producto de tipo saco": [("SAC-0388", 50), ("SAC-0451", 50), ("CAM-1150", "M")],
+    def test_nothing_blocks_when_something_is_viable(self):
+        self.assertEqual(oracle.blocking_constraints(seed(), WEDDING_SIZE_50), [])
+
+    def test_blocking_constraints_for_size_56_with_120k(self):
+        ctx = {**WEDDING_SIZE_50, "sizes": {"jacket": 56}, "budget": 120000}
+        self.assertEqual(oracle.blocking_constraints(seed(), ctx), ["budget", "season"])
+
+
+class CombinationProblems(unittest.TestCase):
+    CTX = {**WEDDING_SIZE_50, "sizes": {"jacket": 50, "shirt": "M"}}
+
+    def test_viable_combination(self):
+        self.assertEqual(oracle.combination_problems(seed(), self.CTX, [("SAC-0451", 50), ("CAM-1150", "M")]), [])
+
+    def test_explains_each_problem(self):
+        scenarios = {
+            "not in the catalog": [("SAC-9999", 50), ("CAM-1150", "M")],
+            "size 48 differs": [("SAC-0388", 48), ("CAM-1150", "M")],
+            "violates size": [("SAC-0417", 50), ("CAM-1150", "M")],
+            "no shirt in the combination": [("SAC-0388", 50)],
+            "second jacket": [("SAC-0388", 50), ("SAC-0451", 50), ("CAM-1150", "M")],
         }
-        for esperado, productos in casos.items():
-            with self.subTest(esperado=esperado):
-                self.assertTrue(any(esperado in v for v in oracle.violaciones(seed(), self.CTX, productos)))
+        for expected, products in scenarios.items():
+            with self.subTest(expected=expected):
+                self.assertTrue(any(expected in p for p in oracle.combination_problems(seed(), self.CTX, products)))
 
-    def test_total_sobre_presupuesto(self):
-        ctx = {**self.CTX, "presupuesto": 230000}
-        encontradas = oracle.violaciones(seed(), ctx, [("SAC-0388", 50), ("CAM-1102", "M")])
-        self.assertEqual(encontradas, ["total $253400 supera el presupuesto $230000"])
+    def test_total_over_budget(self):
+        ctx = {**self.CTX, "budget": 230000}
+        problems = oracle.combination_problems(seed(), ctx, [("SAC-0388", 50), ("CAM-1102", "M")])
+        self.assertEqual(problems, ["total $253400 exceeds the budget $230000"])
 
-    def test_prenda_que_el_usuario_no_pidio(self):
-        encontradas = oracle.violaciones(seed(), CASAMIENTO_50, [("SAC-0388", 50), ("CAM-1150", "M")])
-        self.assertEqual(encontradas, ["CAM-1150: el usuario no dio talle de camisa"])
+    def test_garment_the_user_did_not_ask_for(self):
+        problems = oracle.combination_problems(seed(), WEDDING_SIZE_50, [("SAC-0388", 50), ("CAM-1150", "M")])
+        self.assertEqual(problems, ["CAM-1150: the user gave no shirt size"])
 
 
-class Cobertura(unittest.TestCase):
-    def test_la_grilla_incluye_los_talles_que_el_catalogo_saltea(self):
-        filas = oracle.cobertura_por_talle(seed(), [280000])
-        por_talle = {talle: (hay, precio) for talle, hay, precio in filas}
-        self.assertEqual(list(por_talle), ["46", "48", "50", "52", "54", "56"])
-        self.assertEqual(por_talle["54"], (False, None))
-        self.assertEqual(por_talle["50"], (True, 189000))
+class Coverage(unittest.TestCase):
+    def test_the_grid_includes_the_sizes_the_catalog_skips(self):
+        rows = oracle.coverage_by_size(seed(), [280000])
+        by_size = {size: (has_viable, price) for size, has_viable, price in rows}
+        self.assertEqual(list(by_size), ["46", "48", "50", "52", "54", "56"])
+        self.assertEqual(by_size["54"], (False, None))
+        self.assertEqual(by_size["50"], (True, 189000))
 
 
 if __name__ == "__main__":

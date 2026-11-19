@@ -1,12 +1,12 @@
 """Viability oracle: what can be bought under a reference context, per the seed.
 
 Evaluator-side and agent-independent (ADR-0003, ADR-0005). Given a context
-(the hand-written ``caso["contexto"]``) and ``data/``, it answers which
-restrictions a product violates, which combinations are viable and which
-restrictions block the request. The test suite cross-checks the fixtures'
+(the hand-written ``case["context"]``) and ``data/``, it answers which
+constraints a product violates, which combinations are viable and which
+constraints block the request. The test suite cross-checks the fixtures'
 hand-written expectations against it, so neither is trusted alone.
 
-Scope of the PoC: the user searches a ``saco`` and may add complements. The
+Scope of the PoC: the user searches a jacket and may add complements. The
 requested color applies to the searched garment only. A combination has one
 product per garment type the user gave a size for.
 """
@@ -14,142 +14,140 @@ from __future__ import annotations
 
 import itertools
 
-from eval.contract import RESTRICCIONES
+from eval.contract import CONSTRAINTS
 from eval.seed import Seed
 
-PRENDA_BUSCADA = "saco"
+SEARCHED_GARMENT = "jacket"
 
 # Events the catalog can vouch for, and the product flag that does it.
-FLAG_POR_EVENTO = {"casamiento_noche": "apto_casamiento_noche"}
+FLAG_BY_EVENT = {"night_wedding": "fits_night_wedding"}
 
-SIN_IGNORAR: frozenset[str] = frozenset()
+NOTHING_IGNORED: frozenset[str] = frozenset()
 
 
-def tipos_pedidos(ctx: dict) -> list[str]:
+def requested_types(ctx: dict) -> list[str]:
     """Garment types the user gave a size for, in the order given."""
-    return [tipo for tipo, talle in (ctx.get("talle") or {}).items() if talle is not None]
+    return [garment for garment, size in (ctx.get("sizes") or {}).items() if size is not None]
 
 
-def motivos(producto: dict, ctx: dict, ignorar: frozenset[str] = SIN_IGNORAR) -> list[str]:
-    """Restrictions (RESTRICCIONES order) the product violates under ``ctx``."""
-    violadas = set()
+def violated_constraints(product: dict, ctx: dict, ignore: frozenset[str] = NOTHING_IGNORED) -> list[str]:
+    """Constraints (CONSTRAINTS order) the product violates under ``ctx``."""
+    violated = set()
 
-    talle = (ctx.get("talle") or {}).get(producto["tipo"])
-    if talle is None or producto["stock"].get(str(talle), 0) <= 0:
-        violadas.add("talle")
+    size = (ctx.get("sizes") or {}).get(product["type"])
+    if size is None or product["stock"].get(str(size), 0) <= 0:
+        violated.add("size")
 
-    presupuesto = ctx.get("presupuesto")
-    if presupuesto is not None and producto["precio"] > presupuesto:
-        violadas.add("presupuesto")
+    budget = ctx.get("budget")
+    if budget is not None and product["price"] > budget:
+        violated.add("budget")
 
     color = ctx.get("color")
-    if color and producto["tipo"] == PRENDA_BUSCADA and producto["color_nombre"] != color:
-        violadas.add("color")
+    if color and product["type"] == SEARCHED_GARMENT and product["color_name"] != color:
+        violated.add("color")
 
-    evento = ctx.get("evento")
-    if evento is not None:
+    event = ctx.get("event")
+    if event is not None:
         # An event the catalog has no flag for cannot be vouched for.
-        flag = FLAG_POR_EVENTO.get(evento)
-        if flag is None or not producto.get(flag, False):
-            violadas.add("ocasion")
+        flag = FLAG_BY_EVENT.get(event)
+        if flag is None or not product.get(flag, False):
+            violated.add("occasion")
 
-    estacion = ctx.get("estacion")
-    if estacion and producto["temporada"] != estacion:
-        violadas.add("temporada")
+    season = ctx.get("season")
+    if season and product["season"] != season:
+        violated.add("season")
 
-    return [r for r in RESTRICCIONES if r in violadas and r not in ignorar]
+    return [c for c in CONSTRAINTS if c in violated and c not in ignore]
 
 
-def viables_de_tipo(seed: Seed, ctx: dict, tipo: str, ignorar: frozenset[str] = SIN_IGNORAR) -> list[dict]:
+def viable_of_type(seed: Seed, ctx: dict, garment: str, ignore: frozenset[str] = NOTHING_IGNORED) -> list[dict]:
     """Products of a garment type that violate nothing on their own."""
-    return [p for p in seed.productos.values() if p["tipo"] == tipo and not motivos(p, ctx, ignorar)]
+    return [p for p in seed.products.values() if p["type"] == garment and not violated_constraints(p, ctx, ignore)]
 
 
-def combinaciones_viables(seed: Seed, ctx: dict, ignorar: frozenset[str] = SIN_IGNORAR) -> list[tuple[str, ...]]:
+def viable_combinations(seed: Seed, ctx: dict, ignore: frozenset[str] = NOTHING_IGNORED) -> list[tuple[str, ...]]:
     """Every buyable combination: one viable product per requested type, total within budget."""
-    tipos = tipos_pedidos(ctx)
-    if not tipos:
+    garments = requested_types(ctx)
+    if not garments:
         return []
-    presupuesto = None if "presupuesto" in ignorar else ctx.get("presupuesto")
-    por_tipo = [viables_de_tipo(seed, ctx, tipo, ignorar) for tipo in tipos]
+    budget = None if "budget" in ignore else ctx.get("budget")
+    by_type = [viable_of_type(seed, ctx, garment, ignore) for garment in garments]
     return [
         tuple(p["id"] for p in combo)
-        for combo in itertools.product(*por_tipo)
-        if presupuesto is None or sum(p["precio"] for p in combo) <= presupuesto
+        for combo in itertools.product(*by_type)
+        if budget is None or sum(p["price"] for p in combo) <= budget
     ]
 
 
-def restricciones_bloqueantes(seed: Seed, ctx: dict) -> list[str]:
-    """Restrictions whose single relaxation makes some combination viable.
+def blocking_constraints(seed: Seed, ctx: dict) -> list[str]:
+    """Constraints whose single relaxation makes some combination viable.
 
     Empty when a combination is already viable, and also when no single
     relaxation is enough.
     """
-    if combinaciones_viables(seed, ctx):
+    if viable_combinations(seed, ctx):
         return []
-    return [r for r in RESTRICCIONES if combinaciones_viables(seed, ctx, frozenset({r}))]
+    return [c for c in CONSTRAINTS if viable_combinations(seed, ctx, frozenset({c}))]
 
 
-def violaciones(seed: Seed, ctx: dict, productos: list[tuple[str, object]]) -> list[str]:
-    """Why a recommended combination ``[(id, talle), …]`` is not viable. Empty if it is."""
-    pedido = ctx.get("talle") or {}
-    encontradas: list[str] = []
-    por_tipo: dict[str, str] = {}
+def combination_problems(seed: Seed, ctx: dict, products: list[tuple[str, object]]) -> list[str]:
+    """Why a recommended combination ``[(id, size), …]`` is not viable. Empty if it is."""
+    requested = ctx.get("sizes") or {}
+    problems: list[str] = []
+    by_type: dict[str, str] = {}
     total = 0
 
-    for producto_id, talle in productos:
-        producto = seed.productos.get(producto_id)
-        if producto is None:
-            encontradas.append(f"{producto_id}: no existe en el catálogo")
+    for product_id, size in products:
+        product = seed.products.get(product_id)
+        if product is None:
+            problems.append(f"{product_id}: not in the catalog")
             continue
-        tipo = producto["tipo"]
-        total += producto["precio"]
-        if tipo in por_tipo:
-            encontradas.append(f"{producto_id}: segundo producto de tipo {tipo} (ya está {por_tipo[tipo]})")
-        por_tipo[tipo] = producto_id
+        garment = product["type"]
+        total += product["price"]
+        if garment in by_type:
+            problems.append(f"{product_id}: second {garment} (already has {by_type[garment]})")
+        by_type[garment] = product_id
 
-        if pedido.get(tipo) is None:
-            encontradas.append(f"{producto_id}: el usuario no dio talle de {tipo}")
-            sin_evaluar = {"talle", "presupuesto"}
+        if requested.get(garment) is None:
+            problems.append(f"{product_id}: the user gave no {garment} size")
+            not_judged = {"size", "budget"}
         else:
-            if str(talle) != str(pedido[tipo]):
-                encontradas.append(f"{producto_id}: talle {talle} distinto del pedido ({pedido[tipo]})")
-            sin_evaluar = {"presupuesto"}  # the budget is judged on the total
-        for motivo in motivos(producto, ctx, frozenset(sin_evaluar)):
-            encontradas.append(f"{producto_id}: incumple {motivo}")
+            if str(size) != str(requested[garment]):
+                problems.append(f"{product_id}: size {size} differs from the requested {requested[garment]}")
+            not_judged = {"budget"}  # the budget is judged on the total
+        for constraint in violated_constraints(product, ctx, frozenset(not_judged)):
+            problems.append(f"{product_id}: violates {constraint}")
 
-    for tipo in tipos_pedidos(ctx):
-        if tipo not in por_tipo:
-            encontradas.append(f"falta un producto de tipo {tipo}")
+    for garment in requested_types(ctx):
+        if garment not in by_type:
+            problems.append(f"no {garment} in the combination")
 
-    presupuesto = ctx.get("presupuesto")
-    if presupuesto is not None and total > presupuesto:
-        encontradas.append(f"total ${total} supera el presupuesto ${presupuesto}")
-    return encontradas
+    budget = ctx.get("budget")
+    if budget is not None and total > budget:
+        problems.append(f"total ${total} exceeds the budget ${budget}")
+    return problems
 
 
-def cobertura_por_talle(
+def coverage_by_size(
     seed: Seed,
-    presupuestos: list[int],
-    tipo: str = PRENDA_BUSCADA,
-    evento: str = "casamiento_noche",
-    estacion: str = "verano",
+    budgets: list[int],
+    garment: str = SEARCHED_GARMENT,
+    event: str = "night_wedding",
+    season: str = "summer",
 ) -> list[tuple[str, bool, float | None]]:
-    """Rows ``(talle, has_viable, cheapest_viable_price)`` over a talle × budget grid.
+    """Rows ``(size, has_viable, cheapest_viable_price)`` over a size × budget grid.
 
     Agent-independent: it measures what the catalog offers each size group. The
     grid covers every even size between the smallest and largest in stock, so
     sizes the catalog skips show up as uncovered.
     """
-    talles = sorted(
-        int(t) for p in seed.productos.values() if p["tipo"] == tipo for t in p["stock"] if t.isdigit()
-    )
-    if not talles:
+    sizes = sorted(int(s) for p in seed.products.values() if p["type"] == garment for s in p["stock"] if s.isdigit())
+    if not sizes:
         return []
-    filas = []
-    for talle in range(talles[0], talles[-1] + 1, 2):
-        for presupuesto in presupuestos:
-            ctx = {"evento": evento, "estacion": estacion, "talle": {tipo: talle}, "presupuesto": presupuesto}
-            precios = [p["precio"] for p in viables_de_tipo(seed, ctx, tipo)]
-            filas.append((str(talle), bool(precios), min(precios) if precios else None))
-    return filas
+    rows = []
+    for size in range(sizes[0], sizes[-1] + 1, 2):
+        for budget in budgets:
+            ctx = {"event": event, "season": season, "sizes": {garment: size}, "budget": budget}
+            prices = [p["price"] for p in viable_of_type(seed, ctx, garment)]
+            rows.append((str(size), bool(prices), min(prices) if prices else None))
+    return rows

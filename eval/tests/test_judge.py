@@ -1,119 +1,119 @@
 import json
 import unittest
 
-from eval.judge import juez
+from eval.judge import judge
 from eval.metrics import backends
-from eval.tests.dobles import casos, trace_del_mock
+from eval.tests.doubles import cases, mock_trace
 
 
-def respuesta_del_juez(veredictos: dict[str, str]) -> str:
-    return json.dumps({c: {"veredicto": v, "razon": "porque sí"} for c, v in veredictos.items()})
+def judge_reply(verdicts: dict[str, str]) -> str:
+    return json.dumps({c: {"verdict": v, "reason": "because"} for c, v in verdicts.items()})
 
 
-def juez_perfecto(prompt: str) -> str:
+def perfect_judge(prompt: str) -> str:
     """Answers with the hand labels of whichever calibration example it is shown."""
-    ejemplo = next(e for e in juez.cargar_calibracion() if e["entrada"]["respuesta"] in prompt)
-    return respuesta_del_juez(ejemplo["etiquetas"])
+    example = next(e for e in judge.load_calibration() if e["input"]["response"] in prompt)
+    return judge_reply(example["labels"])
 
 
-def juez_complaciente(prompt: str) -> str:
-    return "Claro, acá va:\n" + respuesta_del_juez(dict.fromkeys(juez.CRITERIOS, "si"))
+def yes_man_judge(prompt: str) -> str:
+    return "Sure, here it is:\n" + judge_reply(dict.fromkeys(judge.CRITERIA, "yes"))
 
 
-class Evidencia(unittest.TestCase):
-    def test_incluye_los_resultados_de_stock(self):
-        evidencia = juez.construir_evidencia(trace_del_mock("caso_tipico").turnos[-1])
-        self.assertIn("[consultar_stock(sku=SAC-0388, talle=50)] stock=3, precio=198500", evidencia)
-        self.assertTrue(any(e.startswith("[GUIA-07] (guia)") for e in evidencia))
+class Evidence(unittest.TestCase):
+    def test_includes_the_stock_results(self):
+        evidence = judge.build_evidence(mock_trace("typical_case").turns[-1])
+        self.assertIn("[check_stock(sku=SAC-0388, size=50)] stock=3, price=198500", evidence)
+        self.assertTrue(any(e.startswith("[GUIA-07] (guide)") for e in evidence))
 
 
 class Prompt(unittest.TestCase):
-    def test_lleva_la_conversacion_la_evidencia_y_la_respuesta(self):
-        trace = trace_del_mock("cambio_preferencia")
-        prompt = juez.construir_prompt(juez.entrada_del_juez(trace))
+    def test_carries_the_conversation_the_evidence_and_the_response(self):
+        trace = mock_trace("preference_change")
+        prompt = judge.build_prompt(judge.judge_input(trace))
         self.assertNotIn("{{", prompt)
-        for turno in trace.turnos:
-            self.assertIn(f"user: {turno.user_input}", prompt)
-        self.assertIn(f"assistant: {trace.turnos[0].response}", prompt)
-        self.assertIn(trace.turnos[-1].response, prompt)
-        self.assertIn("consultar_stock(sku=SAC-0451, talle=50)", prompt)
+        for turn in trace.turns:
+            self.assertIn(f"user: {turn.user_input}", prompt)
+        self.assertIn(f"assistant: {trace.turns[0].response}", prompt)
+        self.assertIn(trace.turns[-1].response, prompt)
+        self.assertIn("check_stock(sku=SAC-0451, size=50)", prompt)
 
-    def test_prompt_y_rubrica_nombran_cada_criterio(self):
-        for archivo in ("prompt.md", "rubrica.md"):
-            texto = (juez.DIR / archivo).read_text(encoding="utf-8")
-            for criterio in juez.CRITERIOS:
-                with self.subTest(archivo=archivo, criterio=criterio):
-                    self.assertIn(f"`{criterio}`", texto)
+    def test_prompt_and_rubric_name_every_criterion(self):
+        for filename in ("prompt.md", "rubric.md"):
+            text = (judge.DIR / filename).read_text(encoding="utf-8")
+            for criterion in judge.CRITERIA:
+                with self.subTest(file=filename, criterion=criterion):
+                    self.assertIn(f"`{criterion}`", text)
 
 
-class Interpretar(unittest.TestCase):
-    def test_acepta_json_rodeado_de_texto(self):
-        veredictos = juez.interpretar(juez_complaciente(""))
-        self.assertEqual({v["veredicto"] for v in veredictos.values()}, {"si"})
+class Parse(unittest.TestCase):
+    def test_accepts_json_surrounded_by_text(self):
+        verdicts = judge.parse(yes_man_judge(""))
+        self.assertEqual({v["verdict"] for v in verdicts.values()}, {"yes"})
 
-    def test_rechaza_lo_malformado(self):
-        incompleto = respuesta_del_juez({"respuesta_fundada": "si"})
-        fuera_de_escala = respuesta_del_juez(dict.fromkeys(juez.CRITERIOS, "quizás"))
-        for salida in ("no sé", "{rota", incompleto, fuera_de_escala):
-            with self.subTest(salida=salida[:20]):
+    def test_rejects_malformed_output(self):
+        incomplete = judge_reply({"grounded_answer": "yes"})
+        off_scale = judge_reply(dict.fromkeys(judge.CRITERIA, "maybe"))
+        for output in ("no idea", "{broken", incomplete, off_scale):
+            with self.subTest(output=output[:20]):
                 with self.assertRaises(ValueError):
-                    juez.interpretar(salida)
+                    judge.parse(output)
 
 
-class Calibracion(unittest.TestCase):
-    def test_cada_ejemplo_esta_etiquetado_en_todos_los_criterios(self):
-        ejemplos = juez.cargar_calibracion()
-        self.assertEqual(len({e["id"] for e in ejemplos}), len(ejemplos))
-        for ejemplo in ejemplos:
-            with self.subTest(ejemplo=ejemplo["id"]):
-                self.assertEqual(set(ejemplo["etiquetas"]), set(juez.CRITERIOS))
-                self.assertLessEqual(set(ejemplo["etiquetas"].values()), set(juez.VEREDICTOS))
-                self.assertIn("revisado_por", ejemplo)
-                self.assertIn(ejemplo["caso"], casos())
+class Calibration(unittest.TestCase):
+    def test_every_example_is_labeled_on_every_criterion(self):
+        examples = judge.load_calibration()
+        self.assertEqual(len({e["id"] for e in examples}), len(examples))
+        for example in examples:
+            with self.subTest(example=example["id"]):
+                self.assertEqual(set(example["labels"]), set(judge.CRITERIA))
+                self.assertLessEqual(set(example["labels"].values()), set(judge.VERDICTS))
+                self.assertIn("reviewed_by", example)
+                self.assertIn(example["case"], cases())
 
-    def test_cada_criterio_tiene_ejemplos_que_pasan_y_que_fallan(self):
-        ejemplos = juez.cargar_calibracion()
-        for criterio in juez.CRITERIOS:
-            with self.subTest(criterio=criterio):
-                self.assertLessEqual({"si", "no"}, {e["etiquetas"][criterio] for e in ejemplos})
+    def test_every_criterion_has_passing_and_failing_examples(self):
+        examples = judge.load_calibration()
+        for criterion in judge.CRITERIA:
+            with self.subTest(criterion=criterion):
+                self.assertLessEqual({"yes", "no"}, {e["labels"][criterion] for e in examples})
 
-    def test_un_juez_que_coincide_tiene_acuerdo_total(self):
-        resultado = juez.calibrar(juez_perfecto)
-        self.assertEqual(set(resultado["acuerdo"].values()), {1.0})
-        self.assertEqual(resultado["desacuerdos"], [])
+    def test_a_judge_that_agrees_has_full_agreement(self):
+        result = judge.calibrate(perfect_judge)
+        self.assertEqual(set(result["agreement"].values()), {1.0})
+        self.assertEqual(result["disagreements"], [])
 
-    def test_un_juez_complaciente_queda_expuesto(self):
-        resultado = juez.calibrar(juez_complaciente)
-        self.assertTrue(all(acuerdo < 1.0 for acuerdo in resultado["acuerdo"].values()))
+    def test_a_yes_man_judge_is_exposed(self):
+        result = judge.calibrate(yes_man_judge)
+        self.assertTrue(all(agreement < 1.0 for agreement in result["agreement"].values()))
         self.assertIn(
-            {"ejemplo": "tipico_precio_inventado", "criterio": "respuesta_fundada", "humano": "no", "juez": "si",
-             "razon_del_juez": "porque sí"},
-            resultado["desacuerdos"],
+            {"example": "typical_made_up_price", "criterion": "grounded_answer", "human": "no", "judge": "yes",
+             "judge_reason": "because"},
+            result["disagreements"],
         )
 
 
-class Adaptadores(unittest.TestCase):
-    def test_fila_ragas_usa_referencia_en_texto_y_el_pedido_completo(self):
-        caso, trace = casos()["cambio_preferencia"], trace_del_mock("cambio_preferencia")
-        fila = backends.fila_ragas(caso, trace)
-        self.assertEqual(set(fila), {"user_input", "retrieved_contexts", "response", "reference"})
-        self.assertIsInstance(fila["reference"], str)
-        self.assertIn("talle 50", fila["user_input"])
-        self.assertTrue(any("consultar_stock" in c for c in fila["retrieved_contexts"]))
+class Adapters(unittest.TestCase):
+    def test_ragas_row_uses_a_text_reference_and_the_whole_request(self):
+        case, trace = cases()["preference_change"], mock_trace("preference_change")
+        row = backends.ragas_row(case, trace)
+        self.assertEqual(set(row), {"user_input", "retrieved_contexts", "response", "reference"})
+        self.assertIsInstance(row["reference"], str)
+        self.assertIn("talle 50", row["user_input"])
+        self.assertTrue(any("check_stock" in c for c in row["retrieved_contexts"]))
 
-    def test_caso_deepeval_trae_las_tools_esperadas(self):
-        caso, trace = casos()["caso_tipico"], trace_del_mock("caso_tipico")
-        campos = backends.caso_deepeval(caso, trace)
+    def test_deepeval_case_carries_the_expected_tools(self):
+        case, trace = cases()["typical_case"], mock_trace("typical_case")
+        fields = backends.deepeval_case(case, trace)
         self.assertEqual(
-            campos["expected_tools"][0], {"name": "consultar_stock", "input_parameters": {"sku": "SAC-0388", "talle": 50}}
+            fields["expected_tools"][0], {"name": "check_stock", "input_parameters": {"sku": "SAC-0388", "size": 50}}
         )
-        self.assertTrue(campos["tools_called"])
+        self.assertTrue(fields["tools_called"])
 
-    def test_compute_avisa_que_es_extension(self):
+    def test_compute_says_it_is_an_extension(self):
         with self.assertRaises(NotImplementedError):
-            backends.compute("faithfulness", "ragas", trace_del_mock("caso_tipico"), casos()["caso_tipico"])
+            backends.compute("faithfulness", "ragas", mock_trace("typical_case"), cases()["typical_case"])
         with self.assertRaises(ValueError):
-            backends.compute("tool_correctness", "ragas", trace_del_mock("caso_tipico"), casos()["caso_tipico"])
+            backends.compute("tool_correctness", "ragas", mock_trace("typical_case"), cases()["typical_case"])
 
 
 if __name__ == "__main__":

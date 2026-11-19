@@ -1,21 +1,21 @@
-# Requisitos del TP · Tema 2 (Asistente de vestuario)
+# Requirements of the assignment · Topic 2 (outfit assistant)
 #
-# ESTADO: versión de scaffolding. Los nombres van sin pin; al entregar,
-# congelar versiones exactas (`pip freeze > requirements.txt`) y documentar
-# la versión de Python (recomendada: 3.11).
+# STATUS: scaffolding. Names are unpinned; before delivery, freeze exact
+# versions (`pip freeze > requirements.txt`) and document the Python version
+# (recommended: 3.11).
 
-# Implementación (agente) — Jesús + Agustín
+# Implementation (agent) — Jesús + Agustín
 langchain
 langgraph
-langchain-openai          # o el proveedor que elijan; el modelo se decide aparte
+langchain-openai          # or whichever provider is chosen; the model is decided separately
 
-# RAG / vector store (elegir uno; el enunciado pide documentar el corpus)
+# RAG / vector store (pick one; the assignment asks to document the corpus)
 chromadb
 
-# Evaluación — el benchmark, los checks y los tests corren con stdlib puro.
-# Extensión multi-framework (ADR-0006); instalar solo si se hace:
+# Evaluation — the benchmark, the checks and the tests run on the stdlib alone.
+# Multi-framework extension (ADR-0006); install only if it is done:
 ragas
 deepeval
 
-# Acceso para la cátedra (opcional, decidir)
+# Access for the course staff (the assignment requires one way in; decide which)
 # streamlit

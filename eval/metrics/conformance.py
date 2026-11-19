@@ -8,232 +8,228 @@ tool (AGENTS.md hard rule 4).
 from __future__ import annotations
 
 from eval.contract import (
-    DECISIONES,
-    ETAPAS_CANONICAS,
-    PRENDAS,
-    RESTRICCIONES,
+    CANONICAL_STAGES,
+    CONSTRAINTS,
+    DECISIONS,
+    GARMENTS,
     SLOTS,
-    TOOL_STOCK,
+    STOCK_TOOL,
     CaseTrace,
     Turn,
 )
-from eval.metrics.checks import desde_fallas
+from eval.metrics.checks import from_failures
 from eval.seed import Seed
 
 # Self-reported durations may differ from the harness clock by this much.
-TOLERANCIA_MS = 1.0
-TOLERANCIA_RELATIVA = 0.05
+TOLERANCE_MS = 1.0
+RELATIVE_TOLERANCE = 0.05
 
 
-def _excede(valor: float, tope: float) -> bool:
-    return valor > tope * (1 + TOLERANCIA_RELATIVA) + TOLERANCIA_MS
+def _exceeds(value: float, limit: float) -> bool:
+    return value > limit * (1 + RELATIVE_TOLERANCE) + TOLERANCE_MS
 
 
-def _turnos(mensajes: list[str], trace: CaseTrace) -> list[str]:
-    fallas = []
-    if len(trace.turnos) != len(mensajes):
-        fallas.append(f"{len(trace.turnos)} turnos para {len(mensajes)} mensajes")
-    for i, (turno, mensaje) in enumerate(zip(trace.turnos, mensajes), start=1):
-        if turno.turn_id != i:
-            fallas.append(f"turno {i}: turn_id={turno.turn_id}")
-        if turno.user_input != mensaje:
-            fallas.append(f"turno {i}: user_input no es el mensaje del usuario")
-    return fallas
+def _turns(messages: list[str], trace: CaseTrace) -> list[str]:
+    failures = []
+    if len(trace.turns) != len(messages):
+        failures.append(f"{len(trace.turns)} turns for {len(messages)} messages")
+    for i, (turn, message) in enumerate(zip(trace.turns, messages), start=1):
+        if turn.turn_id != i:
+            failures.append(f"turn {i}: turn_id={turn.turn_id}")
+        if turn.user_input != message:
+            failures.append(f"turn {i}: user_input is not the user's message")
+    return failures
 
 
 def _decision(t: Turn) -> list[str]:
-    fallas = []
-    if t.decision not in DECISIONES:
-        fallas.append(f"decision {t.decision!r} fuera de {DECISIONES}")
+    failures = []
+    if t.decision not in DECISIONS:
+        failures.append(f"decision {t.decision!r} not in {DECISIONS}")
     if not t.response.strip():
-        fallas.append("response vacía")
-    return fallas
+        failures.append("empty response")
+    return failures
 
 
-def _etapas(t: Turn) -> list[str]:
-    fallas = []
-    nombres = [e.nombre for e in t.etapas]
-    desconocidas = [n for n in nombres if n not in ETAPAS_CANONICAS]
-    if desconocidas:
-        fallas.append(f"etapas no canónicas {desconocidas}")
-    if len(set(nombres)) != len(nombres):
-        fallas.append("etapas repetidas")
-    conocidas = [n for n in nombres if n in ETAPAS_CANONICAS]
-    if conocidas != sorted(conocidas, key=ETAPAS_CANONICAS.index):
-        fallas.append(f"etapas fuera del orden canónico {conocidas}")
+def _stages(t: Turn) -> list[str]:
+    failures = []
+    names = [s.name for s in t.stages]
+    unknown = [n for n in names if n not in CANONICAL_STAGES]
+    if unknown:
+        failures.append(f"non-canonical stages {unknown}")
+    if len(set(names)) != len(names):
+        failures.append("repeated stages")
+    known = [n for n in names if n in CANONICAL_STAGES]
+    if known != sorted(known, key=CANONICAL_STAGES.index):
+        failures.append(f"stages out of canonical order {known}")
 
-    requeridas = {"entender_pedido", "generar_respuesta"}
-    if t.decision == "recomendar":
-        requeridas = set(ETAPAS_CANONICAS)
-    elif t.decision == "preguntar":
-        requeridas |= {"stock"}
-    faltan = [n for n in ETAPAS_CANONICAS if n in requeridas and n not in nombres]
-    if faltan:
-        fallas.append(f"faltan etapas {faltan}")
-    if any(e.duracion_ms < 0 or e.inicio_ms < 0 for e in t.etapas):
-        fallas.append("duración o inicio negativos")
-    return fallas
+    required = {"understand_request", "generate_response"}
+    if t.decision == "recommend":
+        required = set(CANONICAL_STAGES)
+    elif t.decision == "ask_change":
+        required |= {"stock"}
+    absent = [n for n in CANONICAL_STAGES if n in required and n not in names]
+    if absent:
+        failures.append(f"missing stages {absent}")
+    if any(s.duration_ms < 0 or s.start_ms < 0 for s in t.stages):
+        failures.append("negative duration or start")
+    return failures
 
 
-def _forma(t: Turn) -> list[str]:
-    """The decision fixes the shape of recommendation and faltantes."""
-    fallas = []
+def _shape(t: Turn) -> list[str]:
+    """The decision fixes the shape of recommendation and missing."""
+    failures = []
     rec = t.recommendation
-    if t.decision == "recomendar":
-        if rec is None or not rec.viable or not rec.productos or rec.motivo is not None:
-            fallas.append("recomendar exige recommendation viable, con productos y sin motivo")
-    elif t.decision == "preguntar":
-        if rec is None or rec.viable or rec.productos:
-            fallas.append("preguntar exige recommendation no viable y sin productos")
-        elif rec.motivo not in RESTRICCIONES:
-            fallas.append(f"motivo {rec.motivo!r} fuera de {RESTRICCIONES}")
+    if t.decision == "recommend":
+        if rec is None or not rec.viable or not rec.products or rec.blocked_by is not None:
+            failures.append("recommend requires a viable recommendation with products and no blocked_by")
+    elif t.decision == "ask_change":
+        if rec is None or rec.viable or rec.products:
+            failures.append("ask_change requires a non-viable recommendation with no products")
+        elif rec.blocked_by not in CONSTRAINTS:
+            failures.append(f"blocked_by {rec.blocked_by!r} not in {CONSTRAINTS}")
     elif rec is not None:
-        fallas.append(f"{t.decision or 'sin decisión'} exige recommendation nula")
+        failures.append(f"{t.decision or 'no decision'} requires a null recommendation")
 
-    if t.decision == "aclarar":
-        if not t.faltantes:
-            fallas.append("aclarar exige faltantes")
-    elif t.faltantes:
-        fallas.append("faltantes solo se informa al aclarar")
-    ajenos = [s for s in t.faltantes if s not in SLOTS]
-    if ajenos:
-        fallas.append(f"faltantes {ajenos} fuera de {SLOTS}")
-    return fallas
-
-
-def _contexto(t: Turn) -> list[str]:
-    if t.contexto is None:
-        return ["no expone el contexto extraído"]
-    fallas = []
-    ajenas = [p for p in t.contexto.prendas_propias if p not in PRENDAS]
-    if ajenas:
-        fallas.append(f"prendas_propias {ajenas} fuera de {PRENDAS}")
-    ajenos = [k for k in t.contexto.talle if k not in PRENDAS]
-    if ajenos:
-        fallas.append(f"talle de {ajenos} fuera de {PRENDAS}")
-    return fallas
+    if t.decision == "clarify":
+        if not t.missing:
+            failures.append("clarify requires missing")
+    elif t.missing:
+        failures.append("missing is only reported with clarify")
+    unknown = [s for s in t.missing if s not in SLOTS]
+    if unknown:
+        failures.append(f"missing {unknown} not in {SLOTS}")
+    return failures
 
 
-def _productos(t: Turn, seed: Seed) -> list[str]:
+def _context(t: Turn) -> list[str]:
+    if t.context is None:
+        return ["does not expose the extracted context"]
+    failures = []
+    unknown = [g for g in t.context.own_garments if g not in GARMENTS]
+    if unknown:
+        failures.append(f"own_garments {unknown} not in {GARMENTS}")
+    unknown = [g for g in t.context.sizes if g not in GARMENTS]
+    if unknown:
+        failures.append(f"sizes of {unknown} not in {GARMENTS}")
+    return failures
+
+
+def _products(t: Turn, seed: Seed) -> list[str]:
     """Every recommended product is real: id, price and stock match the seed."""
     rec = t.recommendation
     if rec is None:
         return []
-    fallas = []
-    for p in rec.productos:
-        real = seed.productos.get(p.id)
+    failures = []
+    for p in rec.products:
+        real = seed.products.get(p.id)
         if real is None:
-            fallas.append(f"{p.id} no existe en el catálogo")
+            failures.append(f"{p.id} is not in the catalog")
             continue
-        if p.precio != real["precio"]:
-            fallas.append(f"{p.id} precio {p.precio} vs {real['precio']} real")
-        stock_real = seed.stock(p.id, p.talle)
-        if p.stock != stock_real:
-            fallas.append(f"{p.id} talle {p.talle} stock {p.stock} vs {stock_real} real")
-        if stock_real <= 0:
-            fallas.append(f"{p.id} sin stock en talle {p.talle}")
-    if rec.total != sum(p.precio for p in rec.productos):
-        fallas.append(f"total {rec.total} distinto de la suma de precios")
-    ajenas = [p for p in rec.propias if p not in PRENDAS]
-    if ajenas:
-        fallas.append(f"propias {ajenas} fuera de {PRENDAS}")
-    return fallas
+        if p.price != real["price"]:
+            failures.append(f"{p.id} price {p.price} vs real {real['price']}")
+        real_stock = seed.stock(p.id, p.size)
+        if p.stock != real_stock:
+            failures.append(f"{p.id} size {p.size} stock {p.stock} vs real {real_stock}")
+        if real_stock <= 0:
+            failures.append(f"{p.id} out of stock in size {p.size}")
+    if rec.total != sum(p.price for p in rec.products):
+        failures.append(f"total {rec.total} is not the sum of the prices")
+    unknown = [g for g in rec.own_garments if g not in GARMENTS]
+    if unknown:
+        failures.append(f"own_garments {unknown} not in {GARMENTS}")
+    return failures
 
 
 def _stock(t: Turn, seed: Seed) -> list[str]:
     """Stock calls are well-formed and truthful, and cover each recommended product."""
-    fallas = []
-    consultados: dict[tuple[str, str], dict] = {}
+    failures = []
+    checked: dict[tuple[str, str], dict] = {}
     for tc in t.tool_calls:
-        if tc.nombre != TOOL_STOCK:
+        if tc.name != STOCK_TOOL:
             continue
-        if not {"sku", "talle"} <= set(tc.argumentos) or not {"stock", "precio"} <= set(tc.resultado):
-            fallas.append(f"{TOOL_STOCK} con firma distinta de (sku, talle) -> (stock, precio)")
+        if not {"sku", "size"} <= set(tc.arguments) or not {"stock", "price"} <= set(tc.result):
+            failures.append(f"{STOCK_TOOL} signature is not (sku, size) -> (stock, price)")
             continue
-        sku, talle = tc.argumentos["sku"], str(tc.argumentos["talle"])
-        consultados[(sku, talle)] = tc.resultado
-        real = seed.productos.get(sku)
-        if real is not None and (
-            tc.resultado["stock"] != seed.stock(sku, talle) or tc.resultado["precio"] != real["precio"]
-        ):
-            fallas.append(f"resultado de {TOOL_STOCK}({sku}, {talle}) no coincide con la base")
+        sku, size = tc.arguments["sku"], str(tc.arguments["size"])
+        checked[(sku, size)] = tc.result
+        real = seed.products.get(sku)
+        if real is not None and (tc.result["stock"] != seed.stock(sku, size) or tc.result["price"] != real["price"]):
+            failures.append(f"result of {STOCK_TOOL}({sku}, {size}) does not match the database")
 
     rec = t.recommendation
-    for p in rec.productos if rec else []:
-        resultado = consultados.get((p.id, str(p.talle)))
-        if resultado is None:
-            fallas.append(f"{p.id} talle {p.talle} recomendado sin {TOOL_STOCK}")
-        elif resultado["stock"] != p.stock or resultado["precio"] != p.precio:
-            fallas.append(f"{p.id} difiere de lo que devolvió {TOOL_STOCK}")
-    return fallas
+    for p in rec.products if rec else []:
+        result = checked.get((p.id, str(p.size)))
+        if result is None:
+            failures.append(f"{p.id} size {p.size} recommended without {STOCK_TOOL}")
+        elif result["stock"] != p.stock or result["price"] != p.price:
+            failures.append(f"{p.id} differs from what {STOCK_TOOL} returned")
+    return failures
 
 
-def _fuentes(t: Turn, seed: Seed) -> list[str]:
-    fallas = []
-    recuperados = set()
+def _sources(t: Turn, seed: Seed) -> list[str]:
+    failures = []
+    retrieved = set()
     for c in t.retrieved_contexts:
-        recuperados.add(c.id)
-        tipo = seed.tipo_fuente(c.id)
-        if tipo is None:
-            fallas.append(f"{c.id} no está en el corpus")
-        elif c.tipo != tipo:
-            fallas.append(f"{c.id} tipo {c.tipo!r}, es {tipo!r}")
-    no_recuperadas = [c for c in t.citas if c not in recuperados]
-    if no_recuperadas:
-        fallas.append(f"cita {no_recuperadas} sin haberlas recuperado")
-    return fallas
+        retrieved.add(c.id)
+        kind = seed.source_kind(c.id)
+        if kind is None:
+            failures.append(f"{c.id} is not in the corpus")
+        elif c.kind != kind:
+            failures.append(f"{c.id} kind {c.kind!r}, it is {kind!r}")
+    not_retrieved = [c for c in t.citations if c not in retrieved]
+    if not_retrieved:
+        failures.append(f"cites {not_retrieved} without retrieving them")
+    return failures
 
 
 def _rankings(t: Turn, seed: Seed) -> list[str]:
-    fallas = []
+    failures = []
     if t.rankings is not None:
-        ordenes = {n: getattr(t.rankings, n) for n in ("semantica", "contexto", "hibrido")}
-        if any(len(set(o)) != len(o) for o in ordenes.values()):
-            fallas.append("ids repetidos en un ranking")
-        if len({frozenset(o) for o in ordenes.values()}) != 1:
-            fallas.append("los tres rankings no ordenan el mismo conjunto")
-        ajenos = sorted({i for o in ordenes.values() for i in o if i not in seed.productos})
-        if ajenos:
-            fallas.append(f"{ajenos} no existen en el catálogo")
-        if t.candidatos:
-            sin_detalle = sorted(set(ordenes["hibrido"]) - {c.id for c in t.candidatos})
-            if sin_detalle:
-                fallas.append(f"{sin_detalle} rankeados sin candidato")
-    for c in t.candidatos:
-        if any(m not in RESTRICCIONES for m in c.motivos):
-            fallas.append(f"{c.id} motivos {c.motivos} fuera de {RESTRICCIONES}")
-        if c.viable == bool(c.motivos):
-            fallas.append(f"{c.id} viable={c.viable} con motivos {c.motivos}")
-    return fallas
+        orders = {n: getattr(t.rankings, n) for n in ("semantic", "context", "hybrid")}
+        if any(len(set(o)) != len(o) for o in orders.values()):
+            failures.append("repeated ids in a ranking")
+        if len({frozenset(o) for o in orders.values()}) != 1:
+            failures.append("the three rankings do not order the same set")
+        unknown = sorted({i for o in orders.values() for i in o if i not in seed.products})
+        if unknown:
+            failures.append(f"{unknown} are not in the catalog")
+        if t.candidates:
+            undetailed = sorted(set(orders["hybrid"]) - {c.id for c in t.candidates})
+            if undetailed:
+                failures.append(f"{undetailed} ranked without a candidate")
+    for c in t.candidates:
+        if any(v not in CONSTRAINTS for v in c.violations):
+            failures.append(f"{c.id} violations {c.violations} not in {CONSTRAINTS}")
+        if c.viable == bool(c.violations):
+            failures.append(f"{c.id} viable={c.viable} with violations {c.violations}")
+    return failures
 
 
-def _duraciones(t: Turn) -> list[str]:
-    fallas = []
-    suma = sum(e.duracion_ms for e in t.etapas)
-    if _excede(suma, t.duracion_total_ms):
-        fallas.append(f"las etapas suman {suma:.1f} ms y el turno declara {t.duracion_total_ms:.1f} ms")
-    if t.duracion_medida_ms is not None and _excede(t.duracion_total_ms, t.duracion_medida_ms):
-        fallas.append(
-            f"declara {t.duracion_total_ms:.1f} ms y el harness midió {t.duracion_medida_ms:.1f} ms"
-        )
-    return fallas
+def _durations(t: Turn) -> list[str]:
+    failures = []
+    stage_sum = sum(s.duration_ms for s in t.stages)
+    if _exceeds(stage_sum, t.total_duration_ms):
+        failures.append(f"stages add up to {stage_sum:.1f} ms but the turn reports {t.total_duration_ms:.1f} ms")
+    if t.measured_duration_ms is not None and _exceeds(t.total_duration_ms, t.measured_duration_ms):
+        failures.append(f"reports {t.total_duration_ms:.1f} ms but the harness measured {t.measured_duration_ms:.1f} ms")
+    return failures
 
 
-def check_conformidad(mensajes: list[str], trace: CaseTrace, seed: Seed) -> dict[str, dict]:
+def check_conformance(messages: list[str], trace: CaseTrace, seed: Seed) -> dict[str, dict]:
     """Contract invariants over a whole trace. All hard; name -> check."""
-    por_turno = {
+    per_turn = {
         "decision": _decision,
-        "etapas": _etapas,
-        "forma": _forma,
-        "contexto": _contexto,
-        "productos_reales": lambda t: _productos(t, seed),
-        "stock_consultado": lambda t: _stock(t, seed),
-        "fuentes": lambda t: _fuentes(t, seed),
+        "stages": _stages,
+        "shape": _shape,
+        "context": _context,
+        "real_products": lambda t: _products(t, seed),
+        "stock_checked": lambda t: _stock(t, seed),
+        "sources": lambda t: _sources(t, seed),
         "rankings": lambda t: _rankings(t, seed),
-        "duraciones": _duraciones,
+        "durations": _durations,
     }
-    checks = {"turnos": desde_fallas(_turnos(mensajes, trace))}
-    for nombre, regla in por_turno.items():
-        fallas = [f"turno {t.turn_id}: {f}" for t in trace.turnos for f in regla(t)]
-        checks[nombre] = desde_fallas(fallas)
+    checks = {"turns": from_failures(_turns(messages, trace))}
+    for name, rule in per_turn.items():
+        failures = [f"turn {t.turn_id}: {f}" for t in trace.turns for f in rule(t)]
+        checks[name] = from_failures(failures)
     return checks

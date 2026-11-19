@@ -8,7 +8,7 @@ Para validar se necesita un "esperado" contra el que comparar. Es tentador usar 
 
 ## Decisión
 
-Los resultados esperados se escriben **a mano**, por caso, en el benchmark (`eval/fixtures/casos.json`), sobre un **seed determinista** versionado en el repo (`data/*.json`). Las etiquetas de relevancia para NDCG las pone un "estilista" simulado, nunca el ranking del agente.
+Los resultados esperados se escriben **a mano**, por caso, en el benchmark (`eval/fixtures/cases.json`), sobre un **seed determinista** versionado en el repo (`data/*.json`). Las etiquetas de relevancia para NDCG las pone un "estilista" simulado, nunca el ranking del agente.
 
 ## Consecuencias
 

@@ -4,10 +4,10 @@ Datos de demostración del TP. **Son sintéticos**: se escribieron a mano para l
 
 | Archivo | Qué contiene | Quién lo usa |
 | --- | --- | --- |
-| `catalogo.json` | 17 productos (12 sacos, 5 camisas): id, nombre, color, precio, stock por talle, aptitud para casamiento de noche, temporada y descripción | corpus RAG (la `descripcion` es la ficha) y base estructurada de stock y precio |
-| `guias.json` | 8 guías de estilo | corpus RAG |
-| `perfil.json` | 2 perfiles de usuario (colores habituales, rango de precio) y las prendas propias que muestra el prototipo de UI | etapa `perfil` |
-| `popularidad.json` | unidades vendidas por producto en 90 días | etapa `perfil` cuando el usuario es nuevo |
+| `catalog.json` | 17 productos (12 sacos, 5 camisas): id, nombre, color, precio, stock por talle, aptitud para casamiento de noche, temporada y descripción | corpus RAG (la `description` es la ficha) y base estructurada de stock y precio |
+| `guides.json` | 8 guías de estilo | corpus RAG |
+| `profiles.json` | 2 perfiles de usuario (colores habituales, rango de precio) y las prendas propias que muestra el prototipo de UI | etapa `profile` |
+| `popularity.json` | unidades vendidas por producto en 90 días | etapa `profile` cuando el usuario es nuevo |
 
 ## Procedencia
 
@@ -18,10 +18,10 @@ Datos de demostración del TP. **Son sintéticos**: se escribieron a mano para l
 
 ## Qué no hay
 
-- Datos de co-compra entre usuarios: `similares` es solo un número. El filtrado colaborativo no se puede implementar sin ampliarlo.
+- Datos de co-compra entre usuarios: `similar_users` es solo un número. El filtrado colaborativo no se puede implementar sin ampliarlo.
 - Otros eventos: el catálogo solo dice si un producto es apto para casamiento de noche.
 - Talle 54 en sacos aptos de verano, y camisas aptas en talles distintos de M.
 
 ## Al modificar
 
-Un cambio acá va junto con los esperados de `eval/fixtures/casos.json`. `eval/tests/test_fixtures.py` cruza ambos contra el oráculo y falla si quedan desalineados.
+Un cambio acá va junto con los esperados de `eval/fixtures/cases.json`. `eval/tests/test_fixtures.py` cruza ambos contra el oráculo y falla si quedan desalineados.

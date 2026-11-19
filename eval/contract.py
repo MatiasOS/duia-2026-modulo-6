@@ -3,10 +3,9 @@
 Code realization of docs/CONTRACT.md. Stdlib only, so the evaluation harness
 runs without any LLM or third-party package.
 
-The agent implements ``Assistant`` (``nuevo_estado`` + ``run_turn``). The
-harness (``eval/harness.py``) owns the replay of a case: it feeds the user
-messages one by one and never hands the case dict to the agent, so ground
-truth cannot leak.
+The agent implements ``Assistant`` (``new_state`` + ``run_turn``). The harness
+(``eval/harness.py``) owns the replay of a case: it feeds the user messages one
+by one and never hands the case dict to the agent, so ground truth cannot leak.
 """
 from __future__ import annotations
 
@@ -16,119 +15,123 @@ from typing import Any, Optional, Protocol, runtime_checkable
 # --- closed vocabularies ---------------------------------------------------
 
 # What the assistant did in a turn. See docs/CONTRACT.md for the definitions.
-DECISIONES = ("recomendar", "preguntar", "aclarar", "sin_evidencia")
+DECISIONS = ("recommend", "ask_change", "clarify", "no_evidence")
 
-# Hard conditions on a product. ``Recommendation.motivo`` and
-# ``Candidato.motivos`` use these names.
-RESTRICCIONES = ("talle", "presupuesto", "color", "ocasion", "temporada")
+# Hard conditions on a product. ``Recommendation.blocked_by`` and
+# ``Candidate.violations`` use these names.
+CONSTRAINTS = ("size", "budget", "color", "occasion", "season")
 
-# Slots of the conversation context. ``Turn.faltantes`` uses these names.
-SLOTS = ("evento", "estacion", "talle", "presupuesto", "color", "prendas_propias")
+# Slots of the request context: the fields of ``RequestContext``.
+# ``Turn.missing`` uses these names.
+SLOTS = ("event", "season", "sizes", "budget", "color", "own_garments")
 
-# Garment types. ``Recommendation.propias`` and
-# ``ContextoPedido.prendas_propias`` use these names.
-PRENDAS = ("saco", "camisa", "pantalon", "zapatos")
+# Garment types. ``Recommendation.own_garments``,
+# ``RequestContext.own_garments`` and the keys of ``RequestContext.sizes``.
+GARMENTS = ("jacket", "shirt", "trousers", "shoes")
 
-TIPOS_FUENTE = ("ficha", "guia")
+EVENTS = ("night_wedding", "other")
+SEASONS = ("summer", "winter")
+SOURCE_KINDS = ("sheet", "guide")
 
 # Canonical stage names (the agent MUST use these exact names, in this order,
 # so latency aggregation groups stages comparably across cases).
-ETAPAS_CANONICAS = [
-    "entender_pedido",    # LLM: parse the user's request
-    "retrieval",          # RAG: semantic search over fichas + guías
-    "perfil",             # personalization (history) or popularity (new user)
-    "stock",              # structured DB query (talle/stock/precio)
-    "ranking",            # combine scores into the hybrid order
-    "generar_respuesta",  # LLM: produce the final answer
+CANONICAL_STAGES = [
+    "understand_request",  # LLM: parse the user's request
+    "retrieval",           # RAG: semantic search over product sheets + guides
+    "profile",             # personalization (history) or popularity (new user)
+    "stock",               # structured DB query (size/stock/price)
+    "ranking",             # combine scores into the hybrid order
+    "generate_response",   # LLM: produce the final answer
 ]
 
 # The one tool the contract names. Signature:
-#   argumentos = {"sku": str, "talle": str | int}
-#   resultado  = {"stock": int, "precio": int}
-TOOL_STOCK = "consultar_stock"
+#   arguments = {"sku": str, "size": str | int}
+#   result    = {"stock": int, "price": int}
+STOCK_TOOL = "check_stock"
 
 
 # --- trace -----------------------------------------------------------------
 
 @dataclass
 class Context:
+    """A retrieved source."""
     id: str
-    tipo: str  # "ficha" | "guia"
-    texto: str
+    kind: str  # one of SOURCE_KINDS
+    text: str
     score: Optional[float] = None
 
 
 @dataclass
 class ToolCall:
-    nombre: str
-    argumentos: dict
-    resultado: dict
+    name: str
+    arguments: dict
+    result: dict
 
 
 @dataclass
-class Producto:
+class Product:
     id: str
-    talle: Any  # str | int
+    size: Any  # str | int
     stock: int
-    precio: int
+    price: int
 
 
 @dataclass
 class Recommendation:
-    productos: list[Producto] = field(default_factory=list)
-    propias: list[str] = field(default_factory=list)  # garment types (PRENDAS)
+    products: list[Product] = field(default_factory=list)
+    own_garments: list[str] = field(default_factory=list)  # garment types (GARMENTS)
     total: int = 0
     viable: bool = True
-    motivo: Optional[str] = None  # blocking restriction (RESTRICCIONES) if not viable
+    blocked_by: Optional[str] = None  # the blocking constraint (CONSTRAINTS) if not viable
 
     @staticmethod
     def from_dict(data: dict) -> "Recommendation":
         return Recommendation(
-            productos=[Producto(**p) for p in data.get("productos", [])],
-            propias=list(data.get("propias", [])),
+            products=[Product(**p) for p in data.get("products", [])],
+            own_garments=list(data.get("own_garments", [])),
             total=data.get("total", 0),
             viable=data.get("viable", True),
-            motivo=data.get("motivo"),
+            blocked_by=data.get("blocked_by"),
         )
 
 
 @dataclass
 class Rankings:
     """Three orderings of the same candidate ids (the garment being searched)."""
-    semantica: list[str] = field(default_factory=list)
-    contexto: list[str] = field(default_factory=list)
-    hibrido: list[str] = field(default_factory=list)
+    semantic: list[str] = field(default_factory=list)
+    context: list[str] = field(default_factory=list)
+    hybrid: list[str] = field(default_factory=list)
 
 
 @dataclass
-class Candidato:
+class Candidate:
     """Why a candidate ended where it did (optional, for explanations)."""
     id: str
     viable: bool
-    motivos: list[str] = field(default_factory=list)  # RESTRICCIONES it violates
-    score_semantico: Optional[float] = None
-    score_contexto: Optional[float] = None
-    score_perfil: Optional[float] = None
-    score_hibrido: Optional[float] = None
+    violations: list[str] = field(default_factory=list)  # CONSTRAINTS it violates
+    semantic_score: Optional[float] = None
+    context_score: Optional[float] = None
+    profile_score: Optional[float] = None
+    hybrid_score: Optional[float] = None
 
 
 @dataclass
-class ContextoPedido:
+class RequestContext:
     """What the assistant understood so far (accumulated across turns)."""
-    evento: Optional[str] = None       # "casamiento_noche" | "otro"
-    estacion: Optional[str] = None     # "verano" | "invierno"
-    talle: dict = field(default_factory=dict)  # garment type -> size
-    presupuesto: Optional[int] = None
-    color: Optional[str] = None        # requested color of the searched garment
-    prendas_propias: list[str] = field(default_factory=list)  # PRENDAS
+    event: Optional[str] = None      # one of EVENTS
+    season: Optional[str] = None     # one of SEASONS
+    sizes: dict = field(default_factory=dict)  # garment type -> size
+    budget: Optional[int] = None
+    color: Optional[str] = None      # requested color of the searched garment
+    own_garments: list[str] = field(default_factory=list)  # GARMENTS
 
 
 @dataclass
-class Etapa:
+class Stage:
     """A timed stage of the pipeline within one turn (a span)."""
-    nombre: str
-    duracion_ms: float
-    inicio_ms: float = 0.0  # offset relative to the turn start
+    name: str
+    duration_ms: float
+    start_ms: float = 0.0  # offset relative to the turn start
 
 
 @dataclass
@@ -140,49 +143,49 @@ class Turn:
     response: str = ""
     recommendation: Optional[Recommendation] = None
     rankings: Optional[Rankings] = None
-    decision: str = ""  # one of DECISIONES
-    etapas: list[Etapa] = field(default_factory=list)
-    duracion_total_ms: float = 0.0
-    contexto: Optional[ContextoPedido] = None
-    faltantes: list[str] = field(default_factory=list)  # SLOTS asked for (decision "aclarar")
-    citas: list[str] = field(default_factory=list)      # ids of the sources the response cites
+    decision: str = ""  # one of DECISIONS
+    stages: list[Stage] = field(default_factory=list)
+    total_duration_ms: float = 0.0
+    context: Optional[RequestContext] = None
+    missing: list[str] = field(default_factory=list)    # SLOTS asked for (decision "clarify")
+    citations: list[str] = field(default_factory=list)  # ids of the sources the response cites
     # --- optional extensions ---
-    consulta_retrieval: str = ""  # the standalone query sent to the retriever
-    candidatos: list[Candidato] = field(default_factory=list)
-    uso: dict = field(default_factory=dict)  # e.g. {"tokens_entrada", "tokens_salida", "costo_usd"}
+    retrieval_query: str = ""  # the standalone query sent to the retriever
+    candidates: list[Candidate] = field(default_factory=list)
+    usage: dict = field(default_factory=dict)  # e.g. {"input_tokens", "output_tokens", "cost_usd"}
     # --- written by the harness, never by the agent ---
-    duracion_medida_ms: Optional[float] = None
+    measured_duration_ms: Optional[float] = None
 
     @staticmethod
     def from_dict(data: dict) -> "Turn":
-        rec = data.get("recommendation")
+        recommendation = data.get("recommendation")
         rankings = data.get("rankings")
-        contexto = data.get("contexto")
+        context = data.get("context")
         return Turn(
             turn_id=data["turn_id"],
             user_input=data["user_input"],
             retrieved_contexts=[Context(**c) for c in data.get("retrieved_contexts", [])],
             tool_calls=[ToolCall(**tc) for tc in data.get("tool_calls", [])],
             response=data.get("response", ""),
-            recommendation=Recommendation.from_dict(rec) if rec is not None else None,
+            recommendation=Recommendation.from_dict(recommendation) if recommendation is not None else None,
             rankings=Rankings(**rankings) if rankings is not None else None,
             decision=data.get("decision", ""),
-            etapas=[Etapa(**e) for e in data.get("etapas", [])],
-            duracion_total_ms=data.get("duracion_total_ms", 0.0),
-            contexto=ContextoPedido(**contexto) if contexto is not None else None,
-            faltantes=list(data.get("faltantes", [])),
-            citas=list(data.get("citas", [])),
-            consulta_retrieval=data.get("consulta_retrieval", ""),
-            candidatos=[Candidato(**c) for c in data.get("candidatos", [])],
-            uso=dict(data.get("uso", {})),
-            duracion_medida_ms=data.get("duracion_medida_ms"),
+            stages=[Stage(**s) for s in data.get("stages", [])],
+            total_duration_ms=data.get("total_duration_ms", 0.0),
+            context=RequestContext(**context) if context is not None else None,
+            missing=list(data.get("missing", [])),
+            citations=list(data.get("citations", [])),
+            retrieval_query=data.get("retrieval_query", ""),
+            candidates=[Candidate(**c) for c in data.get("candidates", [])],
+            usage=dict(data.get("usage", {})),
+            measured_duration_ms=data.get("measured_duration_ms"),
         )
 
 
 @dataclass
 class CaseTrace:
-    caso_id: str
-    turnos: list[Turn] = field(default_factory=list)
+    case_id: str
+    turns: list[Turn] = field(default_factory=list)
     meta: dict = field(default_factory=dict)  # run metadata: model, temperature, prompt version…
 
     def to_dict(self) -> dict:
@@ -191,8 +194,8 @@ class CaseTrace:
     @staticmethod
     def from_dict(data: dict) -> "CaseTrace":
         return CaseTrace(
-            caso_id=data["caso_id"],
-            turnos=[Turn.from_dict(t) for t in data.get("turnos", [])],
+            case_id=data["case_id"],
+            turns=[Turn.from_dict(t) for t in data.get("turns", [])],
             meta=dict(data.get("meta", {})),
         )
 
@@ -203,16 +206,16 @@ class CaseTrace:
 class Assistant(Protocol):
     """Interface the implementation must satisfy.
 
-    - ``nuevo_estado(usuario_id)``: the state of a fresh conversation.
-      ``usuario_id`` is None for a user without history. The state is opaque
-      to the caller; the agent owns it.
-    - ``run_turn(estado, mensaje) -> (estado, Turn)``: one conversational turn.
+    - ``new_state(user_id)``: the state of a fresh conversation. ``user_id`` is
+      None for a user without history. The state is opaque to the caller; the
+      agent owns it.
+    - ``run_turn(state, message) -> (state, Turn)``: one conversational turn.
 
     The UI and the evaluation both drive the agent through these two methods,
-    so what gets evaluated is what the cátedra sees. The agent never receives
-    a case: only the user id and the messages.
+    so what gets evaluated is what the course staff sees. The agent never
+    receives a case: only the user id and the messages.
     """
 
-    def nuevo_estado(self, usuario_id: Optional[str] = None) -> dict: ...
+    def new_state(self, user_id: Optional[str] = None) -> dict: ...
 
-    def run_turn(self, estado: dict, mensaje: str) -> tuple[dict, Turn]: ...
+    def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]: ...

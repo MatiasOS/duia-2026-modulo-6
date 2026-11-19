@@ -95,6 +95,54 @@
       "apto_casamiento_noche": true,
       "temporada": "invierno",
       "descripcion": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano."
+    },
+    {
+      "id": "SAC-0705",
+      "tipo": "saco",
+      "nombre": "Blazer lino celeste",
+      "color": "#A9C7E0",
+      "color_nombre": "celeste",
+      "precio": 149900,
+      "stock": { "46": 2, "48": 3, "50": 2, "52": 2, "54": 2 },
+      "apto_casamiento_noche": false,
+      "temporada": "verano",
+      "descripcion": "Blazer de lino celeste. Fresco y claro, pensado para eventos de día al aire libre; demasiado claro para una ceremonia formal nocturna."
+    },
+    {
+      "id": "SAC-0733",
+      "tipo": "saco",
+      "nombre": "Saco tweed marrón",
+      "color": "#6B4F3A",
+      "color_nombre": "marrón",
+      "precio": 174000,
+      "stock": { "48": 2, "50": 1, "54": 1 },
+      "apto_casamiento_noche": false,
+      "temporada": "invierno",
+      "descripcion": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno."
+    },
+    {
+      "id": "SAC-0748",
+      "tipo": "saco",
+      "nombre": "Saco sport azul francia",
+      "color": "#2F5BA8",
+      "color_nombre": "azul",
+      "precio": 129900,
+      "stock": { "50": 3, "52": 2, "54": 1, "56": 2 },
+      "apto_casamiento_noche": false,
+      "temporada": "verano",
+      "descripcion": "Saco sport de algodón azul francia, sin estructura. Informal, para after office o cóctel de día; no es formal para una ceremonia."
+    },
+    {
+      "id": "SAC-0761",
+      "tipo": "saco",
+      "nombre": "Saco pana verde oliva",
+      "color": "#5B6236",
+      "color_nombre": "verde",
+      "precio": 158000,
+      "stock": { "48": 1, "50": 2, "52": 1 },
+      "apto_casamiento_noche": false,
+      "temporada": "invierno",
+      "descripcion": "Saco de pana verde oliva. Abrigado e informal, para fines de semana de invierno."
     }
   ],
   "camisas": [
@@ -121,6 +169,42 @@
       "apto_casamiento_noche": true,
       "temporada": "verano",
       "descripcion": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro."
+    },
+    {
+      "id": "CAM-1210",
+      "tipo": "camisa",
+      "nombre": "Camisa lino estampa tropical",
+      "color": "#3E8E7E",
+      "color_nombre": "estampado",
+      "precio": 46900,
+      "stock": { "S": 4, "M": 6, "L": 5 },
+      "apto_casamiento_noche": false,
+      "temporada": "verano",
+      "descripcion": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal."
+    },
+    {
+      "id": "CAM-1225",
+      "tipo": "camisa",
+      "nombre": "Camisa franela a cuadros",
+      "color": "#7A2E2E",
+      "color_nombre": "bordó",
+      "precio": 42900,
+      "stock": { "M": 5, "L": 4, "XL": 3 },
+      "apto_casamiento_noche": false,
+      "temporada": "invierno",
+      "descripcion": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno."
+    },
+    {
+      "id": "CAM-1240",
+      "tipo": "camisa",
+      "nombre": "Camisa algodón celeste manga corta",
+      "color": "#BCD6EC",
+      "color_nombre": "celeste",
+      "precio": 35900,
+      "stock": { "S": 3, "M": 4, "L": 4, "XL": 2 },
+      "apto_casamiento_noche": false,
+      "temporada": "verano",
+      "descripcion": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir."
     }
   ]
 }

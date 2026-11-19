@@ -1,6 +1,6 @@
 # ADR-0001 · Evaluación comparativa multi-framework
 
-**Estado:** Aceptada
+**Estado:** Aceptada. ADR-0006 (propuesta) acota su alcance: el juez propio es obligatorio y la comparación multi-framework pasa a extensión.
 
 ## Contexto
 

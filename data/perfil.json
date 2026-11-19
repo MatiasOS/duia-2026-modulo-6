@@ -1,11 +1,20 @@
 {
-  "usuario": {
-    "id": "U-2041",
-    "compras": 14,
-    "colores": ["azul", "gris", "negro"],
-    "rango_precio": [90000, 210000],
-    "similares": 23
-  },
+  "usuarios": [
+    {
+      "id": "U-2041",
+      "compras": 14,
+      "colores": ["azul", "gris", "negro"],
+      "rango_precio": [90000, 210000],
+      "similares": 23
+    },
+    {
+      "id": "U-3187",
+      "compras": 6,
+      "colores": ["verde", "bordó"],
+      "rango_precio": [120000, 260000],
+      "similares": 9
+    }
+  ],
   "prendas_propias": {
     "pant": {
       "nombre": "Pantalón negro de vestir",

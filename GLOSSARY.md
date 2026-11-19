@@ -13,13 +13,24 @@ Agrupado en dos contextos: dominio (vestuario) y evaluación.
 - **Prenda** — unidad de vestuario (saco, camisa, pantalón, zapatos).
 - **Talle** — tamaño de la prenda (numérico para sacos, p. ej. 50; letra para camisas, p. ej. M).
 - **Stock** — unidades disponibles de un producto en un talle dado.
-- **Restricción** — condición dura que limita la búsqueda: talle, presupuesto, color, ocasión, temporada.
-- **Preferencia** — gusto del usuario (color, tela, estilo). A diferencia de la restricción, se puede negociar.
+- **Restricción** — condición dura que limita la búsqueda: talle, presupuesto, color, ocasión, temporada. Filtra: lo que la incumple no se recomienda. El color es restricción cuando el usuario lo pide en la conversación.
+- **Preferencia** — gusto del usuario que sale de su perfil (color habitual, tela, estilo, rango de precio). Ordena entre lo viable; no filtra. Lo dicho en la conversación la pisa.
+- **Prenda buscada** — la prenda que el usuario quiere comprar y sobre la que se arma el ranking (en esta prueba de concepto, el saco).
+- **Complemento** — producto del catálogo que acompaña a la prenda buscada (p. ej. una camisa).
 - **Contexto de la conversación** — lo que el asistente recuerda (evento, talle, presupuesto, color) y que mantiene aunque el usuario pida una alternativa o cambie de idea.
 - **Viabilidad / producto viable** — producto que cumple todas las restricciones a la vez: stock en el talle, dentro de presupuesto, apto para la ocasión y la temporada.
 - **Motivo de inviabilidad** — la restricción concreta que incumple un producto (agotado en talle, fuera de presupuesto, tela de invierno, no apto para la ocasión).
 - **Perfil de usuario** — historial del usuario (compras, colores habituales, rango de precio).
 - **Usuario similar** — otro usuario con compras parecidas, usado para personalizar (filtrado colaborativo).
+- **Popularidad** — unidades vendidas de un producto. Reemplaza al perfil cuando el usuario es nuevo.
+- **Combinación viable** — un producto por cada prenda pedida, todos viables y con el total dentro del presupuesto.
+- **Combinación preferida** — la combinación viable que elige la política de ranking. Coincidir con ella es deseable, no obligatorio.
+- **Restricción bloqueante** — cuando nada es viable, restricción que relajada sola deja al menos una combinación viable. Puede haber más de una.
+- **Decisión** — lo que hace el asistente en un turno: recomendar, preguntar, aclarar o declarar que no hay evidencia.
+- **Recomendar** — proponer una combinación viable.
+- **Preguntar** — ante ninguna combinación viable, nombrar la restricción bloqueante y preguntar qué cambio acepta el usuario.
+- **Aclarar** — pedir un dato que falta para poder buscar (p. ej. el talle). No es lo mismo que preguntar: acá todavía no se buscó.
+- **Sin evidencia** — declarar que lo recuperado no cubre el pedido, en lugar de inventar.
 
 ## Evaluación
 
@@ -49,3 +60,12 @@ Agrupado en dos contextos: dominio (vestuario) y evaluación.
 - **Latencia** — cuánto tarda una etapa o un turno completo (en ms).
 - **Percentil (p95)** — valor bajo el cual cae el 95% de las mediciones; más robusto a outliers que el promedio.
 - **Observabilidad / trazabilidad** — registrar qué pasó y cuánto tardó en cada etapa, para diagnosticar dónde se pierde tiempo.
+- **Contexto de referencia** — el contexto correcto al final de la conversación, escrito a mano por caso. Contra él se compara lo que el asistente entendió.
+- **Conformidad** — que un trace respete los invariantes del contrato. Se verifica sin ground truth.
+- **Check duro / check blando** — el duro decide si un caso aprueba; el blando se informa como diferencia y no desaprueba.
+- **Oráculo de viabilidad** — cálculo del evaluador, independiente del agente, que dice qué es viable a partir del seed y del contexto de referencia.
+- **Doble entrada** — el esperado escrito a mano y el oráculo deben coincidir; ninguno se da por bueno solo.
+- **Harness** — el código de evaluación que reproduce un caso contra el asistente, turno a turno, sin mostrarle el caso.
+- **Mock adversario** — asistente deliberadamente incorrecto que el benchmark debe desaprobar. Prueba que los checks discriminan.
+- **Evidencia** — todo aquello en lo que puede apoyarse una respuesta: fichas y guías recuperadas, más los resultados de la consulta de stock.
+- **NDCG de estilo / NDCG de utilidad** — el de estilo puntúa contra las etiquetas del estilista; el de utilidad les pone grado cero a los productos que no se pueden comprar.

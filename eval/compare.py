@@ -1,34 +1,35 @@
-"""Cross-framework comparison: how much do the backends agree?
+"""Cross-framework comparison: how much do two judge backends agree?
 
-This is the meta-evaluation from ADR-0001. When the backends are implemented,
-`agreement()` compares their scores per metric (e.g. correlation / mean abs
-difference). It currently works with plain lists of floats.
+Optional meta-evaluation (ADR-0001, scoped by ADR-0006). With a handful of
+cases a correlation says nothing, so agreement is reported as the mean
+absolute difference and Pearson only appears from MIN_CASOS_CORRELACION on.
 """
 from __future__ import annotations
 
 import math
+from typing import Optional
+
+MIN_CASOS_CORRELACION = 10
 
 
-def mean_abs_diff(a: list[float], b: list[float]) -> float:
-    """Mean absolute difference between two score lists (same length)."""
+def mean_abs_diff(a: list[float], b: list[float]) -> Optional[float]:
+    """Mean absolute difference between two score lists. None if they do not pair up."""
     if not a or len(a) != len(b):
-        return float("nan")
+        return None
     return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
 
 
-def pearson(a: list[float], b: list[float]) -> float:
-    """Pearson correlation between two score lists."""
+def pearson(a: list[float], b: list[float]) -> Optional[float]:
+    """Pearson correlation. None when undefined: unpaired lists or a constant one."""
     n = len(a)
-    if n == 0 or n != len(b):
-        return float("nan")
-    ma = sum(a) / n
-    mb = sum(b) / n
-    num = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    if n < 2 or n != len(b):
+        return None
+    ma, mb = sum(a) / n, sum(b) / n
     da = math.sqrt(sum((x - ma) ** 2 for x in a))
     db = math.sqrt(sum((y - mb) ** 2 for y in b))
     if da == 0 or db == 0:
-        return float("nan")
-    return num / (da * db)
+        return None
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (da * db)
 
 
 def compare_scores(scores: dict[str, dict[str, list[float]]]) -> dict:
@@ -42,12 +43,14 @@ def compare_scores(scores: dict[str, dict[str, list[float]]]) -> dict:
         pairs = []
         for i in range(len(backends)):
             for j in range(i + 1, len(backends)):
-                a, b = backends[i], backends[j]
+                a, b = by_backend[backends[i]], by_backend[backends[j]]
+                suficientes = len(a) >= MIN_CASOS_CORRELACION
                 pairs.append(
                     {
-                        "par": f"{a} vs {b}",
-                        "mad": mean_abs_diff(by_backend[a], by_backend[b]),
-                        "pearson": pearson(by_backend[a], by_backend[b]),
+                        "par": f"{backends[i]} vs {backends[j]}",
+                        "n": len(a),
+                        "mad": mean_abs_diff(a, b),
+                        "pearson": pearson(a, b) if suficientes else None,
                     }
                 )
         out[metric] = pairs

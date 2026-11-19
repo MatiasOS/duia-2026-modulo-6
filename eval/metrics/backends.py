@@ -1,14 +1,19 @@
-"""Backend registry: which frameworks compute which metric.
+"""Semantic metrics: which backend computes what, and what each one is fed.
 
-Per ADR-0001, every semantic metric is computed with RAGAS, DeepEval AND a
-custom LLM judge, then compared. This module declares the matrix and leaves
-each backend as a stub (they need the postponed judge model + the packages).
+Scope (ADR-0006): the mandatory semantic layer is the own judge in
+``eval/judge/``. RAGAS and DeepEval are an optional extension; this module
+keeps their metric matrix and builds their inputs from a trace, so adopting
+them later is an adapter and not a rewrite.
 
-The deterministic metrics live in `deterministic.py` and are NOT here.
+The adapters return plain dicts with each framework's field names and import
+neither package. Check the names against the installed version before use.
 """
 from __future__ import annotations
 
-# metric name -> list of backends that can compute it
+from eval.contract import CaseTrace
+from eval.judge import juez
+
+# metric name -> backends that can compute it
 METRIC_BACKENDS: dict[str, list[str]] = {
     "faithfulness": ["ragas", "deepeval", "custom"],
     "answer_relevancy": ["ragas", "deepeval", "custom"],
@@ -23,13 +28,50 @@ METRIC_BACKENDS: dict[str, list[str]] = {
 BACKENDS = ["ragas", "deepeval", "custom"]
 
 
-def compute(metric: str, backend: str, trace, caso: dict) -> float:
+def _pedido(trace: CaseTrace) -> str:
+    """The user's side of the whole conversation: the last message alone is not a request."""
+    return "\n".join(t.user_input for t in trace.turnos)
+
+
+def fila_ragas(caso: dict, trace: CaseTrace) -> dict:
+    """A RAGAS single-turn row for the final turn of a trace."""
+    final = trace.turnos[-1]
+    return {
+        "user_input": _pedido(trace),
+        "retrieved_contexts": juez.construir_evidencia(final),
+        "response": final.response,
+        "reference": caso["esperado"]["respuesta_referencia"],
+    }
+
+
+def caso_deepeval(caso: dict, trace: CaseTrace) -> dict:
+    """The fields of a DeepEval test case for the final turn of a trace."""
+    final = trace.turnos[-1]
+    return {
+        "input": _pedido(trace),
+        "actual_output": final.response,
+        "retrieval_context": juez.construir_evidencia(final),
+        "expected_output": caso["esperado"]["respuesta_referencia"],
+        "tools_called": [
+            {"name": tc.nombre, "input_parameters": tc.argumentos, "output": tc.resultado}
+            for tc in final.tool_calls
+        ],
+        "expected_tools": [
+            {"name": t["nombre"], "input_parameters": t.get("argumentos", {})}
+            for t in caso["esperado"].get("tools_esperadas", [])
+        ],
+    }
+
+
+def compute(metric: str, backend: str, trace: CaseTrace, caso: dict) -> float:
     """Compute `metric` with `backend` for a single trace.
 
-    STUB: raises NotImplementedError until the judge model is configured and
-    the packages are installed. See README "Estado del scaffolding".
+    STUB for ``ragas`` and ``deepeval``: they need the judge model and the
+    packages. The own judge does not go through here: see ``eval/judge/juez.py``.
     """
+    if backend not in METRIC_BACKENDS.get(metric, []):
+        raise ValueError(f"{backend} no calcula {metric}")
     raise NotImplementedError(
-        f"{backend}.{metric} no implementado todavía: falta el modelo juez "
-        "(postergado) e instalar el paquete. Ver README."
+        f"{backend}.{metric} no implementado: es extensión (ADR-0006) y falta elegir el modelo juez. "
+        "Usar fila_ragas / caso_deepeval para armar la entrada."
     )

@@ -1,0 +1,18 @@
+# src/ — implementación del agente (Jesús + Agustín)
+
+Este directorio aloja el agente (LangChain + LangGraph, RAG sobre `data/`,
+consulta de stock). El único compromiso con la evaluación es la interfaz
+`Assistant`, definida en `docs/CONTRACT.md` y `eval/contract.py`:
+
+    new_state(user_id: str | None) -> state
+    run_turn(state, message: str) -> (state, Turn)
+
+La UI para la cátedra (Streamlit, API o script) y la evaluación manejan al
+agente con esos mismos dos métodos. `eval/mock_assistant.py` es un ejemplo que
+cumple el contrato de punta a punta.
+
+Para evaluar el agente real, desde la raíz del repo:
+
+    python3 eval/run_benchmark.py --assistant src.<module>:<object>
+
+`<object>` es una instancia, o una clase que se pueda instanciar sin argumentos.

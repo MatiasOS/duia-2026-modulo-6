@@ -1,0 +1,132 @@
+"""LLM judge for what code cannot check: the prose of the answer.
+
+Deterministic checks read the structured trace; the judge reads the text.
+It is provider-agnostic: the model is a callable ``llm(prompt) -> str`` handed
+in by the caller, so choosing the judge model touches no code here.
+
+A judge is a model too. Before trusting it, run ``calibrate`` against the
+hand-labeled examples and log a manual review (``manual_review.md``).
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Callable
+
+from eval.contract import CaseTrace, Turn
+
+DIR = Path(__file__).resolve().parent
+
+# Bump when prompt.md or rubric.md change, and record it with every result.
+VERSION = "1"
+
+# One verdict each; defined in rubric.md.
+CRITERIA = (
+    "relevant_evidence",
+    "grounded_answer",
+    "right_action",
+    "explains_fit",
+    "separates_own_garments",
+)
+VERDICTS = ("yes", "no", "na")
+
+LLM = Callable[[str], str]
+
+
+def build_evidence(turn: Turn) -> list[str]:
+    """Everything the answer may lean on: retrieved sources and tool results.
+
+    Prices and stock come from the stock tool, not from the product sheets.
+    Leaving the tool results out would make a correct answer look like a
+    hallucination.
+    """
+    evidence = [f"[{c.id}] ({c.kind}) {c.text}" for c in turn.retrieved_contexts]
+    for tc in turn.tool_calls:
+        arguments = ", ".join(f"{k}={v}" for k, v in tc.arguments.items())
+        result = ", ".join(f"{k}={v}" for k, v in tc.result.items())
+        evidence.append(f"[{tc.name}({arguments})] {result}")
+    return evidence
+
+
+def judge_input(trace: CaseTrace) -> dict:
+    """What the judge sees to assess the final turn of a trace."""
+    final = trace.turns[-1]
+    conversation = []
+    for turn in trace.turns[:-1]:
+        conversation += [
+            {"role": "user", "text": turn.user_input},
+            {"role": "assistant", "text": turn.response},
+        ]
+    conversation.append({"role": "user", "text": final.user_input})
+    return {
+        "conversation": conversation,
+        "evidence": build_evidence(final),
+        "decision": final.decision,
+        "response": final.response,
+    }
+
+
+def build_prompt(entry: dict) -> str:
+    fields = {
+        "{{conversation}}": "\n".join(f"{m['role']}: {m['text']}" for m in entry["conversation"]),
+        "{{evidence}}": "\n".join(f"- {e}" for e in entry["evidence"]) or "(none)",
+        "{{decision}}": entry["decision"],
+        "{{response}}": entry["response"],
+    }
+    prompt = (DIR / "prompt.md").read_text(encoding="utf-8")
+    for marker, value in fields.items():
+        prompt = prompt.replace(marker, value)
+    return prompt
+
+
+def parse(output: str) -> dict:
+    """Parse the judge's JSON into {criterion: {verdict, reason}}. Raises ValueError if malformed."""
+    found = re.search(r"\{.*\}", output, re.DOTALL)
+    if not found:
+        raise ValueError("the judge returned no JSON")
+    try:
+        data = json.loads(found.group(0))
+    except json.JSONDecodeError as e:
+        raise ValueError(f"the judge returned invalid JSON: {e}") from e
+    verdicts = {}
+    for criterion in CRITERIA:
+        item = data.get(criterion)
+        if not isinstance(item, dict) or item.get("verdict") not in VERDICTS:
+            raise ValueError(f"invalid verdict for {criterion}: {item!r}")
+        verdicts[criterion] = {"verdict": item["verdict"], "reason": str(item.get("reason", ""))}
+    return verdicts
+
+
+def judge(entry: dict, llm: LLM) -> dict:
+    """One judgment: {criterion: {verdict, reason}}."""
+    return parse(llm(build_prompt(entry)))
+
+
+def load_calibration() -> list[dict]:
+    with open(DIR / "calibration.json", encoding="utf-8") as f:
+        return json.load(f)["examples"]
+
+
+def calibrate(llm: LLM, examples: list[dict] | None = None) -> dict:
+    """Agreement of the judge with the hand labels, per criterion, plus every disagreement."""
+    examples = load_calibration() if examples is None else examples
+    hits = dict.fromkeys(CRITERIA, 0)
+    disagreements = []
+    for example in examples:
+        verdicts = judge(example["input"], llm)
+        for criterion in CRITERIA:
+            judged, human = verdicts[criterion]["verdict"], example["labels"][criterion]
+            if judged == human:
+                hits[criterion] += 1
+            else:
+                disagreements.append({
+                    "example": example["id"], "criterion": criterion, "human": human, "judge": judged,
+                    "judge_reason": verdicts[criterion]["reason"],
+                })
+    return {
+        "version": VERSION,
+        "examples": len(examples),
+        "agreement": {c: hits[c] / len(examples) for c in CRITERIA} if examples else {},
+        "disagreements": disagreements,
+    }

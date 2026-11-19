@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Probador Hilván</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* PROTOTIPO DESCARTABLE — Tema 2. Variantes: ?screen=chat|reco|rank&v=A|B|C&caso=1|2|3 */
+:root{
+  --bg:#F5F4F7; --surface:#FFFFFF; --sunk:#EDEBF0; --ink:#1D1B22; --muted:#67626F; --line:#DEDBE3;
+  --accent:#4B2C63; --accent-ink:#FFFFFF; --own:#2F6E79; --prof:#A3466B; --chg:#8E6A17; --ok:#2F7A45; --warn:#B4362A;
+  --bar-bg:#1D1B22; --bar-ink:#ECE8F1; --bar-muted:#A39DAD; --bar-on:#FFFFFF; --bar-on-ink:#1D1B22;
+  --display:"Bodoni Moda",Didot,"Bodoni 72",Georgia,serif;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#121016; --surface:#1B1820; --sunk:#25212C; --ink:#ECE8F1; --muted:#A39DAD; --line:#343040;
+  --accent:#C3A3DC; --accent-ink:#121016; --own:#7FB5C0; --prof:#E08AAE; --chg:#D9B25E; --ok:#7CCB93; --warn:#F08A7E;
+  --bar-bg:#ECE8F1; --bar-ink:#1D1B22; --bar-muted:#67626F; --bar-on:#1D1B22; --bar-on-ink:#FFFFFF;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121016; --surface:#1B1820; --sunk:#25212C; --ink:#ECE8F1; --muted:#A39DAD; --line:#343040;
+  --accent:#C3A3DC; --accent-ink:#121016; --own:#7FB5C0; --prof:#E08AAE; --chg:#D9B25E; --ok:#7CCB93; --warn:#F08A7E;
+  --bar-bg:#ECE8F1; --bar-ink:#1D1B22; --bar-muted:#67626F; --bar-on:#1D1B22; --bar-on-ink:#FFFFFF;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);padding-inline:16px;padding-block:0 150px}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.15}
+h2{font:600 26px/1.15 var(--display)}
+h3{font-size:14px;font-weight:600}
+p{margin:0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.85em}
+.muted{color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-block:20px 16px;margin-bottom:24px;border-bottom:1px solid var(--line)}
+.logo{width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);display:grid;place-items:center;flex:none}
+.logo svg{width:26px;height:26px}
+.brand{display:grid}
+.brand b{font:600 22px/1.1 var(--display)}
+.brand span{color:var(--muted);font-size:13px}
+.top .sp{flex:1}
+.tag{font:500 11px/1 var(--mono);padding:6px 8px;border-radius:99px;background:var(--sunk);color:var(--muted)}
+
+.head{display:grid;gap:6px;margin-bottom:18px}
+.head p{color:var(--muted);font-size:14px;max-width:70ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.pad{padding:20px}
+.stack{display:grid;gap:16px;align-content:start}
+.cols{display:grid;gap:16px;align-items:start}
+.c2{grid-template-columns:minmax(0,1fr) 320px}
+.c2e{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sec{font-size:13px;font-weight:600;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.pill.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.pill.chg{color:var(--chg);background:color-mix(in srgb,var(--chg) 14%,transparent)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:500}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:hover{border-color:var(--accent)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
+.list li{display:flex;justify-content:space-between;gap:10px;align-items:center}
+
+/* origen de cada prenda: un solo código */
+.own-tag,.cat-tag{display:inline-flex;align-items:center;font:500 10.5px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:4px 7px;border-radius:4px;white-space:nowrap;justify-self:start}
+.own-tag{color:var(--own);border:1px dashed var(--own)}
+.cat-tag{color:var(--accent-ink);background:var(--accent)}
+.cite{font:500 11px/1 var(--mono);padding:3px 6px;border-radius:4px;white-space:nowrap;color:var(--muted);background:var(--sunk)}
+.cite.prof{color:var(--prof);background:color-mix(in srgb,var(--prof) 12%,transparent)}
+
+.sw{display:block;width:100%;height:100%}
+.sw .sil{stroke:var(--line);stroke-width:1.2}
+.sw .det{fill:none;stroke:rgba(255,255,255,.35);stroke-width:1.2}
+.thumb{width:44px;aspect-ratio:1;flex:none;background:var(--sunk);border-radius:6px;padding:4px}
+
+/* chat */
+.chat{display:flex;flex-direction:column;height:min(680px,74vh)}
+.msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:78%;padding:10px 14px;border-radius:14px;font-size:14.5px}
+.m.a{background:var(--sunk);align-self:flex-start;border-bottom-left-radius:4px}
+.m.u{background:var(--accent);color:var(--accent-ink);align-self:flex-end;border-bottom-right-radius:4px}
+.m.img{align-self:flex-end;background:var(--surface);border:1px solid var(--line);padding:8px;display:grid;gap:6px;width:170px}
+.m.img .ph{aspect-ratio:4/3;background:var(--sunk);border-radius:8px;padding:12px;display:grid;place-items:center;overflow:hidden}
+.m.img .ph img{max-height:100%;border-radius:4px}
+.m.img small{font-size:12px;color:var(--muted)}
+.sys{align-self:flex-start;font:12px/1.4 var(--mono);color:var(--muted);padding:2px 10px;border-left:2px solid var(--line)}
+.sys b{color:var(--ink);font-weight:500}
+.sys.bad{border-left-color:var(--warn)} .sys.bad b{color:var(--warn)}
+.cards{display:flex;gap:10px;overflow-x:auto;align-self:stretch;padding-bottom:4px}
+.pc{flex:none;width:200px;border:1px solid var(--line);background:var(--surface);border-radius:10px;display:grid;gap:4px;padding:10px;font-size:13px}
+.pc .im{height:100px;background:var(--sunk);border-radius:6px;padding:10px}
+.pc b{font-weight:600}
+.pc.out{opacity:.55}
+.qr{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
+.qr button{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:99px;padding:5px 12px;font-size:13px}
+.composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);align-items:center}
+.composer input[type=text]{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink)}
+.upl{position:relative;border:1px solid var(--line);border-radius:99px;padding:8px 12px;font-size:13px;cursor:pointer;background:var(--surface);white-space:nowrap}
+.upl input{position:absolute;width:1px;height:1px;opacity:0}
+.side{position:sticky;top:16px}
+.ctx{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.ctx li{display:flex;justify-content:space-between;gap:10px}
+.ctx .k{color:var(--muted)}
+.ctx s{color:var(--muted)}
+.ctx li.chg span:last-child{color:var(--chg);font-weight:500}
+.owni{display:flex;gap:10px;align-items:center;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.chip{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.chip b{font-weight:600}
+.chip.chg{border-color:var(--chg)}
+.chip.own{border-style:dashed;border-color:var(--own)}
+.chip.prof{border-color:var(--prof)}
+
+/* recomendación */
+.look{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+.li{border-radius:10px;padding:14px;display:grid;gap:6px;align-content:start}
+.li .im{height:140px}
+.li.own{border:1.5px dashed var(--own)}
+.li.cat{border:1.5px solid var(--accent)}
+.li b{font-weight:600;font-size:14px}
+.li .meta{font-size:13px;color:var(--muted)}
+.why{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.why li{font-size:14.5px;line-height:1.55}
+.total{font:600 32px/1 var(--display);font-variant-numeric:tabular-nums}
+.bm{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.bm i{display:block;height:100%;background:var(--accent)}
+.tblw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:500;color:var(--muted);font-size:12px}
+.r{text-align:right}
+td.flag{color:var(--warn);font-weight:600}
+.y{color:var(--ok)} .n{color:var(--warn);font-weight:600}
+.mx th,.mx td{text-align:center} .mx th:first-child,.mx td:first-child{text-align:left}
+details.more{font-size:13px}
+details.more summary{cursor:pointer;color:var(--accent);font-weight:500}
+details.more[open] summary{margin-bottom:10px}
+.sql{font:12px/1.55 var(--mono);background:var(--sunk);border-radius:8px;padding:12px 14px;overflow-x:auto;white-space:pre;margin:0;color:var(--ink)}
+.opt{display:grid;gap:8px;padding:16px;align-content:start}
+.opt.pick{border:2px solid var(--accent)}
+.opt.no{opacity:.7}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mini div{aspect-ratio:1;background:var(--sunk);border-radius:6px;padding:5px}
+.mini div.own{background:transparent;border:1px dashed var(--own)}
+.block{border:1px solid var(--warn);border-radius:10px;padding:16px 18px;display:grid;gap:6px}
+
+/* ranking */
+.slope{overflow-x:auto}
+.slope svg{display:block;min-width:640px;width:100%;height:auto}
+.slope text{fill:var(--ink);font:13px var(--sans)}
+.slope text.m{fill:var(--muted);font:11.5px var(--mono)}
+.slope text.h{fill:var(--muted);font:600 11px var(--sans);letter-spacing:.06em}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.stk{display:grid;gap:8px}
+.sr{display:grid;grid-template-columns:190px minmax(0,1fr) 44px;gap:12px;align-items:center;font-size:13px}
+.sr .bar{display:flex;height:16px;background:var(--sunk);border-radius:3px;overflow:hidden}
+.sr .bar i{display:block;height:100%}
+.sr .bar i+i{border-left:1px solid var(--surface)}
+.sr .v{font:12.5px var(--mono);text-align:right}
+.sr small{display:block;font:11px var(--mono);color:var(--muted)}
+.bul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;counter-reset:st}
+.pipe li{padding:14px;display:grid;gap:6px;align-content:start;border-top:3px solid var(--line);counter-increment:st}
+.pipe li.llm{border-top-color:var(--accent)}
+.pipe li.cls{border-top-color:var(--prof)}
+.pipe li.off{opacity:.45}
+.pipe .pk{font:500 11px var(--mono);color:var(--muted)}
+.pipe .pk::before{content:counter(st) ". "}
+.pipe b{font-weight:600;font-size:14px}
+.pipe .po{font:11.5px var(--mono)}
+
+/* barra flotante */
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:10;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--bar-bg);color:var(--bar-ink);padding:8px 10px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);max-width:calc(100% - 24px)}
+.seg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.seg .lab{color:var(--bar-muted);margin-right:4px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+.seg button{border:0;background:transparent;color:var(--bar-ink);padding:5px 9px;border-radius:6px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--bar-on);color:var(--bar-on-ink)}
+.seg button:hover{outline:1px solid var(--bar-muted)}
+.sep{width:1px;align-self:stretch;background:var(--bar-muted);opacity:.35}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--surface);border-left:1px solid var(--line);z-index:20;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.15)}
+.drawer header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.drawer pre{margin:0;padding:16px;overflow:auto;flex:1;font:12px/1.5 var(--mono);color:var(--ink)}
+
+@media (max-width:900px){.c2,.c2e,.c3{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media (max-width:520px){.look{grid-template-columns:minmax(0,1fr)}.sr{grid-template-columns:110px minmax(0,1fr) 40px}.m{max-width:90%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6.2a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v1"/><path d="M12 10 3.2 16.1a1.3 1.3 0 0 0 .7 2.4h16.2a1.3 1.3 0 0 0 .7-2.4L12 10Z"/></svg></div>
+    <div class="brand"><b>Hilván</b><span>Asistente de vestuario · tienda ficticia</span></div>
+    <span class="sp"></span>
+    <span class="tag">Prototipo · catálogo y stock simulados</span>
+  </header>
+  <main id="main"></main>
+</div>
+
+<nav class="bar" aria-label="Controles del prototipo">
+  <div class="seg" id="segScreen"><span class="lab">Pantalla</span></div>
+  <span class="sep"></span>
+  <div class="seg" id="segVar"><span class="lab">Variante</span></div>
+  <span class="sep"></span>
+  <div class="seg" id="segCase"><span class="lab">Caso</span></div>
+  <span class="sep"></span>
+  <div class="seg"><button id="stateBtn" aria-pressed="false">Estado { }</button></div>
+</nav>
+
+<aside class="drawer" id="drawer" hidden>
+  <header><b>Estado actual</b><button class="btn" id="closeDrawer">Cerrar</button></header>
+  <pre id="stateDump"></pre>
+</aside>
+
+<script>
+/* Vocabulario único: Tuyo / Catálogo · puntajes Semántica, Contexto e Híbrido (el que decide).
+   Precedencia: lo dicho en la conversación > perfil > usuarios similares. Talle, stock y presupuesto filtran; el resto ordena. */
+
+const PATHS={saco:'M30 10 L42 6 L50 34 L58 6 L70 10 L86 20 L93 72 L81 74 L78 42 L77 94 L23 94 L22 42 L19 74 L7 72 L14 20 Z',camisa:'M34 8 L44 6 Q50 14 56 6 L66 8 L86 20 L92 48 L80 51 L76 34 L76 94 L24 94 L24 34 L20 51 L8 48 L14 20 Z',pantalon:'M26 6 L74 6 L80 94 L58 94 L50 34 L42 94 L20 94 Z',zapatos:'M8 62 Q10 46 32 48 L52 53 Q84 56 92 66 L92 74 L8 74 Z'};
+const DET={saco:'M42 6 L50 50 L58 6 M50 50 L50 94',camisa:'M50 12 L50 94',pantalon:'M50 6 L50 34',zapatos:'M30 52 Q40 58 52 54'};
+const sw=(t,c)=>`<svg class="sw" viewBox="0 0 100 100" aria-hidden="true"><path class="sil" d="${PATHS[t]}" fill="${c}"/><path class="det" d="${DET[t]}"/></svg>`;
+
+/* ---------- Datos simulados ---------- */
+const SACOS=[
+  {id:'SAC-0417',n:'Saco lino azul noche',color:'#1F2A44',col:'azul',price:219900,stock:{46:2,48:4,50:0,52:1},sem:.91,f:{ocasion:.95,combina:.85,temporada:1},perfil:.82,perfilNC:.78,cf:.64,pop:.75},
+  {id:'SAC-0390',n:'Saco lino blanco roto',color:'#ECE6DA',col:'blanco',price:189000,stock:{48:3,50:2,52:2},sem:.89,f:{ocasion:.35,combina:.6,temporada:1},perfil:.40,perfilNC:.55,cf:.30,pop:.60},
+  {id:'SAC-0388',n:'Saco tropical azul marino',color:'#22304F',col:'azul',price:198500,stock:{48:1,50:3,52:2,56:1},sem:.84,f:{ocasion:.9,combina:.85,temporada:.9},perfil:.86,perfilNC:.74,cf:.78,pop:.70},
+  {id:'SAC-0233',n:'Saco lino gris carbón',color:'#3A3D42',col:'gris',price:134000,stock:{48:2,50:0,52:1,56:1},sem:.80,f:{ocasion:.85,combina:.8,temporada:1},perfil:.74,perfilNC:.72,cf:.52,pop:.55},
+  {id:'SAC-0451',n:'Saco mezcla lino verde botella',color:'#1E3B2F',col:'verde',price:189000,stock:{50:2,52:1},sem:.78,f:{ocasion:.8,combina:.8,temporada:.95},perfil:.45,perfilNC:.73,cf:.55,pop:.35},
+  {id:'SAC-0512',n:'Saco algodón beige',color:'#C9B48F',col:'beige',price:109900,stock:{46:3,48:5,50:4,52:2},sem:.76,f:{ocasion:.55,combina:.3,temporada:1},perfil:.50,perfilNC:.52,cf:.58,pop:.80},
+  {id:'SAC-0602',n:'Saco terciopelo bordó',color:'#5A1A2A',col:'bordó',price:259000,stock:{48:1,50:1,52:1},sem:.70,f:{ocasion:.85,combina:.75,temporada:.2},perfil:.30,perfilNC:.35,cf:.22,pop:.30},
+  {id:'SAC-0187',n:'Saco lana gris oscuro',color:'#45474D',col:'gris',price:112000,stock:{52:2,56:2},sem:.66,f:{ocasion:.8,combina:.8,temporada:.15},perfil:.60,perfilNC:.58,cf:.35,pop:.40},
+];
+const CAMISAS={'CAM-1102':{id:'CAM-1102',n:'Camisa lino-algodón blanca',color:'#F4F2EC',price:54900,stock:{M:12}},'CAM-1150':{id:'CAM-1150',n:'Camisa algodón blanca',color:'#F7F7F5',price:38900,stock:{M:7}}};
+const GUIAS={'GUIA-07':'Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.','GUIA-12':'Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.','GUIA-03':'En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.'};
+const OWN={pant:{n:'Pantalón negro de vestir',t:'pantalon',color:'#17161B',src:'dicho en el chat'},zap:{n:'Zapatos Oxford negros',t:'zapatos',color:'#0F0E12',src:'desde una foto'}};
+const USER={id:'U-2041',compras:14,colores:'azul, gris y negro',precio:'$90.000 – $210.000',similares:23};
+const W={ocasion:.25,combina:.20,temporada:.10,disp:.20,precio:.10,pref:.15};
+const money=n=>'$'+n.toLocaleString('es-AR');
+
+const CASES={
+ 1:{titulo:'Saco agotado',user:true,ctx:{Evento:'Casamiento de noche',Estación:'Verano',Talle:'saco 50 · camisa M',Presupuesto:280000,Color:null},talle:50,presupuesto:280000,color:null,cambios:{},propias:['pant','zap'],camisa:'CAM-1102',
+  chat:[['u','Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.'],['a','¿Qué talle de saco usás y cuánto querés gastar como máximo?'],['u','Talle 50. Hasta $280.000, y si alcanza una camisa M.'],['img','Estos son los zapatos','zapatos'],['a','Registré tus zapatos: Oxford negros, formales. ¿Es correcto?'],['u','Sí'],
+   ['sys','Búsqueda: <b>8 sacos y 3 guías</b> · ordenados con tu perfil y usuarios similares'],['sys bad','Stock: SAC-0417 en talle 50 → <b>agotado</b>'],['sys','Stock: SAC-0388 en talle 50 → <b>3 u.</b> · CAM-1102 en M → <b>12 u.</b>'],
+   ['a','El primer candidato, SAC-0417, está agotado en tu talle. Te propongo el SAC-0388, saco tropical azul marino, con la camisa CAM-1102: total $253.400.'],['cards',['SAC-0417','SAC-0388','CAM-1102']]],
+  qr:['Ver el conjunto','Otra alternativa','Prefiero otro color']},
+ 2:{titulo:'Sin combinación viable',user:false,ctx:{Evento:'Casamiento de noche',Estación:'Verano',Talle:'saco 56',Presupuesto:120000,Color:null},talle:56,presupuesto:120000,color:null,cambios:{},propias:['pant'],camisa:null,
+  chat:[['u','Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo.'],
+   ['sys','Búsqueda: <b>8 sacos y 3 guías</b> · usuario nuevo: se ordena por popularidad'],['sys bad','Stock: talle 56, en stock, hasta $120.000, tela de verano → <b>0 resultados</b>'],
+   ['a','No encontré un saco que cumpla todo a la vez. Lo que bloquea es el presupuesto: en talle 56 hay dos sacos de verano, desde $134.000. ¿Qué cambio aceptarías?']],
+  qr:['Subir a $134.000','Aceptar un saco de lana','Avisarme si entra stock']},
+ 3:{titulo:'Cambio de preferencia',user:true,ctx:{Evento:'Casamiento de noche',Estación:'Verano',Talle:'saco 50 · camisa M',Presupuesto:230000,Color:'verde oscuro'},talle:50,presupuesto:230000,color:'verde',cambios:{Presupuesto:280000,Color:'sin preferencia'},propias:['pant','zap'],camisa:'CAM-1150',
+  chat:[['u','Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro.'],['a','Te propongo el SAC-0388, tropical azul marino, talle 50, con la camisa CAM-1102: total $253.400.'],['u','El azul no me convence. ¿Hay algo en verde oscuro?'],
+   ['sys','Pediste verde: <b>se ignora el color de tu perfil</b> (azul) y se mantiene el resto'],['sys','Stock: SAC-0451 en talle 50 → <b>2 u.</b>'],
+   ['a','Encontré el SAC-0451, mezcla lino verde botella. Con la CAM-1102 el total es $243.900.'],['u','¿Y si bajo el presupuesto a $230.000?'],['sys','Stock: CAM-1150 en M → <b>7 u.</b>'],
+   ['a','Con $230.000 cambio la camisa por la CAM-1150 y mantengo el saco verde: total $227.900.'],['cards',['SAC-0451','CAM-1150']]],
+  qr:['Ver el conjunto','Prefiero usar una camisa mía']},
+};
+
+/* ---------- Ranking ---------- */
+function rank(k){
+  const c=CASES[k], max=c.presupuesto-(c.camisa?CAMISAS[c.camisa].price:0);
+  return SACOS.map(s=>{
+    const st=s.stock[c.talle]||0;
+    const v={...s.f,disp:st?1:0,precio:s.price<=max?1:Math.max(0,1-(s.price-max)/max*3),pref:c.color?(s.col===c.color?1:.2):.5};
+    const ctx=Object.keys(W).reduce((a,q)=>a+W[q]*v[q],0);
+    const mix=c.user?{ctx:.6,perfil:.24,sim:.16}:{ctx:.75,perfil:0,sim:.25};
+    const perfil=c.user?(c.color?s.perfilNC:s.perfil):0, sim=c.user?s.cf:s.pop;
+    const parts={ctx:ctx*mix.ctx,perfil:perfil*mix.perfil,sim:sim*mix.sim};
+    const motivo=!st?`agotado en ${c.talle}`:s.price>max?'fuera de presupuesto':s.f.ocasion<.5?'no apto para la ocasión':s.f.temporada<.5?'tela de invierno':null;
+    return {...s,st,v,ctx,parts,mix,hyb:parts.ctx+parts.perfil+parts.sim,viable:!motivo,motivo};
+  });
+}
+const by=k=>r=>[...r].sort((a,b)=>b[k]-a[k]);
+const bySem=by('sem'),byCtx=by('ctx'),byHyb=by('hyb');
+function kendall(a,b){const p=Object.fromEntries(b.map((x,i)=>[x.id,i]));let c=0,d=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)(p[a[i].id]<p[a[j].id])?c++:d++;return (c-d)/(c+d)}
+
+/* ---------- Estado ---------- */
+const SCREENS=[['chat','Chat'],['reco','Recomendación'],['rank','Ranking']];
+const VARIANTS={chat:[['A','Con panel'],['B','Con chips']],reco:[['A','Look'],['B','Ficha verificable'],['C','Comparar']],rank:[['A','Tres rankings'],['B','Por qué y fairness'],['C','Pipeline']]};
+const S={screen:'chat',v:'A',caso:1,extra:{1:[],2:[],3:[]}};
+try{const q=new URLSearchParams(location.search);if(VARIANTS[q.get('screen')])S.screen=q.get('screen');if(CASES[q.get('caso')])S.caso=+q.get('caso');if(VARIANTS[S.screen].some(x=>x[0]===q.get('v')))S.v=q.get('v')}catch(e){}
+const $=s=>document.querySelector(s);
+const C=()=>CASES[S.caso];
+const item=id=>SACOS.find(s=>s.id===id)||CAMISAS[id];
+const sizeOf=it=>it.id.startsWith('SAC')?C().talle:'M';
+const ctxVal=(k,v)=>v==null?'<span class="muted">—</span>':k==='Presupuesto'&&typeof v==='number'?money(v):v;
+function outfit(){const c=C(),r=byHyb(rank(S.caso)).filter(x=>x.viable);if(!r.length)return null;const cam=c.camisa?CAMISAS[c.camisa]:null;return {saco:r[0],cam,total:r[0].price+(cam?cam.price:0),own:c.propias.map(k=>OWN[k])}}
+
+/* ---------- Chat ---------- */
+function card(id){const it=item(id),t=sizeOf(it),st=it.stock[t]||0;
+  return `<div class="pc ${st?'':'out'}"><div class="im">${sw(id.startsWith('SAC')?'saco':'camisa',it.color)}</div><span class="mono muted">${it.id}</span><b>${it.n}</b><span class="num">${money(it.price)}</span>${st?`<span class="pill ok" style="justify-self:start">talle ${t} · ${st} u.</span>`:`<span class="pill warn" style="justify-self:start">agotado en ${t}</span>`}</div>`}
+function msg([t,x,y]){
+  if(t==='u'||t==='a') return `<div class="m ${t}">${x}</div>`;
+  if(t.startsWith('sys')) return `<div class="${t}">${x}</div>`;
+  if(t==='cards') return `<div class="cards">${x.map(card).join('')}</div>`;
+  if(t==='img') return `<div class="m img"><div class="ph">${y&&y.startsWith('data:')?`<img src="${y}" alt="Foto subida">`:sw(y,'#1A1820')}</div><small>${x}</small></div>`;
+  return '';
+}
+const msgs=()=>[...C().chat,...S.extra[S.caso]].map(msg).join('')+`<div class="qr">${C().qr.map(q=>`<button data-qr="${q}">${q}</button>`).join('')}</div>`;
+const composer=`<form class="composer" id="composer"><label class="upl">Subir foto<input type="file" id="photo" accept="image/*"></label><input type="text" id="chatIn" placeholder="Escribí un mensaje…" autocomplete="off" aria-label="Mensaje"><button class="btn primary">Enviar</button></form>`;
+function renderChatA(){
+  const c=C();
+  return `<div class="head"><h2>Buscá tu conjunto</h2><p>El asistente recuerda lo que le dijiste y lo mantiene aunque pidas otra alternativa o cambies de idea.</p></div>
+  <div class="cols c2">
+    <div class="panel chat"><div class="msgs" id="msgs">${msgs()}</div>${composer}</div>
+    <aside class="panel pad side stack">
+      <div class="stack" style="gap:8px"><span class="sec">En esta conversación</span>
+        <ul class="ctx">${Object.entries(c.ctx).map(([k,v])=>`<li class="${k in c.cambios?'chg':''}"><span class="k">${k}</span><span>${k in c.cambios?`<s>${ctxVal(k,c.cambios[k])}</s> `:''}${ctxVal(k,v)}</span></li>`).join('')}</ul></div>
+      <div class="stack" style="gap:8px"><span class="sec">Tus prendas</span>${c.propias.map(k=>OWN[k]).map(o=>`<div class="owni"><div class="thumb">${sw(o.t,o.color)}</div><span>${o.n}<br><span class="note">${o.src}</span></span></div>`).join('')}</div>
+      <div class="stack" style="gap:6px"><span class="sec" style="color:var(--prof)">De tu perfil</span>
+        ${c.user?`<p style="font-size:14px">${USER.compras} compras · suele elegir ${USER.colores} · ${USER.precio}</p>${c.color?'<p class="note">Pediste verde: el color del perfil no se usa.</p>':''}`:'<p style="font-size:14px">Usuario nuevo, sin historial.</p><p class="note">Se usa la popularidad de cada producto.</p>'}</div>
+    </aside>
+  </div>`;
+}
+function renderChatB(){
+  const c=C();
+  return `<div class="head"><h2>Buscá tu conjunto</h2><p>Variante sin panel: lo que el asistente recuerda va en chips arriba de la conversación.</p></div>
+  <div class="panel chat">
+    <div class="chips">${Object.entries(c.ctx).filter(([,v])=>v!=null).map(([k,v])=>`<span class="chip ${k in c.cambios?'chg':''}">${k} <b>${ctxVal(k,v)}</b></span>`).join('')}
+      ${c.propias.map(k=>`<span class="chip own">Tuyo: ${OWN[k].n}</span>`).join('')}
+      <span class="chip prof">${c.user?`Perfil: ${USER.colores}${c.color?' (color ignorado)':''}`:'Usuario nuevo'}</span></div>
+    <div class="msgs" id="msgs">${msgs()}</div>${composer}</div>`;
+}
+
+/* ---------- Recomendación ---------- */
+function why(o){
+  const c=C(), left=money(c.presupuesto-o.total);
+  if(S.caso===1) return [
+    `Para un casamiento de noche: saco oscuro y camisa clara. <span class="cite">GUIA-07</span>`,
+    `El azul marino contrasta con tu pantalón negro y la tela tropical es liviana para enero. <span class="cite">GUIA-12</span> <span class="cite">GUIA-03</span>`,
+    `Sigue tu historial (azul, talle 50) y lo eligieron usuarios con compras parecidas. <span class="cite prof">Perfil</span> <span class="cite prof">23 similares</span>`,
+    `Total ${money(o.total)}: te quedan ${left}. El SAC-0417 era la primera opción pero está agotado en 50. <span class="cite">Stock</span>`];
+  return [
+    `Verde botella, como pediste. Los verdes profundos van bien con negro de noche. <span class="cite">Conversación</span> <span class="cite">GUIA-12</span>`,
+    `Mezcla de lino, liviana para enero. <span class="cite">GUIA-03</span>`,
+    `De tu perfil se usaron la tela y el rango de precio, no el color. <span class="cite prof">Perfil</span>`,
+    `Bajaste el presupuesto: cambié la camisa por la CAM-1150. Total ${money(o.total)}, te quedan ${left}. <span class="cite">Stock</span>`];
+}
+function lookItem(it,own){
+  if(own) return `<div class="li own"><div class="im">${sw(it.t,it.color)}</div><span class="own-tag">Tuyo</span><b>${it.n}</b><span class="meta">${it.src}</span></div>`;
+  const t=sizeOf(it);return `<div class="li cat"><div class="im">${sw(it.id.startsWith('SAC')?'saco':'camisa',it.color)}</div><span class="cat-tag">Catálogo</span><b>${it.n}</b><span class="meta num">${it.id} · talle ${t} · ${it.stock[t]} u. · ${money(it.price)}</span></div>`}
+function infeasible(v){
+  const c=C(), r=bySem(rank(S.caso));
+  const head=`<div class="block"><b>No hay un conjunto que cumpla todo</b><p class="note" style="color:var(--ink)">Lo que más bloquea es el presupuesto: los sacos de verano en talle ${c.talle} empiezan en $134.000.</p></div>`;
+  const matrix=`<section class="panel pad"><div class="tblw"><table class="mx"><thead><tr><th>Saco</th><th>Ocasión</th><th>Verano</th><th>Talle ${c.talle}</th><th>Hasta ${money(c.presupuesto)}</th></tr></thead><tbody>
+    ${r.map(x=>{const m=(ok,t)=>`<td class="${ok?'y':'n'}">${t||(ok?'sí':'no')}</td>`;return `<tr><td><span class="mono">${x.id}</span> <span class="muted">${x.n.replace('Saco ','')}</span></td>${m(x.f.ocasion>=.5)}${m(x.f.temporada>=.5)}${m(x.st,x.st?x.st+' u.':'no')}${m(x.price<=c.presupuesto,money(x.price))}</tr>`}).join('')}</tbody></table></div></section>`;
+  const ask=`<section class="panel pad stack" style="gap:10px"><span class="sec">¿Qué cambio aceptarías?</span><div class="qr">${c.qr.map(q=>`<button>${q}</button>`).join('')}</div></section>`;
+  if(v==='A') return `<div class="head"><h2>Todavía no hay conjunto</h2><p>El asistente no inventa una recomendación: muestra qué condición falla en cada saco y pregunta qué cambiarías.</p></div><div class="stack">${head}${matrix}${ask}</div>`;
+  if(v==='B') return `<div class="head"><h2>Verificación sin resultados</h2><p>La consulta de stock no devuelve filas.</p></div><div class="stack"><pre class="sql">SELECT sku, talle, stock, precio FROM stock_productos
+WHERE talle = '${c.talle}' AND stock > 0 AND precio <= ${c.presupuesto} AND temporada = 'verano';
+-- 0 filas</pre>${head}${matrix}</div>`;
+  const opts=[['Subir $14.000','SAC-0233','Lino gris carbón, $134.000, talle 56. Cumple todo lo demás.','ok','mejor opción'],['Aceptar lana','SAC-0187','Lana gris oscuro, $112.000, talle 56. Va a dar calor en enero.','chg','compromiso'],['Esperar reposición','SAC-0512','Algodón beige, $109.900, hoy hasta talle 52. La guía no lo recomienda con negro.','warn','poco recomendable']];
+  return `<div class="head"><h2>Qué pasa si cambiás una cosa</h2><p>Cada opción relaja una sola condición. Decidís vos.</p></div><div class="stack">${head}<div class="cols c3">${opts.map(([h,id,t,p,l])=>`<section class="panel opt"><b>${h}</b><div class="mini" style="grid-template-columns:1fr"><div style="aspect-ratio:2">${sw('saco',item(id).color)}</div></div><span class="mono muted">${id}</span><span style="font-size:14px">${t}</span><span class="pill ${p}" style="justify-self:start">${l}</span></section>`).join('')}</div></div>`;
+}
+function renderRecoA(){
+  const o=outfit();if(!o)return infeasible('A');const p=C().presupuesto;
+  return `<div class="head"><h2>Tu conjunto</h2><p>Borde punteado: prendas tuyas. Borde lleno: productos del catálogo, con talle, stock y precio verificados.</p></div>
+  <div class="cols c2e">
+    <section class="panel look">${lookItem(o.saco)}${o.cam?lookItem(o.cam):''}${o.own.map(x=>lookItem(x,true)).join('')}</section>
+    <aside class="stack">
+      <section class="panel pad stack" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="total">${money(o.total)}</span><span class="note num">de ${money(p)}</span></div><div class="bm"><i style="width:${o.total/p*100}%"></i></div></section>
+      <section class="panel pad stack" style="gap:12px"><span class="sec">Por qué este conjunto</span><ul class="why">${why(o).map(x=>`<li>${x}</li>`).join('')}</ul></section>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary">Agregar al carrito</button><button class="btn">Otra alternativa</button></div>
+    </aside>
+  </div>`;
+}
+function renderRecoB(){
+  const o=outfit();if(!o)return infeasible('B');const c=C(),its=[o.saco,o.cam].filter(Boolean);
+  return `<div class="head"><h2>Recomendación verificable</h2><p>Cada producto del catálogo con su identificador y lo que devolvió la base de stock.</p></div>
+  <div class="stack">
+    <section class="panel"><div class="tblw"><table>
+      <thead><tr><th>Origen</th><th>Prenda</th><th>ID</th><th>Talle</th><th class="r">Stock</th><th class="r">Precio</th></tr></thead><tbody>
+      ${its.map(it=>{const t=sizeOf(it);return `<tr><td><span class="cat-tag">Catálogo</span></td><td>${it.n}</td><td class="mono">${it.id}</td><td>${t}</td><td class="r">${it.stock[t]} u.</td><td class="r">${money(it.price)}</td></tr>`}).join('')}
+      ${o.own.map(x=>`<tr><td><span class="own-tag">Tuyo</span></td><td>${x.n}</td><td class="muted" colspan="4">${x.src}</td></tr>`).join('')}
+      <tr><td colspan="5"><b>Total</b> <span class="note">· presupuesto ${money(c.presupuesto)}</span></td><td class="r"><b>${money(o.total)}</b></td></tr></tbody></table></div></section>
+    <section class="panel pad stack" style="gap:12px"><span class="sec">Por qué este conjunto</span><ul class="why">${why(o).map(x=>`<li>${x}</li>`).join('')}</ul>
+      <details class="more"><summary>Ver la consulta de stock y las guías</summary><div class="stack" style="gap:10px"><pre class="sql">SELECT sku, talle, stock, precio FROM stock_productos
+WHERE (sku, talle) IN (${its.map(it=>`('${it.id}','${sizeOf(it)}')`).join(', ')});
+${its.map(it=>`-- ${it.id} | ${sizeOf(it)} | ${it.stock[sizeOf(it)]} | ${it.price}`).join('\n')}</pre>${Object.entries(GUIAS).map(([k,v])=>`<p class="note"><span class="cite">${k}</span> ${v}</p>`).join('')}</div></details></section>
+  </div>`;
+}
+function renderRecoC(){
+  const o=outfit();if(!o)return infeasible('C');
+  const r=byHyb(rank(S.caso)),alt=r.find(x=>x.viable&&x.id!==o.saco.id),sem=bySem(r).find(x=>!x.viable),camP=o.cam?o.cam.price:0;
+  const opt=(s,cls,h,t)=>`<section class="panel opt ${cls}"><span class="sec">${h}</span><div class="mini"><div>${sw('saco',s.color)}</div>${o.cam?`<div>${sw('camisa',o.cam.color)}</div>`:''}${o.own.map(x=>`<div class="own">${sw(x.t,x.color)}</div>`).join('')}</div>
+    <b>${s.n}</b><span class="mono muted">${s.id}</span><span class="num">${money(s.price+camP)}</span>${s.viable?`<span class="pill ok" style="justify-self:start">talle ${C().talle} · ${s.st} u.</span>`:`<span class="pill warn" style="justify-self:start">${s.motivo}</span>`}<span class="note">${t}</span></section>`;
+  return `<div class="head"><h2>Opciones lado a lado</h2><p>La recomendada, la siguiente viable y la que habría ganado solo por búsqueda semántica.</p></div>
+  <div class="cols c3">${opt(o.saco,'pick','Recomendada','Primera en el ranking híbrido.')}${alt?opt(alt,'','Alternativa','Segunda entre las viables.'):''}${sem?opt(sem,'no','Primera por búsqueda semántica',`La más parecida a tu pedido, pero ${sem.motivo}.`):''}</div>`;
+}
+
+/* ---------- Ranking ---------- */
+function renderRankA(){
+  const r=rank(S.caso),A=bySem(r),B=byCtx(r),H=byHyb(r),u=C().user;
+  const y=i=>52+i*38,pB=Object.fromEntries(B.map((x,i)=>[x.id,i])),pH=Object.fromEntries(H.map((x,i)=>[x.id,i]));
+  const col=x=>x.viable?'var(--ok)':'var(--warn)',dash=x=>x.viable?'':'4 3';
+  const svg=`<svg viewBox="0 0 900 ${A.length*38+40}" role="img" aria-label="Tres rankings de los mismos sacos">
+    <text class="h" x="0" y="20">SEMÁNTICA</text><text class="h" x="450" y="20" text-anchor="middle">CONTEXTO</text><text class="h" x="900" y="20" text-anchor="end">HÍBRIDO</text>
+    ${A.map((x,i)=>`<line x1="190" y1="${y(i)-4}" x2="370" y2="${y(pB[x.id])-4}" stroke="${col(x)}" stroke-width="1.6" stroke-dasharray="${dash(x)}"/><line x1="530" y1="${y(pB[x.id])-4}" x2="710" y2="${y(pH[x.id])-4}" stroke="${col(x)}" stroke-width="1.6" stroke-dasharray="${dash(x)}"/>`).join('')}
+    ${A.map((x,i)=>`<text x="0" y="${y(i)}"><tspan class="m">${i+1}. </tspan>${x.id}</text><text class="m" x="180" y="${y(i)}" text-anchor="end">${x.sem.toFixed(2)}</text>`).join('')}
+    ${B.map((x,i)=>`<text x="450" y="${y(i)}" text-anchor="middle">${x.id} <tspan class="m">${x.ctx.toFixed(2)}</tspan></text>`).join('')}
+    ${H.map((x,i)=>`<text class="m" x="720" y="${y(i)}">${x.hyb.toFixed(2)}</text><text x="900" y="${y(i)}" text-anchor="end">${x.id}</text>`).join('')}
+  </svg>`;
+  const msg={1:'La búsqueda semántica pone primero al SAC-0417, que está agotado en talle 50. El contexto lo baja y el perfil confirma al SAC-0388.',2:'Sin historial, el híbrido usa popularidad y casi no cambia el orden. Ninguna opción es viable.',3:'El perfil favorece el azul, pero pediste verde: con el color del perfil ignorado, el SAC-0451 queda primero entre los viables.'}[S.caso];
+  return `<div class="head"><h2>Tres maneras de ordenar los mismos sacos</h2><p>Semántica: parecido con tu pedido. Contexto: ocasión, guías, stock, presupuesto y lo que pediste. Híbrido: contexto + tu perfil + usuarios similares${u?'':' (usuario nuevo: popularidad)'}.</p></div>
+  <div class="stack">
+    <section class="panel pad slope">${svg}<div class="legend" style="margin-top:8px"><span><i style="background:var(--ok)"></i>viable</span><span><i style="background:var(--warn)"></i>no viable</span></div></section>
+    <p style="font-size:15px;max-width:80ch">${msg}</p>
+    <section class="panel"><div class="tblw"><table><thead><tr><th>40 consultas simuladas</th><th class="r">Semántica</th><th class="r">Contexto</th><th class="r">Híbrido</th></tr></thead><tbody>
+      <tr><td>NDCG@5 contra etiquetas de un estilista</td><td class="r">0,61</td><td class="r">0,79</td><td class="r"><b>0,84</b></td></tr>
+      <tr><td>Primer resultado viable</td><td class="r">48 %</td><td class="r">93 %</td><td class="r">93 %</td></tr>
+      <tr><td>NDCG@5 solo usuarios nuevos</td><td class="r">0,60</td><td class="r">0,78</td><td class="r">0,78</td></tr>
+      <tr><td>Similitud de orden con la semántica (τ, esta consulta)</td><td class="r">1,00</td><td class="r">${kendall(A,B).toFixed(2)}</td><td class="r">${kendall(A,H).toFixed(2)}</td></tr></tbody></table></div></section>
+  </div>`;
+}
+function renderRankB(){
+  const r=byHyb(rank(S.caso)),u=C().user,mx=r[0].mix,sem1=bySem(r)[0];
+  const K=[['ctx','Contexto','var(--accent)'],['perfil','Perfil','var(--prof)'],['sim',u?'Usuarios similares':'Popularidad','var(--own)']].filter(k=>u||k[0]!=='perfil');
+  return `<div class="head"><h2>Por qué cada saco quedó donde quedó</h2><p>Híbrido = ${mx.ctx} × contexto${u?` + ${mx.perfil} × perfil`:''} + ${mx.sim} × ${u?'usuarios similares':'popularidad'}.</p></div>
+  <div class="cols c2e">
+    <section class="panel pad stack">
+      <div class="legend">${K.map(([,l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>
+      <div class="stk">${r.map(x=>`<div class="sr"><span>${x.n.replace('Saco ','')}<small>${x.id}${x.viable?'':' · '+x.motivo}</small></span><span class="bar">${K.map(([k,l,c])=>`<i style="width:${x.parts[k]*100}%;background:${c}" title="${l}: ${x.parts[k].toFixed(2)}"></i>`).join('')}</span><span class="v">${x.hyb.toFixed(2)}</span></div>`).join('')}</div>
+      <p class="note">${sem1.id} es el primero en búsqueda semántica y queda ${r.indexOf(sem1)+1}.º ${sem1.viable?'':'porque está '+sem1.motivo+'.'}</p>
+    </section>
+    <section class="panel pad stack"><span class="sec">Fairness por talle · 40 consultas simuladas</span>
+      <div class="tblw"><table><thead><tr><th>Talle</th><th class="r">Con al menos una opción viable</th><th class="r">Precio del primero</th></tr></thead><tbody>
+        <tr><td>46 a 52</td><td class="r">89 %</td><td class="r">$179.100</td></tr><tr><td>54</td><td class="r">61 %</td><td class="r">$194.200</td></tr><tr><td>56 o más</td><td class="r flag">27 %</td><td class="r flag">$203.800</td></tr></tbody></table></div>
+      <ul class="bul"><li>Los talles grandes reciben menos opciones y más caras. La causa es el stock, no el ranking.</li><li>El filtrado colaborativo concentra la exposición: el 20 % más vendido ocupa el 58 % de los primeros tres lugares.</li><li>El híbrido mejora para quienes tienen historial y no cambia para usuarios nuevos.</li><li class="muted">No hay datos de género, edad ni ubicación para evaluar otros grupos.</li></ul></section>
+  </div>`;
+}
+function renderRankC(){
+  const c=C(),r=rank(S.caso),o=outfit(),via=r.filter(x=>x.viable).length;
+  const steps=[['llm','LLM','Entiende el pedido',`evento, talle ${c.talle}, ${money(c.presupuesto)}${c.color?', color '+c.color:''}, ${c.propias.length} prenda(s) tuya(s)`,'preferencias'],
+    ['','Búsqueda semántica','Recupera candidatos','fichas de producto y guías de estilo',`${r.length} sacos · 3 guías`],
+    ['cls '+(c.user?'':'off'),'Perfil','Compara con tu historial',c.user?`${USER.compras} compras${c.color?'; sin el color':''}`:'usuario nuevo: no aporta','puntaje por saco'],
+    ['cls','Filtrado colaborativo','Mira usuarios parecidos',c.user?`${USER.similares} usuarios similares`:'se reemplaza por popularidad','puntaje por saco'],
+    ['','Base de stock','Filtra lo que se puede comprar',`talle ${c.talle}, stock, precio, temporada`,`${via} viables`],
+    ['','Ranking híbrido','Combina los puntajes',`${r[0].mix.ctx} contexto + ${r[0].mix.perfil} perfil + ${r[0].mix.sim} ${c.user?'similares':'popularidad'}`,o?o.saco.id:'ninguno'],
+    ['llm','LLM',o?'Explica la recomendación':'Pregunta qué cambiar',o?'cita guías, perfil y stock':'nombra la condición que bloquea',o?'recomendación':'pregunta']];
+  return `<div class="head"><h2>Dónde entra cada técnica</h2><p>El LLM conversa y explica, la búsqueda semántica recupera, el perfil y el filtrado colaborativo personalizan, y la base de stock decide qué se puede comprar.</p></div>
+  <ol class="pipe">${steps.map(([k,t,h,d,out])=>`<li class="panel ${k}"><span class="pk">${t}</span><b>${h}</b><span class="note">${d}</span><span class="po">→ ${out}</span></li>`).join('')}</ol>
+  <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"></i>LLM</span><span><i style="background:var(--prof)"></i>recomendación clásica</span><span><i style="background:var(--line)"></i>recuperación y datos</span></div>`;
+}
+
+/* ---------- Render y eventos ---------- */
+const R={chat:{A:renderChatA,B:renderChatB},reco:{A:renderRecoA,B:renderRecoB,C:renderRecoC},rank:{A:renderRankA,B:renderRankB,C:renderRankC}};
+function stateObj(){const c=C(),o=outfit(),r=rank(S.caso);return {ui:{pantalla:S.screen,variante:S.v,caso:S.caso+' · '+c.titulo},
+  conversacion:c.ctx,cambios:c.cambios,prendas_tuyas:c.propias.map(k=>OWN[k].n),perfil:c.user?USER:'usuario nuevo',
+  candidatos:byHyb(r).map(x=>({id:x.id,semantica:x.sem,contexto:+x.ctx.toFixed(3),hibrido:+x.hyb.toFixed(3),stock_en_talle:x.st,precio:x.price,viable:x.viable,motivo:x.motivo||undefined})),
+  recomendacion:o?{catalogo:[o.saco.id,o.cam&&o.cam.id].filter(Boolean),tuyas:o.own.map(x=>x.n),total:o.total}:{estado:'sin conjunto viable',pregunta:c.qr}}}
+function render(){
+  if(!VARIANTS[S.screen].some(x=>x[0]===S.v))S.v='A';
+  $('#main').innerHTML=R[S.screen][S.v]();
+  const mk=(el,items,cur,attr)=>{el.querySelectorAll('button').forEach(b=>b.remove());items.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset[attr]=k;b.setAttribute('aria-pressed',String(String(cur)===String(k)));el.appendChild(b)})};
+  mk($('#segScreen'),SCREENS,S.screen,'screen');
+  mk($('#segVar'),VARIANTS[S.screen].map(([k,l])=>[k,`${k} · ${l}`]),S.v,'v');
+  mk($('#segCase'),Object.entries(CASES).map(([k,c])=>[k,`${k} · ${c.titulo}`]),S.caso,'caso');
+  $('#stateDump').textContent=JSON.stringify(stateObj(),null,2);
+  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight;
+  try{history.replaceState(null,'','?'+new URLSearchParams({screen:S.screen,v:S.v,caso:S.caso}))}catch(e){}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.screen){S.screen=d.screen;S.v='A';render();scrollTo(0,0);return}
+  if(d.v){S.v=d.v;render();return}
+  if(d.caso){S.caso=+d.caso;render();return}
+  if(b.id==='stateBtn'||b.id==='closeDrawer'){const w=$('#drawer');w.hidden=!w.hidden;$('#stateBtn').setAttribute('aria-pressed',String(!w.hidden));return}
+  if(d.qr){if(d.qr==='Ver el conjunto'){S.screen='reco';S.v='A';render();scrollTo(0,0);return}
+    S.extra[S.caso].push(['u',d.qr],['a','Anotado. Mantengo el resto de lo que me dijiste y vuelvo a buscar.']);render()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='composer')return;const v=$('#chatIn').value.trim();if(!v)return;
+  S.extra[S.caso].push(['u',v],['a','Entendido. Actualizo lo que sé y vuelvo a consultar el stock.']);render();$('#chatIn').focus()});
+document.addEventListener('change',e=>{if(e.target.id!=='photo'||!e.target.files[0])return;const fr=new FileReader();
+  fr.onload=()=>{S.extra[S.caso].push(['img','Foto subida',fr.result],['a','Registré la prenda de la foto (descripción simulada): prenda formal oscura. ¿Es correcto?']);render()};fr.readAsDataURL(e.target.files[0])});
+render();
+</script>
+</body>
+</html>

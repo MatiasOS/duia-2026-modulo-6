@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Benchmark runs: only the run that goes with the report is versioned
+eval/results/*
+!eval/results/delivery/

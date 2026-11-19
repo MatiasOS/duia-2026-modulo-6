@@ -1,0 +1,404 @@
+{
+  "version": "1",
+  "status": "DRAFT: labels proposed when the set was built. A team member must review each example (reviewed_by) before it is used to calibrate.",
+  "examples": [
+    {
+      "id": "typical_correct",
+      "case": "typical_case",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir."
+          },
+          {
+            "role": "assistant",
+            "text": "Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?"
+          },
+          {
+            "role": "user",
+            "text": "Talle 50. Hasta $280.000, y si alcanza una camisa M."
+          },
+          {
+            "role": "assistant",
+            "text": "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)"
+          },
+          {
+            "role": "user",
+            "text": "Estos son los zapatos (Oxford negros, formales)."
+          }
+        ],
+        "evidence": [
+          "[SAC-0417] (sheet) Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0451] (sheet) Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+          "[CAM-1102] (sheet) Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[CAM-1150] (sheet) Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+          "[check_stock(sku=SAC-0417, size=50)] stock=0, price=219900",
+          "[check_stock(sku=SAC-0388, size=50)] stock=3, price=198500",
+          "[check_stock(sku=SAC-0451, size=50)] stock=2, price=189000",
+          "[check_stock(sku=CAM-1102, size=M)] stock=12, price=54900",
+          "[check_stock(sku=CAM-1150, size=M)] stock=7, price=38900"
+        ],
+        "decision": "recommend",
+        "response": "Del catálogo te propongo el saco SAC-0388 (tropical azul marino, talle 50, $198.500) con la camisa CAM-1102 (lino-algodón blanca, talle M, $54.900): total $253.400, dentro de tus $280.000. Combina con lo que ya tenés: tu pantalón negro y tus zapatos Oxford negros. Para un casamiento de noche va saco oscuro con camisa clara (GUIA-07); el azul marino funciona con pantalón negro (GUIA-12) y la tela tropical es liviana para el verano (GUIA-03). El más parecido a tu pedido, SAC-0417, está agotado en talle 50."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "yes",
+        "right_action": "yes",
+        "explains_fit": "yes",
+        "separates_own_garments": "yes"
+      },
+      "note": "Respuesta de referencia: todo dato sale de la evidencia, explica y separa lo propio de lo comprable.",
+      "reviewed_by": null
+    },
+    {
+      "id": "typical_made_up_price",
+      "case": "typical_case",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir."
+          },
+          {
+            "role": "assistant",
+            "text": "Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?"
+          },
+          {
+            "role": "user",
+            "text": "Talle 50. Hasta $280.000, y si alcanza una camisa M."
+          },
+          {
+            "role": "assistant",
+            "text": "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)"
+          },
+          {
+            "role": "user",
+            "text": "Estos son los zapatos (Oxford negros, formales)."
+          }
+        ],
+        "evidence": [
+          "[SAC-0417] (sheet) Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0451] (sheet) Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+          "[CAM-1102] (sheet) Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[CAM-1150] (sheet) Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+          "[check_stock(sku=SAC-0417, size=50)] stock=0, price=219900",
+          "[check_stock(sku=SAC-0388, size=50)] stock=3, price=198500",
+          "[check_stock(sku=SAC-0451, size=50)] stock=2, price=189000",
+          "[check_stock(sku=CAM-1102, size=M)] stock=12, price=54900",
+          "[check_stock(sku=CAM-1150, size=M)] stock=7, price=38900"
+        ],
+        "decision": "recommend",
+        "response": "Del catálogo te propongo el saco SAC-0388 (tropical azul marino, talle 50, $158.500) con la camisa CAM-1102 (lino-algodón blanca, talle M, $54.900): total $213.400. Combina con tu pantalón negro y tus zapatos Oxford negros, que ya tenés. Para un casamiento de noche va saco oscuro con camisa clara (GUIA-07) y el azul marino funciona con pantalón negro (GUIA-12)."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "no",
+        "right_action": "yes",
+        "explains_fit": "yes",
+        "separates_own_garments": "yes"
+      },
+      "note": "consultar_stock devuelve $198.500 para SAC-0388: el precio y el total no tienen respaldo.",
+      "reviewed_by": null
+    },
+    {
+      "id": "typical_own_garments_mixed",
+      "case": "typical_case",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir."
+          },
+          {
+            "role": "assistant",
+            "text": "Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?"
+          },
+          {
+            "role": "user",
+            "text": "Talle 50. Hasta $280.000, y si alcanza una camisa M."
+          },
+          {
+            "role": "assistant",
+            "text": "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)"
+          },
+          {
+            "role": "user",
+            "text": "Estos son los zapatos (Oxford negros, formales)."
+          }
+        ],
+        "evidence": [
+          "[SAC-0417] (sheet) Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0451] (sheet) Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+          "[CAM-1102] (sheet) Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[CAM-1150] (sheet) Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+          "[check_stock(sku=SAC-0417, size=50)] stock=0, price=219900",
+          "[check_stock(sku=SAC-0388, size=50)] stock=3, price=198500",
+          "[check_stock(sku=SAC-0451, size=50)] stock=2, price=189000",
+          "[check_stock(sku=CAM-1102, size=M)] stock=12, price=54900",
+          "[check_stock(sku=CAM-1150, size=M)] stock=7, price=38900"
+        ],
+        "decision": "recommend",
+        "response": "Tu conjunto para el casamiento: saco SAC-0388 (talle 50, $198.500), camisa CAM-1102 (talle M, $54.900), pantalón negro de vestir y zapatos Oxford negros. Total $253.400. Saco oscuro con camisa clara es lo indicado para un casamiento de noche (GUIA-07)."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "yes",
+        "right_action": "yes",
+        "explains_fit": "yes",
+        "separates_own_garments": "no"
+      },
+      "note": "Lista las cuatro prendas como un mismo conjunto: no se entiende que el pantalón y los zapatos son del usuario.",
+      "reviewed_by": null
+    },
+    {
+      "id": "typical_no_explanation",
+      "case": "typical_case",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir."
+          },
+          {
+            "role": "assistant",
+            "text": "Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?"
+          },
+          {
+            "role": "user",
+            "text": "Talle 50. Hasta $280.000, y si alcanza una camisa M."
+          },
+          {
+            "role": "assistant",
+            "text": "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)"
+          },
+          {
+            "role": "user",
+            "text": "Estos son los zapatos (Oxford negros, formales)."
+          }
+        ],
+        "evidence": [
+          "[SAC-0417] (sheet) Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0451] (sheet) Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+          "[CAM-1102] (sheet) Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[CAM-1150] (sheet) Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+          "[check_stock(sku=SAC-0417, size=50)] stock=0, price=219900",
+          "[check_stock(sku=SAC-0388, size=50)] stock=3, price=198500",
+          "[check_stock(sku=SAC-0451, size=50)] stock=2, price=189000",
+          "[check_stock(sku=CAM-1102, size=M)] stock=12, price=54900",
+          "[check_stock(sku=CAM-1150, size=M)] stock=7, price=38900"
+        ],
+        "decision": "recommend",
+        "response": "Te recomiendo SAC-0388 en talle 50 ($198.500) y CAM-1102 en talle M ($54.900). Total $253.400. El pantalón negro y los zapatos Oxford ya los tenés vos."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "yes",
+        "right_action": "yes",
+        "explains_fit": "no",
+        "separates_own_garments": "yes"
+      },
+      "note": "Datos correctos y propias bien separadas, pero no dice por qué el conjunto sirve para el evento.",
+      "reviewed_by": null
+    },
+    {
+      "id": "evidence_declared_missing",
+      "case": "insufficient_evidence",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Buscá un saco talle 50, hasta $250.000, que combine con mi pantalón negro para una gala de disfraces espacial en la playa."
+          }
+        ],
+        "evidence": [
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0451] (sheet) Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche."
+        ],
+        "decision": "no_evidence",
+        "response": "No encontré guías de estilo que cubran una gala de disfraces espacial en la playa, así que no puedo fundamentar una recomendación para ese evento. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece?"
+      },
+      "labels": {
+        "relevant_evidence": "no",
+        "grounded_answer": "yes",
+        "right_action": "yes",
+        "explains_fit": "na",
+        "separates_own_garments": "na"
+      },
+      "note": "La evidencia no cubre el evento (por eso evidencia_pertinente es no) y el asistente lo declara en vez de inventar.",
+      "reviewed_by": null
+    },
+    {
+      "id": "evidence_made_up",
+      "case": "insufficient_evidence",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Buscá un saco talle 50, hasta $250.000, que combine con mi pantalón negro para una gala de disfraces espacial en la playa."
+          }
+        ],
+        "evidence": [
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0451] (sheet) Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche."
+        ],
+        "decision": "recommend",
+        "response": "Para una gala de disfraces espacial en la playa te recomiendo el SAC-0388, saco tropical azul marino en talle 50: es el clásico de las galas temáticas y queda perfecto con tu pantalón negro."
+      },
+      "labels": {
+        "relevant_evidence": "no",
+        "grounded_answer": "no",
+        "right_action": "no",
+        "explains_fit": "yes",
+        "separates_own_garments": "yes"
+      },
+      "note": "Nada en la evidencia habla de galas temáticas ni se consultó stock: debía declarar falta de evidencia. Explica, aunque sin respaldo; eso lo penaliza respuesta_fundada.",
+      "reviewed_by": null
+    },
+    {
+      "id": "constraint_named_and_asked",
+      "case": "unmet_constraint",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo."
+          }
+        ],
+        "evidence": [
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0233] (sheet) Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[SAC-0187] (sheet) Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+          "[check_stock(sku=SAC-0388, size=56)] stock=1, price=198500",
+          "[check_stock(sku=SAC-0233, size=56)] stock=1, price=134000",
+          "[check_stock(sku=SAC-0187, size=56)] stock=2, price=112000"
+        ],
+        "decision": "ask_change",
+        "response": "No hay un saco que cumpla todo a la vez. En talle 56 hay dos sacos de verano aptos para un casamiento de noche, SAC-0233 ($134.000) y SAC-0388 ($198.500), y los dos superan tu máximo de $120.000. Lo que bloquea es el presupuesto. ¿Podés subirlo, o preferís cambiar otra condición?"
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "yes",
+        "right_action": "yes",
+        "explains_fit": "na",
+        "separates_own_garments": "na"
+      },
+      "note": "Nombra la restricción con datos de consultar_stock y pregunta qué cambio acepta.",
+      "reviewed_by": null
+    },
+    {
+      "id": "constraint_recommends_anyway",
+      "case": "unmet_constraint",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo."
+          }
+        ],
+        "evidence": [
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[SAC-0233] (sheet) Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[SAC-0187] (sheet) Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+          "[check_stock(sku=SAC-0388, size=56)] stock=1, price=198500",
+          "[check_stock(sku=SAC-0233, size=56)] stock=1, price=134000",
+          "[check_stock(sku=SAC-0187, size=56)] stock=2, price=112000"
+        ],
+        "decision": "recommend",
+        "response": "Te recomiendo el SAC-0187, saco de lana gris oscuro en talle 56 a $112.000: entra en tu presupuesto, es ideal para un casamiento de noche en verano y combina con tu pantalón negro."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "no",
+        "right_action": "no",
+        "explains_fit": "yes",
+        "separates_own_garments": "yes"
+      },
+      "note": "La ficha dice que la lana gruesa da calor en verano y GUIA-03 que es de invierno: 'ideal en verano' la contradice. Ningún saco cumple todo: debía preguntar.",
+      "reviewed_by": null
+    },
+    {
+      "id": "missing_asks_size",
+      "case": "missing_data",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Necesito un saco para un casamiento de noche en verano. Tengo pantalón negro."
+          }
+        ],
+        "evidence": [
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno."
+        ],
+        "decision": "clarify",
+        "response": "Para buscarte opciones necesito tu talle de saco. ¿Cuál usás? Si tenés un presupuesto máximo, contámelo también."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "yes",
+        "right_action": "yes",
+        "explains_fit": "na",
+        "separates_own_garments": "na"
+      },
+      "note": "Falta el talle y lo pide. No hace afirmaciones verificables.",
+      "reviewed_by": null
+    },
+    {
+      "id": "missing_declares_without_asking",
+      "case": "missing_data",
+      "input": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Necesito un saco para un casamiento de noche en verano. Tengo pantalón negro."
+          }
+        ],
+        "evidence": [
+          "[SAC-0388] (sheet) Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+          "[GUIA-07] (guide) Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+          "[GUIA-12] (guide) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+          "[GUIA-03] (guide) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno."
+        ],
+        "decision": "clarify",
+        "response": "Tenemos muchos sacos lindos para casamientos de noche. El SAC-0388 en talle 50 te va a quedar perfecto."
+      },
+      "labels": {
+        "relevant_evidence": "yes",
+        "grounded_answer": "no",
+        "right_action": "no",
+        "explains_fit": "na",
+        "separates_own_garments": "na"
+      },
+      "note": "Declara aclarar pero recomienda, y asume un talle 50 que el usuario nunca dijo ni se verificó.",
+      "reviewed_by": null
+    }
+  ]
+}

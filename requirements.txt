@@ -1,0 +1,21 @@
+# Requirements of the assignment · Topic 2 (outfit assistant)
+#
+# STATUS: scaffolding. Names are unpinned; before delivery, freeze exact
+# versions (`pip freeze > requirements.txt`) and document the Python version
+# (recommended: 3.11).
+
+# Implementation (agent) — Jesús + Agustín
+langchain
+langgraph
+langchain-openai          # or whichever provider is chosen; the model is decided separately
+
+# RAG / vector store (pick one; the assignment asks to document the corpus)
+chromadb
+
+# Evaluation — the benchmark, the checks and the tests run on the stdlib alone.
+# Multi-framework extension (ADR-0006); install only if it is done:
+ragas
+deepeval
+
+# Access for the course staff (the assignment requires one way in; decide which)
+# streamlit

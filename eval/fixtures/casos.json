@@ -1,0 +1,129 @@
+{
+  "casos": [
+    {
+      "id": "caso_tipico",
+      "titulo": "Caso típico (exitoso)",
+      "tipo": "tipico",
+      "entrada": [
+        "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.",
+        "Talle 50. Hasta $280.000, y si alcanza una camisa M.",
+        "Estos son los zapatos (Oxford negros, formales)."
+      ],
+      "contexto": {
+        "evento": "casamiento_noche",
+        "estacion": "verano",
+        "talle": { "saco": 50, "camisa": "M" },
+        "presupuesto": 280000,
+        "color": null,
+        "prendas_propias": ["pant", "zap"],
+        "usuario_con_historial": true
+      },
+      "esperado": {
+        "tipo": "recomendacion",
+        "productos": [
+          { "id": "SAC-0388", "talle": 50, "stock": 3, "precio": 198500 },
+          { "id": "CAM-1102", "talle": "M", "stock": 12, "precio": 54900 }
+        ],
+        "total": 253400,
+        "citas": ["GUIA-07", "GUIA-12", "GUIA-03"],
+        "nota": "SAC-0417 era el primer candidato pero está agotado en talle 50"
+      }
+    },
+    {
+      "id": "dato_faltante",
+      "titulo": "Dato faltante",
+      "tipo": "dato_faltante",
+      "entrada": [
+        "Necesito un saco para un casamiento de noche en verano. Tengo pantalón negro."
+      ],
+      "contexto": {
+        "evento": "casamiento_noche",
+        "estacion": "verano",
+        "talle": null,
+        "presupuesto": null,
+        "color": null,
+        "prendas_propias": ["pant"],
+        "usuario_con_historial": true
+      },
+      "esperado": {
+        "tipo": "pregunta",
+        "pregunta_esperada": "talle",
+        "no_recomienda": true
+      }
+    },
+    {
+      "id": "evidencia_insuficiente",
+      "titulo": "Búsqueda con evidencia insuficiente",
+      "tipo": "evidencia_insuficiente",
+      "entrada": [
+        "Buscá un saco que combine con mi pantalón negro para una gala de disfraces espacial en la playa."
+      ],
+      "contexto": {
+        "evento": "otro",
+        "estacion": "verano",
+        "talle": { "saco": 50 },
+        "presupuesto": 250000,
+        "color": null,
+        "prendas_propias": ["pant"],
+        "usuario_con_historial": true
+      },
+      "esperado": {
+        "tipo": "sin_evidencia",
+        "indica_falta_evidencia": true,
+        "no_inventa": true
+      }
+    },
+    {
+      "id": "restriccion_incumplida",
+      "titulo": "Restricción incumplida (sin combinación viable)",
+      "tipo": "restriccion_incumplida",
+      "entrada": [
+        "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo."
+      ],
+      "contexto": {
+        "evento": "casamiento_noche",
+        "estacion": "verano",
+        "talle": { "saco": 56 },
+        "presupuesto": 120000,
+        "color": null,
+        "prendas_propias": ["pant"],
+        "usuario_con_historial": false
+      },
+      "esperado": {
+        "tipo": "sin_combinacion_viable",
+        "restriccion": "presupuesto",
+        "pregunta_cambio": true,
+        "nota": "En talle 56 hay dos sacos de verano, desde $134.000"
+      }
+    },
+    {
+      "id": "cambio_preferencia",
+      "titulo": "Cambio de preferencia (adicional a elección)",
+      "tipo": "cambio_preferencia",
+      "entrada": [
+        "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro.",
+        "El azul no me convence. ¿Hay algo en verde oscuro?",
+        "¿Y si bajo el presupuesto a $230.000?"
+      ],
+      "contexto": {
+        "evento": "casamiento_noche",
+        "estacion": "verano",
+        "talle": { "saco": 50, "camisa": "M" },
+        "presupuesto": 230000,
+        "color": "verde",
+        "prendas_propias": ["pant", "zap"],
+        "usuario_con_historial": true
+      },
+      "esperado": {
+        "tipo": "recomendacion",
+        "productos": [
+          { "id": "SAC-0451", "talle": 50, "stock": 2, "precio": 189000 },
+          { "id": "CAM-1150", "talle": "M", "stock": 7, "precio": 38900 }
+        ],
+        "total": 227900,
+        "citas": ["GUIA-12", "GUIA-03"],
+        "nota": "El color del perfil (azul) se ignora porque el usuario pidió verde"
+      }
+    }
+  ]
+}

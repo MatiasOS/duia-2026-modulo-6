@@ -1,0 +1,126 @@
+{
+  "sacos": [
+    {
+      "id": "SAC-0417",
+      "tipo": "saco",
+      "nombre": "Saco lino azul noche",
+      "color": "#1F2A44",
+      "color_nombre": "azul",
+      "precio": 219900,
+      "stock": { "46": 2, "48": 4, "50": 0, "52": 1 },
+      "apto_casamiento_noche": true,
+      "temporada": "verano",
+      "descripcion": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara."
+    },
+    {
+      "id": "SAC-0390",
+      "tipo": "saco",
+      "nombre": "Saco lino blanco roto",
+      "color": "#ECE6DA",
+      "color_nombre": "blanco",
+      "precio": 189000,
+      "stock": { "48": 3, "50": 2, "52": 2 },
+      "apto_casamiento_noche": false,
+      "temporada": "verano",
+      "descripcion": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche."
+    },
+    {
+      "id": "SAC-0388",
+      "tipo": "saco",
+      "nombre": "Saco tropical azul marino",
+      "color": "#22304F",
+      "color_nombre": "azul",
+      "precio": 198500,
+      "stock": { "48": 1, "50": 3, "52": 2, "56": 1 },
+      "apto_casamiento_noche": true,
+      "temporada": "verano",
+      "descripcion": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche."
+    },
+    {
+      "id": "SAC-0233",
+      "tipo": "saco",
+      "nombre": "Saco lino gris carbón",
+      "color": "#3A3D42",
+      "color_nombre": "gris",
+      "precio": 134000,
+      "stock": { "48": 2, "50": 0, "52": 1, "56": 1 },
+      "apto_casamiento_noche": true,
+      "temporada": "verano",
+      "descripcion": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche."
+    },
+    {
+      "id": "SAC-0451",
+      "tipo": "saco",
+      "nombre": "Saco mezcla lino verde botella",
+      "color": "#1E3B2F",
+      "color_nombre": "verde",
+      "precio": 189000,
+      "stock": { "50": 2, "52": 1 },
+      "apto_casamiento_noche": true,
+      "temporada": "verano",
+      "descripcion": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche."
+    },
+    {
+      "id": "SAC-0512",
+      "tipo": "saco",
+      "nombre": "Saco algodón beige",
+      "color": "#C9B48F",
+      "color_nombre": "beige",
+      "precio": 109900,
+      "stock": { "46": 3, "48": 5, "50": 4, "52": 2 },
+      "apto_casamiento_noche": false,
+      "temporada": "verano",
+      "descripcion": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche."
+    },
+    {
+      "id": "SAC-0602",
+      "tipo": "saco",
+      "nombre": "Saco terciopelo bordó",
+      "color": "#5A1A2A",
+      "color_nombre": "bordó",
+      "precio": 259000,
+      "stock": { "48": 1, "50": 1, "52": 1 },
+      "apto_casamiento_noche": true,
+      "temporada": "invierno",
+      "descripcion": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano."
+    },
+    {
+      "id": "SAC-0187",
+      "tipo": "saco",
+      "nombre": "Saco lana gris oscuro",
+      "color": "#45474D",
+      "color_nombre": "gris",
+      "precio": 112000,
+      "stock": { "52": 2, "56": 2 },
+      "apto_casamiento_noche": true,
+      "temporada": "invierno",
+      "descripcion": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano."
+    }
+  ],
+  "camisas": [
+    {
+      "id": "CAM-1102",
+      "tipo": "camisa",
+      "nombre": "Camisa lino-algodón blanca",
+      "color": "#F4F2EC",
+      "color_nombre": "blanco",
+      "precio": 54900,
+      "stock": { "M": 12 },
+      "apto_casamiento_noche": true,
+      "temporada": "verano",
+      "descripcion": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano."
+    },
+    {
+      "id": "CAM-1150",
+      "tipo": "camisa",
+      "nombre": "Camisa algodón blanca",
+      "color": "#F7F7F5",
+      "color_nombre": "blanco",
+      "precio": 38900,
+      "stock": { "M": 7 },
+      "apto_casamiento_noche": true,
+      "temporada": "verano",
+      "descripcion": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro."
+    }
+  ]
+}

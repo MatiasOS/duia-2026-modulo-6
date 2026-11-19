@@ -1,0 +1,23 @@
+# Requisitos del TP · Tema 2 (Asistente de vestuario)
+#
+# ESTADO: versión de scaffolding. Los nombres van sin pin; al entregar,
+# congelar versiones exactas (`pip freeze > requirements.txt`) y documentar
+# la versión de Python (recomendada: 3.11).
+
+# Implementación (agente) — Jesús + Agustín
+langchain
+langgraph
+langchain-openai          # o el proveedor que elijan; el modelo se decide aparte
+
+# RAG / vector store (elegir uno; el enunciado pide documentar el corpus)
+chromadb
+
+# Evaluación — métricas con frameworks + juez propio
+ragas
+deepeval
+
+# Cálculo numérico de las métricas deterministas
+numpy
+
+# Acceso para la cátedra (opcional, decidir)
+# streamlit

@@ -15,6 +15,8 @@ cumple el contrato de punta a punta.
 
 - `infra/` — almacenamiento: base de stock (SQLite, herramienta `check_stock`) e índice RAG (Chroma). Se construye desde `data/` con `python3 -m src.infra.build`. Uso, esquema y decisiones: `docs/INFRA.md` y `docs/adr/0007-almacenamiento-local-sqlite-y-chroma.md`.
 
+- `rag/` — el RAG: `Retriever` (consulta y fuentes del turno), decisión de evidencia, prompt y `Generator` (Groq). Es la etapa `retrieval` y el LLM de `generate_response`. Firma, ejemplo de uso y decisiones: `docs/RAG.md` y `docs/adr/0008-modelo-del-agente-qwen-en-groq.md`.
+
 Los tests de `src/` van en `tests/`, con la misma estructura (`src/infra/stock_db.py` → `tests/infra/test_stock_db.py`).
 
 Para evaluar el agente real, desde la raíz del repo:

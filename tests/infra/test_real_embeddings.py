@@ -69,7 +69,7 @@ class RealEmbeddingsTest(unittest.TestCase):
 
     def test_scores_tell_a_covered_event_from_an_uncovered_one(self):
         covered = self.index.search("¿qué me pongo para un casamiento de noche?", k=1, kind="guide")[0].score
-        uncovered = self.index.search("gala de disfraces espacial en la playa", k=1, kind="guide")[0].score
+        uncovered = self.index.search("recital de rock", k=1, kind="guide")[0].score
         self.assertGreater(covered, uncovered)
 
 

@@ -24,8 +24,11 @@ docs/TRAZABILIDAD.md     requisito del enunciado → check → evidencia → due
 docs/adr/                decisiones de arquitectura (ADRs)
 data/                    seed determinista: catalog, guides, profiles, popularity
 docs/INFRA.md            base de stock (SQLite) e índice RAG (Chroma): preparar, usar, verificar
+docs/RAG.md              el RAG: retriever, evidencia, prompt, generador y la firma para el agente
+notebooks/               demo del RAG al estilo de las notebooks de la cátedra
 src/                     implementación del agente (a completar)
   infra/                 almacenamiento: stock (SQLite) e índice RAG (Chroma)
+  rag/                   RAG: recuperación, evidencia y generación con el LLM (Groq)
 tests/                   tests de la implementación (espejan la estructura de src/)
 eval/
   contract.py            realización en código del contrato
@@ -79,6 +82,7 @@ corrida que acompaña al informe.
 - [x] Juez LLM: rúbrica, prompt y set de calibración en borrador
 - [ ] Elegir el modelo juez, revisar las etiquetas de calibración y registrar la revisión manual
 - [x] Almacenamiento: base de stock (SQLite) e índice RAG (Chroma), propuesto en ADR-0007 (`docs/INFRA.md`)
+- [x] RAG: retriever, evidencia y generador con Groq (`docs/RAG.md`; modelo del agente propuesto en ADR-0008)
 - [ ] Implementación real del agente (Jesús + Agustín)
 - [ ] Acceso para la cátedra, informe y entregables de `docs/TRAZABILIDAD.md`
 

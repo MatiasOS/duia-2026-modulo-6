@@ -1,0 +1,142 @@
+"""Retriever: from what the assistant understood to the sources it grounds on.
+
+This is the ``retrieval`` stage of the pipeline (AGENTS.md). It takes the
+``RequestContext`` that ``understand_request`` produced and returns what the
+contract needs in ``Turn``: the standalone query (``retrieval_query``), the
+sources (``retrieved_contexts``) and whether the evidence is enough.
+
+Three design choices, each one explained in docs/RAG.md:
+
+* Sheets are searched once per garment the user is shopping for, with the
+  garment as a metadata filter (``product_type``); guides are searched without it.
+* The retriever does not filter by the user's constraints (size, budget, color,
+  season). The contract asks for three rankings of the *same* candidates, so the
+  constraints are applied later, in the ranking stage, not here.
+* Evidence is judged on the event alone (see ``evidence.py``).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Optional, Sequence
+
+from eval.contract import Context, RequestContext
+from src.infra.corpus_index import CorpusIndex
+from src.rag.evidence import EVIDENCE_THRESHOLD, has_evidence
+
+# The garment the assistant is asked to find; the rankings are over its candidates.
+PRIMARY_GARMENT = "jacket"
+
+# How many sources each search brings back. 12 of the 17 sheets are jackets: 8
+# leaves the ranking enough candidates to find a viable one (recall) without
+# handing the LLM the whole catalog (precision). See docs/RAG.md.
+SHEETS_PER_GARMENT = 8
+GUIDES_PER_QUERY = 3
+
+# Spanish vocabulary: the users and the corpus are in Spanish. These are values the
+# query is written with, not names (the keys are the contract's English vocabulary).
+EVENT_TEXT = {"night_wedding": "casamiento de noche"}
+SEASON_WORD = {"summer": "verano", "winter": "invierno"}
+GARMENT_WORD = {"jacket": "saco", "shirt": "camisa", "trousers": "pantalón", "shoes": "zapatos"}
+
+
+@dataclass
+class Retrieval:
+    """What the retrieval stage hands to the rest of the pipeline."""
+
+    query: str                                          # -> Turn.retrieval_query
+    sheets: list[Context] = field(default_factory=list)
+    guides: list[Context] = field(default_factory=list)
+    event_score: Optional[float] = None                 # similarity of the event to its closest guide
+    has_evidence: bool = False
+
+    @property
+    def contexts(self) -> list[Context]:
+        """Every source retrieved, closest first -> Turn.retrieved_contexts."""
+        return sorted(self.sheets + self.guides, key=lambda c: -(c.score or 0.0))
+
+
+def garments_to_search(context: RequestContext) -> list[str]:
+    """The jacket first, then any other garment the user gave a size for and does not own."""
+    others = [g for g in context.sizes if g != PRIMARY_GARMENT and g not in context.own_garments]
+    return [PRIMARY_GARMENT] + others
+
+
+def event_phrase(context: RequestContext, event_text: str = "") -> str:
+    """The event in the user's words: the modeled one, or ``event_text`` for any other."""
+    return event_text.strip() or EVENT_TEXT.get(context.event or "", "")
+
+
+def build_query(context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = ()) -> str:
+    """The standalone query of the turn: what is searched, for what, with which own garments.
+
+    Standalone means it can be understood without the conversation: what the user
+    said in an earlier turn is already in ``context`` (accumulated by the agent).
+    """
+    parts = [" y ".join(GARMENT_WORD.get(g, g) for g in garments_to_search(context))]
+    event = event_phrase(context, event_text)
+    if event:
+        parts.append(f"para {event}")
+    if context.season:
+        parts.append(f"en {SEASON_WORD[context.season]}")
+    own = list(own_descriptions) or [GARMENT_WORD.get(g, g) for g in context.own_garments]
+    if own:
+        parts.append("con " + " y ".join(own))
+    if context.color:
+        parts.append(f"color {context.color}")
+    return " ".join(parts)
+
+
+class Retriever:
+    def __init__(
+        self,
+        index: CorpusIndex,
+        sheets_per_garment: int = SHEETS_PER_GARMENT,
+        guides_per_query: int = GUIDES_PER_QUERY,
+        evidence_threshold: float = EVIDENCE_THRESHOLD,
+    ) -> None:
+        self.index = index
+        self.sheets_per_garment = sheets_per_garment
+        self.guides_per_query = guides_per_query
+        self.evidence_threshold = evidence_threshold
+
+    def search(
+        self, query: str, k: int = 5, kind: Optional[str] = None, product_type: Optional[str] = None
+    ) -> list[Context]:
+        """The ``k`` closest sources to a free-text query, as contract ``Context`` objects."""
+        return [
+            Context(id=hit.id, kind=hit.kind, text=hit.text, score=hit.score)
+            for hit in self.index.search(query, k=k, kind=kind, product_type=product_type)
+        ]
+
+    def retrieve(
+        self, context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = ()
+    ) -> Retrieval:
+        """Retrieve the sources for one turn.
+
+        ``context`` is what the assistant understood so far. ``event_text`` is the
+        user's own words for an event the catalog does not model (``context.event ==
+        "other"``). ``own_descriptions`` describe the garments the user already has
+        ("pantalón negro de vestir"); without them the garment types are used.
+        """
+        query = build_query(context, event_text, own_descriptions)
+
+        sheets: list[Context] = []
+        for garment in garments_to_search(context):
+            sheets += self.search(query, self.sheets_per_garment, kind="sheet", product_type=garment)
+
+        guides = self.search(query, self.guides_per_query, kind="guide")
+
+        # The guide that covers the event must be among the sources that can be cited.
+        event = event_phrase(context, event_text)
+        event_hits = self.search(event, 1, kind="guide") if event else []
+        event_score = event_hits[0].score if event_hits else None
+        if event_hits and event_hits[0].id not in {g.id for g in guides}:
+            guides.append(event_hits[0])
+
+        return Retrieval(
+            query=query,
+            sheets=sheets,
+            guides=guides,
+            event_score=event_score,
+            has_evidence=has_evidence(event_score, self.evidence_threshold),
+        )

@@ -1,0 +1,154 @@
+"""Tests of src/rag/generator.py with a fake LLM: no network, no key."""
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from eval.contract import Context
+from src.rag import generator
+from src.rag.config import LLMSettings
+from src.rag.generator import (
+    EmptyAnswerError,
+    Generator,
+    LLMConfigurationError,
+    build_llm,
+    check_model_available,
+    extract_citations,
+)
+from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION
+
+SETTINGS = LLMSettings(model="fake/model", temperature=0.0, max_tokens=256)
+GUIDE = Context(id="GUIA-07", kind="guide", text="Casamiento de noche: saco oscuro con camisa clara.", score=0.7)
+SHEET = Context(id="SAC-0417", kind="sheet", text="Saco de lino azul noche.", score=0.8)
+
+
+class FakeLLM:
+    """Answers with scripted responses or raises scripted errors, and records the messages."""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.calls = []
+
+    def invoke(self, messages):
+        self.calls.append(messages)
+        step = self.script.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+
+def response(text, input_tokens=120, output_tokens=40):
+    return SimpleNamespace(content=text, usage_metadata={"input_tokens": input_tokens, "output_tokens": output_tokens})
+
+
+class RateLimitError(Exception):
+    """Named like the Groq SDK exception: that is what the retry looks at."""
+
+    status_code = 429
+
+
+class CitationsTest(unittest.TestCase):
+    def test_only_retrieved_ids_are_cited_in_order_without_repeats(self):
+        text = "Usá el saco (SAC-0417) según la guía (GUIA-07); ver GUIA-07 y también GUIA-99 o SAC-0000."
+        self.assertEqual(extract_citations(text, [GUIDE, SHEET]), ["SAC-0417", "GUIA-07"])
+
+    def test_an_answer_without_ids_cites_nothing(self):
+        self.assertEqual(extract_citations("Te recomiendo un saco oscuro.", [GUIDE]), [])
+
+
+class AnswerTest(unittest.TestCase):
+    def generator(self, *script, **options):
+        self.llm = FakeLLM(*script)
+        return Generator(llm=self.llm, settings=SETTINGS, sleep=lambda seconds: self.sleeps.append(seconds), **options)
+
+    def setUp(self):
+        self.sleeps = []
+
+    def test_the_answer_carries_text_citations_model_and_usage(self):
+        answer = self.generator(response("Saco oscuro con camisa clara (GUIA-07).")).answer_with_context(
+            "¿Qué me pongo?", [GUIDE, SHEET]
+        )
+        self.assertEqual(answer.text, "Saco oscuro con camisa clara (GUIA-07).")
+        self.assertEqual(answer.citations, ["GUIA-07"])
+        self.assertEqual(answer.usage, {"input_tokens": 120, "output_tokens": 40, "retries": 0})
+        self.assertEqual(answer.meta(), {"model": "fake/model", "temperature": 0.0, "prompt_version": PROMPT_VERSION})
+
+    def test_the_prompt_sent_holds_the_sources_the_facts_and_the_question(self):
+        self.generator(response("ok")).answer_with_context(
+            "¿Qué me pongo?", [GUIDE], facts=["SAC-0417, size 50: 3 units in stock"]
+        )
+        (messages,) = self.llm.calls
+        self.assertIn("[GUIA-07]", messages[0][1])
+        self.assertIn("SAC-0417, size 50: 3 units in stock", messages[0][1])
+        self.assertEqual(messages[1], ("human", "¿Qué me pongo?"))
+
+    def test_without_sources_the_model_is_not_called(self):
+        generator_ = self.generator()
+        answer = generator_.answer_with_context("¿Qué me pongo para un evento raro?", [])
+        self.assertEqual(self.llm.calls, [])
+        self.assertEqual(answer.text, NO_EVIDENCE_REPLY)
+        self.assertEqual(answer.citations, [])
+        self.assertEqual(answer.usage, {"input_tokens": 0, "output_tokens": 0, "retries": 0})
+
+    def test_a_rate_limit_is_retried_after_waiting_longer_each_time(self):
+        answer = self.generator(RateLimitError("429"), RateLimitError("429"), response("ok (GUIA-07)")).answer_with_context(
+            "q", [GUIDE]
+        )
+        self.assertEqual(self.sleeps, [20.0, 40.0])
+        self.assertEqual(answer.usage["retries"], 2)
+        self.assertEqual(len(self.llm.calls), 3)
+
+    def test_the_rate_limit_is_raised_when_the_retries_run_out(self):
+        generator_ = self.generator(*[RateLimitError("429")] * 3, retries=2)
+        with self.assertRaises(RateLimitError):
+            generator_.answer_with_context("q", [GUIDE])
+        self.assertEqual(len(self.llm.calls), 3)
+
+    def test_any_other_error_is_raised_at_once(self):
+        generator_ = self.generator(ValueError("bad request"))
+        with self.assertRaises(ValueError):
+            generator_.answer_with_context("q", [GUIDE])
+        self.assertEqual(self.sleeps, [])
+
+    def test_an_empty_answer_names_the_cap_to_raise(self):
+        generator_ = self.generator(response("  "))
+        with self.assertRaisesRegex(EmptyAnswerError, "GROQ_MAX_TOKENS"):
+            generator_.answer_with_context("q", [GUIDE])
+
+    def test_usage_is_zero_when_the_model_reports_none(self):
+        answer = self.generator(SimpleNamespace(content="ok", usage_metadata=None)).answer_with_context("q", [GUIDE])
+        self.assertEqual((answer.usage["input_tokens"], answer.usage["output_tokens"]), (0, 0))
+
+
+class ModelCheckTest(unittest.TestCase):
+    @staticmethod
+    def client(*model_ids):
+        return SimpleNamespace(models=SimpleNamespace(list=lambda: SimpleNamespace(data=[SimpleNamespace(id=i) for i in model_ids])))
+
+    def test_an_available_model_passes(self):
+        check_model_available(self.client("a/one", "qwen/qwen3.8-27b"), "qwen/qwen3.8-27b")
+
+    def test_a_missing_model_fails_with_the_available_ones_and_no_fallback(self):
+        with self.assertRaises(LLMConfigurationError) as caught:
+            check_model_available(self.client("b/two", "a/one"), "qwen/qwen3.8-27b")
+        message = str(caught.exception)
+        self.assertIn("qwen/qwen3.8-27b", message)
+        self.assertIn("['a/one', 'b/two']", message)
+
+    def test_building_the_model_without_a_key_explains_where_to_put_it(self):
+        with mock.patch.object(generator, "read_api_key", return_value=None):
+            with self.assertRaisesRegex(LLMConfigurationError, "GROQ_API_KEY"):
+                build_llm(SETTINGS)
+
+    def test_check_builds_the_model_so_startup_fails_early(self):
+        with mock.patch.object(generator, "read_api_key", return_value=None):
+            with self.assertRaises(LLMConfigurationError):
+                Generator(settings=SETTINGS).check()
+
+    def test_an_injected_model_is_never_rebuilt(self):
+        llm = FakeLLM()
+        Generator(llm=llm, settings=SETTINGS).check()  # does not raise: nothing to build
+        self.assertEqual(llm.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

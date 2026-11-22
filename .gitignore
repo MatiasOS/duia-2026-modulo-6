@@ -231,6 +231,18 @@ eval/results/*
 # Generated storage (SQLite stock base and Chroma index)
 storage/
 
+# Secrets beyond .env
+.env.local
+.env.*.local
+
+# Superpowers: design docs, plans and workspaces are local working files.
+# Lasting decisions go to docs/adr/ or the issue. Never `git add -f` these.
+/docs/superpowers/
+/.superpowers/
+
+# Git worktrees, one per implementation issue
+/.worktrees/
+
 # Claude Code: personal settings stay local
 .claude/settings.local.json
 

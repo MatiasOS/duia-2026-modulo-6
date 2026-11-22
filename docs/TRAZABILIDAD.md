@@ -27,7 +27,7 @@ Dueños según `README.md`: implementación (Jesús + Agustín), evaluación, en
 | Requisito | Verificación o entregable | Dueño | Estado |
 | --- | --- | --- | --- |
 | Desarrollar en Python; indicar qué función cumple cada framework y justificar alternativas | sección del informe o ADR de implementación | implementación | pendiente (los 6 ADR son de evaluación) |
-| Documentar el corpus y la estrategia de recuperación | documento de RAG: qué se indexa, chunking, embeddings, top-k | implementación | parcial: corpus, chunking y embeddings en `docs/INFRA.md`; el top-k y la estrategia los define el agente |
+| Documentar el corpus y la estrategia de recuperación | documento de RAG: qué se indexa, chunking, embeddings, top-k | implementación | listo, a la espera del acuerdo del equipo: corpus, chunking y embeddings en `docs/INFRA.md`; recuperación, top-k, umbral de evidencia y prompt en `docs/RAG.md` |
 | Identificar las fuentes que respaldan la respuesta | `Turn.citations`; `conformance.sources` exige que toda cita se haya recuperado | implementación | espera al agente |
 | Contemplar la evidencia insuficiente | caso `insufficient_evidence`: decisión `no_evidence` sin recomendación | implementación | espera al agente |
 | Documentar la procedencia de los datos | `data/README.md` | evaluación | listo |
@@ -59,7 +59,7 @@ Dueños según `README.md`: implementación (Jesús + Agustín), evaluación, en
 | Requisito | Entregable | Dueño | Estado |
 | --- | --- | --- | --- |
 | Versiones de Python y de las bibliotecas | `requirements.txt` con versiones fijas | implementación | parcial: fijadas las del almacenamiento (`chromadb`, `sentence-transformers`, `python-dotenv`); `AGENTS.md` dice 3.11 |
-| Configuración de ejemplo y lista de servicios requeridos; credenciales fuera del repo | `.env.example` y sección del README | **sin dueño** | parcial: `.env.example` del almacenamiento (local, sin servicios externos ni secretos); faltan las variables del LLM |
+| Configuración de ejemplo y lista de servicios requeridos; credenciales fuera del repo | `.env.example` y sección del README | **sin dueño** | parcial: `.env.example` con el almacenamiento (local) y la clave y el modelo de Groq (`GROQ_API_KEY`, `GROQ_MODEL`); falta la sección del README |
 | Datos de demostración | `data/` | evaluación | listo |
 | Pasos para cargar datos, construir el índice RAG e inicializar la base | `docs/INFRA.md` y README | implementación | listo para el almacenamiento (`python3 -m src.infra.build`) |
 | README reproducible desde una copia limpia hasta el primer caso | `README.md` | en conjunto | la parte de evaluación, lista; la del agente, pendiente |
@@ -72,8 +72,8 @@ Dueños según `README.md`: implementación (Jesús + Agustín), evaluación, en
 ## Decisiones abiertas
 
 - **Contrato revisión 2, ADR-0005 y ADR-0006**: propuestos por evaluación; falta el acuerdo de implementación.
-- **Modelo del agente y proveedor**: sin elegir.
-- **Modelo juez**: sin elegir. Debe ser distinto del modelo del agente.
+- **Modelo del agente y proveedor**: propuesto Groq `qwen/qwen3.8-27b`, configurable (ADR-0008); falta el acuerdo del equipo. Es un modelo en *preview*.
+- **Modelo juez**: sin elegir. Debe ser distinto del modelo del agente; con el agente en Qwen (ADR-0008), `openai/gpt-oss-120b` (el de Clase 5) cumple la condición.
 - **Base estructurada de stock**: propuesta SQLite + Chroma local (ADR-0007); falta el acuerdo del equipo.
 - **Fecha de entrega e hitos**: no figuran en el repo.
 - **Etiquetas escritas sin revisión humana**: la relevancia de estilo de `cases.json` y el set `eval/judge/calibration.json`. Alguien del equipo tiene que revisarlas.

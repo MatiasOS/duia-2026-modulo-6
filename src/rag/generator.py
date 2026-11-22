@@ -1,0 +1,164 @@
+"""Generation: the LLM answers from the retrieved sources and cites them.
+
+``answer_with_context`` is the function of the same name in the course notebooks:
+retrieve -> build the prompt -> ask the model. The model runs on Groq through
+``langchain-groq`` (``ChatGroq``), as in Class 2, with temperature 0.
+
+What this module adds to the notebook pattern:
+
+* the model is checked against ``models.list()`` before the first call (Class 5
+  does the same: "the Groq catalog changes often") and a missing model fails with
+  the list of available ones. There is no silent fallback to another model.
+* a 429 from the free plan is retried after a wait (the ``gepa`` notebook says to
+  wait a minute); the number of retries goes into the usage.
+* the citations are the ids the answer mentions *and* that were retrieved: the
+  contract (invariant 8) rejects a citation that was not retrieved.
+"""
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional, Sequence
+
+from eval.contract import Context
+from src.rag.config import LLMSettings, load_llm_settings, read_api_key
+from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION, build_messages
+
+# Source ids look like SAC-0388, CAM-1102 and GUIA-07.
+SOURCE_ID = re.compile(r"\b[A-Z]{2,}-\d+\b")
+
+
+class LLMConfigurationError(RuntimeError):
+    """The API key is missing or the configured model is not available."""
+
+
+class EmptyAnswerError(RuntimeError):
+    """The model returned no text (a reasoning model can spend the whole output cap thinking)."""
+
+
+@dataclass
+class Answer:
+    text: str
+    citations: list[str]
+    model: str
+    temperature: float
+    prompt_version: str = PROMPT_VERSION
+    # Same keys as Turn.usage (input_tokens, output_tokens) plus the retries made.
+    usage: dict = field(default_factory=dict)
+
+    def meta(self) -> dict:
+        """What to record in ``CaseTrace.meta``: the model, the temperature and the prompt version."""
+        return {"model": self.model, "temperature": self.temperature, "prompt_version": self.prompt_version}
+
+
+def extract_citations(text: str, contexts: Sequence[Context]) -> list[str]:
+    """Ids mentioned in ``text`` that were retrieved, in order of appearance, without repeats."""
+    retrieved = {c.id for c in contexts}
+    cited: list[str] = []
+    for source_id in SOURCE_ID.findall(text):
+        if source_id in retrieved and source_id not in cited:
+            cited.append(source_id)
+    return cited
+
+
+def check_model_available(client: Any, model: str) -> None:
+    """Fail with the available models when ``model`` is not one of them (the Class 5 check)."""
+    available = sorted(m.id for m in client.models.list().data)
+    if model not in available:
+        raise LLMConfigurationError(f"model {model!r} is not available on Groq; available models: {available}")
+
+
+def build_llm(settings: LLMSettings) -> Any:
+    """A ``ChatGroq`` for ``settings``. Needs ``GROQ_API_KEY`` and a model Groq still serves."""
+    api_key = read_api_key()
+    if not api_key:
+        raise LLMConfigurationError("GROQ_API_KEY is not set: put it in .env (see .env.example) or in the environment")
+    from groq import Groq
+    from langchain_groq import ChatGroq
+
+    check_model_available(Groq(api_key=api_key), settings.model)
+    # max_retries=0: the retries on a 429 are made by Generator, which waits long enough.
+    return ChatGroq(
+        model=settings.model,
+        temperature=settings.temperature,
+        max_tokens=settings.max_tokens,
+        api_key=api_key,
+        max_retries=0,
+    )
+
+
+def _is_rate_limit(error: Exception) -> bool:
+    return getattr(error, "status_code", None) == 429 or type(error).__name__ == "RateLimitError"
+
+
+class Generator:
+    def __init__(
+        self,
+        llm: Optional[Any] = None,
+        settings: Optional[LLMSettings] = None,
+        retries: int = 3,
+        wait_seconds: float = 20.0,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        """``llm`` is anything with ``invoke(messages)``; by default a ``ChatGroq`` is built on first use."""
+        self.settings = settings or load_llm_settings()
+        self._llm = llm
+        self.retries = retries
+        self.wait_seconds = wait_seconds
+        self._sleep = sleep
+
+    @property
+    def llm(self) -> Any:
+        if self._llm is None:
+            self._llm = build_llm(self.settings)
+        return self._llm
+
+    def check(self) -> None:
+        """Build the model now, so a missing key or model fails at startup and not in the first turn."""
+        _ = self.llm
+
+    def _invoke(self, messages: list) -> tuple[Any, int]:
+        for attempt in range(self.retries + 1):
+            try:
+                return self.llm.invoke(messages), attempt
+            except Exception as error:
+                if not _is_rate_limit(error) or attempt == self.retries:
+                    raise
+                self._sleep(self.wait_seconds * (attempt + 1))
+        raise AssertionError("unreachable")  # the loop always returns or raises
+
+    def answer_with_context(self, question: str, contexts: Sequence[Context], facts: Sequence[str] = ()) -> Answer:
+        """Answer ``question`` using only ``contexts`` and the verified ``facts``.
+
+        ``contexts`` are the sources the agent chose to ground the answer on (for
+        example the guides plus the sheets of the recommended products), not
+        necessarily everything the retriever brought. ``facts`` are lines of
+        verified data such as ``prompt.describe_product(...)``.
+
+        Without sources there is nothing to ground on: the fixed no-evidence reply
+        is returned and the model is not called (the Redis notebook does the same).
+        """
+        if not contexts:
+            usage = {"input_tokens": 0, "output_tokens": 0, "retries": 0}
+            return Answer(NO_EVIDENCE_REPLY, [], self.settings.model, self.settings.temperature, usage=usage)
+
+        response, retries = self._invoke(build_messages(question, contexts, facts))
+        text = (response.content or "").strip()
+        if not text:
+            raise EmptyAnswerError(
+                f"{self.settings.model} returned no text; raise GROQ_MAX_TOKENS (now {self.settings.max_tokens})"
+            )
+        tokens = getattr(response, "usage_metadata", None) or {}
+        usage = {
+            "input_tokens": tokens.get("input_tokens", 0),
+            "output_tokens": tokens.get("output_tokens", 0),
+            "retries": retries,
+        }
+        return Answer(
+            text=text,
+            citations=extract_citations(text, contexts),
+            model=self.settings.model,
+            temperature=self.settings.temperature,
+            usage=usage,
+        )

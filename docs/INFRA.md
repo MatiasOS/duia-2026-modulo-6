@@ -70,19 +70,19 @@ Dos reglas que vienen del curso (`RAG_Chroma_Colab.ipynb`, filminas Clase 2):
 
 ### Scores observados
 
-Medidos con consultas propias, escritas para esta verificación (no son los casos del benchmark). Son una referencia para que el agente fije su umbral de "evidencia insuficiente", no un umbral:
+Medidos con consultas propias, escritas para esta verificación (no son los casos del benchmark). Son una referencia del orden de magnitud; el umbral de "evidencia insuficiente" está calibrado en `docs/RAG.md`:
 
 | Consulta (guías) | Mejor guía | Score |
 | --- | --- | --- |
 | "¿qué me pongo para un casamiento de noche?" | `GUIA-07` | 0,67 |
 | "qué colores combinan con pantalón negro" | `GUIA-12` | 0,71 |
-| "gala de disfraces espacial en la playa" (evento no cubierto) | `GUIA-05` | 0,48 |
+| "recital de rock" (evento no cubierto) | `GUIA-05` | 0,21 |
 
 Son pocas consultas: indican el orden de magnitud, no una distribución.
 
 ## Qué no incluye
 
-Entender el pedido, el perfil, el ranking, la generación y la orquestación son del agente. La persistencia del estado de la conversación queda como extensión.
+La recuperación para el agente, la decisión de evidencia y la generación con el LLM están en `src/rag/` (`docs/RAG.md`). Entender el pedido, el perfil, el ranking y la orquestación son del agente. La persistencia del estado de la conversación queda como extensión.
 
 ## Límites conocidos
 

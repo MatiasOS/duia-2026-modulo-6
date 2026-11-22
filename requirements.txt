@@ -18,6 +18,10 @@ python-dotenv==1.2.4
 # these upper bounds, or pip upgrades protobuf and transformers past what TensorFlow supports:
 #   pip install -r requirements.txt "protobuf<6" "transformers<5" "huggingface_hub<1"
 
+# Generation (src/rag): the LLM runs on Groq through langchain-groq (Class 2). See docs/RAG.md.
+groq==1.7.0
+langchain-groq==1.2.1
+
 # Evaluation — the benchmark, the checks and the tests run on the stdlib alone.
 # Multi-framework extension (ADR-0006); install only if it is done:
 ragas

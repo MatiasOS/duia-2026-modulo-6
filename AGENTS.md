@@ -58,6 +58,9 @@ tienda, usando RAG y verificando talle/stock/precio contra una base estructurada
    productos, textos de guías, mensajes de los casos).
    `eval/tests/test_code_language.py` falla ante un identificador en español.
    Excepción: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` queda como está.
+   También quedan en inglés `CLAUDE.md`, `docs/workflow.md`,
+   `docs/claude-code.md`, `docs/agents/` y `.claude/skills/`: vienen de
+   skills-template y se sincronizan con él.
 
 ## Cómo ejecutar las acciones (pipeline)
 

@@ -13,6 +13,7 @@ productos con RAG y verificando talle/stock/precio contra una base estructurada.
 - **Informe y evidencias** — en conjunto, al final.
 
 Para contribuir, leé `AGENTS.md` (reglas para agentes) y `CONTRIBUTING.md` (flujo).
+Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 Qué pide el enunciado, qué lo verifica y qué falta: `docs/TRAZABILIDAD.md`.
 
 ## Estructura
@@ -22,6 +23,12 @@ GLOSSARY.md              vocabulario compartido (dominio + evaluación)
 docs/CONTRACT.md         contrato agente ↔ evaluación (interfaz, caso, trace)
 docs/TRAZABILIDAD.md     requisito del enunciado → check → evidencia → dueño
 docs/adr/                decisiones de arquitectura (ADRs)
+CLAUDE.md                reglas que carga cada sesión de Claude Code (importa AGENTS.md)
+docs/workflow.md         reglas del flujo con Claude Code
+docs/claude-code.md      guía del flujo con Claude Code: diagrama, comandos, setup
+docs/agents/             cómo los skills usan GitHub Issues, labels y docs de dominio
+.claude/                 settings (plugins, permisos) y skills de principios de ingeniería
+scripts/                 bootstrap de las labels de GitHub
 data/                    seed determinista: catalog, guides, profiles, popularity
 src/                     implementación del agente (a completar)
 eval/

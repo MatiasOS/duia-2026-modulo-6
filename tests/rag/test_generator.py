@@ -74,11 +74,11 @@ class AnswerTest(unittest.TestCase):
 
     def test_the_prompt_sent_holds_the_sources_the_facts_and_the_question(self):
         self.generator(response("ok")).answer_with_context(
-            "¿Qué me pongo?", [GUIDE], facts=["SAC-0417, talle 50: 3 unidades"]
+            "¿Qué me pongo?", [GUIDE], facts=["SAC-0417, size 50: 3 units in stock"]
         )
         (messages,) = self.llm.calls
         self.assertIn("[GUIA-07]", messages[0][1])
-        self.assertIn("SAC-0417, talle 50: 3 unidades", messages[0][1])
+        self.assertIn("SAC-0417, size 50: 3 units in stock", messages[0][1])
         self.assertEqual(messages[1], ("human", "¿Qué me pongo?"))
 
     def test_without_sources_the_model_is_not_called(self):

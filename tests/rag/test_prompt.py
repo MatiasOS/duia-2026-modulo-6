@@ -24,7 +24,7 @@ class FormatTest(unittest.TestCase):
 
     def test_a_product_fact_carries_id_size_stock_and_price(self):
         fact = describe_product("SAC-0388", "Saco tropical azul marino", 50, 3, 198500)
-        for fragment in ("SAC-0388", "Saco tropical azul marino", "talle 50", "3 unidades", "$198.500"):
+        for fragment in ("SAC-0388", "Saco tropical azul marino", "size 50", "3 units in stock", "$198.500"):
             self.assertIn(fragment, fact)
 
     def test_sources_are_labeled_with_their_id_and_kind(self):
@@ -49,10 +49,10 @@ class MessagesTest(unittest.TestCase):
 
     def test_verified_data_appears_only_when_there_is_some(self):
         without = build_messages("q", [GUIDE])[0][1]
-        with_facts = build_messages("q", [GUIDE], facts=["SAC-0388, talle 50: 3 unidades"])[0][1]
+        with_facts = build_messages("q", [GUIDE], facts=["SAC-0388, size 50: 3 units in stock"])[0][1]
         self.assertNotIn("Verified data", without)
         self.assertIn("Verified data", with_facts)
-        self.assertIn("- SAC-0388, talle 50: 3 unidades", with_facts)
+        self.assertIn("- SAC-0388, size 50: 3 units in stock", with_facts)
 
     def test_the_rules_ask_for_grounding_citations_and_spanish(self):
         for fragment in ("ONLY", "Cite", "Spanish", "Never invent"):

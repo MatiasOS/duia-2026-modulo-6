@@ -42,7 +42,7 @@ def money(amount: int) -> str:
 
 def describe_product(product_id: str, name: str, size, stock: int, price: int) -> str:
     """One line of verified data for the prompt, from a ``check_stock`` result."""
-    return f"{product_id} ({name}), talle {size}: {stock} unidades en stock, precio {money(price)}"
+    return f"{product_id} ({name}), size {size}: {stock} units in stock, price {money(price)}"
 
 
 def format_sources(contexts: Sequence[Context]) -> str:

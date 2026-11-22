@@ -84,8 +84,11 @@ Un turno corre las etapas que necesita, en este orden, y cada una emite un
 
 ```bash
 python3 -m unittest discover -s eval/tests -t .
+python3 -m unittest discover -s tests -t .
 python3 eval/run_benchmark.py --assistant src.<module>:<object>
 ```
+
+- `eval/tests/` prueba la evaluación; `tests/` prueba `src/` (misma estructura que `src/`).
 
 - Sin `--assistant` corre contra `eval/mock_assistant.py`.
 - Exit code 0 significa que todos los casos aprueban. `conformance.*` verifica

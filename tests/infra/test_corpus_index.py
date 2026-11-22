@@ -1,0 +1,153 @@
+"""Tests of src/infra/corpus_index.py with a deterministic fake embedder.
+
+They check the Chroma plumbing (ids, kinds, filters, cosine score, persistence,
+model guard) without downloading a model. The real model is exercised in
+``test_real_embeddings.py``.
+"""
+import math
+import re
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+try:
+    import chromadb  # noqa: F401
+except ImportError:  # pragma: no cover
+    chromadb = None
+
+from eval.seed import load
+from src.infra import seed_data
+from src.infra.config import ROOT
+from src.infra.corpus_index import CorpusIndex, EmbeddingModelMismatchError, documents_from_seed
+
+DIMENSIONS = 64
+MODEL = "fake/bag-of-words"
+
+
+def fake_embedder(texts: list[str]) -> list[list[float]]:
+    """Bag of hashed words, L2-normalized: texts that share words are closer."""
+    vectors = []
+    for text in texts:
+        vector = [0.0] * DIMENSIONS
+        for word in re.findall(r"\w+", text.lower()):
+            vector[zlib.crc32(word.encode("utf-8")) % DIMENSIONS] += 1.0
+        norm = math.sqrt(sum(x * x for x in vector)) or 1.0
+        vectors.append([x / norm for x in vector])
+    return vectors
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+class DocumentsTest(unittest.TestCase):
+    def setUp(self):
+        self.products = seed_data.load_products(ROOT / "data")
+        self.guides = seed_data.load_guides(ROOT / "data")
+        self.documents = documents_from_seed(self.products, self.guides)
+
+    def test_one_document_per_sheet_and_per_guide(self):
+        self.assertEqual(len(self.documents), len(self.products) + len(self.guides))
+        self.assertEqual(len({d.id for d in self.documents}), len(self.documents))
+
+    def test_ids_and_kinds_match_the_seed(self):
+        seed = load()
+        for document in self.documents:
+            with self.subTest(id=document.id):
+                self.assertEqual(document.kind, seed.source_kind(document.id))
+                self.assertEqual(document.metadata["kind"], document.kind)
+
+    def test_sheet_text_is_the_description_and_guide_text_is_the_guide(self):
+        seed = load()
+        for document in self.documents:
+            expected = seed.products[document.id]["description"] if document.kind == "sheet" else seed.guides[document.id]["text"]
+            self.assertEqual(document.text, expected)
+
+    def test_metadata_has_no_none_values(self):
+        for document in self.documents:
+            self.assertNotIn(None, document.metadata.values())
+
+
+@unittest.skipIf(chromadb is None, "chromadb is not installed")
+class CorpusIndexTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.chroma_dir = Path(cls._tmp.name) / "chroma"
+        products = seed_data.load_products(ROOT / "data")
+        guides = seed_data.load_guides(ROOT / "data")
+        cls.documents = documents_from_seed(products, guides)
+        cls.index = CorpusIndex(cls.chroma_dir, MODEL, embedder=fake_embedder)
+        cls.indexed = cls.index.rebuild(cls.documents)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.index.close()
+        cls._tmp.cleanup()
+
+    def test_every_document_is_indexed(self):
+        self.assertEqual(self.indexed, len(self.documents))
+        self.assertEqual(self.index.count(), len(self.documents))
+
+    def test_rebuilding_does_not_duplicate_documents(self):
+        self.assertEqual(self.index.rebuild(self.documents), len(self.documents))
+
+    def test_search_returns_the_closest_document_first(self):
+        target = next(d for d in self.documents if d.id == "SAC-0388")
+        hits = self.index.search(target.text, k=3)
+        self.assertEqual(hits[0].id, "SAC-0388")
+        self.assertEqual(hits[0].kind, "sheet")
+        self.assertEqual(hits[0].text, target.text)
+
+    def test_score_is_the_cosine_similarity(self):
+        query = "saco azul liviano para verano"
+        hits = self.index.search(query, k=len(self.documents))
+        query_vector = fake_embedder([query])[0]
+        by_id = {d.id: fake_embedder([d.text])[0] for d in self.documents}
+        for hit in hits:
+            with self.subTest(id=hit.id):
+                self.assertAlmostEqual(hit.score, cosine(query_vector, by_id[hit.id]), places=3)
+
+    def test_hits_come_ordered_by_decreasing_score(self):
+        scores = [h.score for h in self.index.search("casamiento de noche", k=10)]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+
+    def test_kind_filter_returns_only_that_kind(self):
+        guides = self.index.search("casamiento de noche", k=len(self.documents), kind="guide")
+        sheets = self.index.search("casamiento de noche", k=len(self.documents), kind="sheet")
+        self.assertTrue(guides and all(h.kind == "guide" and h.id.startswith("GUIA-") for h in guides))
+        self.assertTrue(sheets and all(h.kind == "sheet" for h in sheets))
+        self.assertEqual(len(guides) + len(sheets), len(self.documents))
+
+    def test_product_type_filter_keeps_only_that_garment(self):
+        seed = load()
+        jackets = self.index.search("saco", k=len(self.documents), product_type="jacket")
+        self.assertEqual({h.id for h in jackets}, {i for i, p in seed.products.items() if p["type"] == "jacket"})
+
+    def test_filters_can_be_combined(self):
+        hits = self.index.search("camisa", k=len(self.documents), kind="sheet", product_type="shirt")
+        self.assertTrue(hits and all(h.id.startswith("CAM-") for h in hits))
+        self.assertEqual(self.index.search("camisa", k=5, kind="guide", product_type="shirt"), [])
+
+    def test_asking_for_more_than_the_corpus_returns_everything(self):
+        self.assertEqual(len(self.index.search("saco", k=1000)), len(self.documents))
+
+    def test_the_index_persists_and_keeps_the_cosine_metric(self):
+        reopened = CorpusIndex(self.chroma_dir, MODEL, embedder=fake_embedder)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.count(), len(self.documents))
+        target = next(d for d in self.documents if d.id == "GUIA-07")
+        hit = reopened.search(target.text, k=1)[0]
+        self.assertEqual(hit.id, "GUIA-07")
+        self.assertAlmostEqual(hit.score, 1.0, places=3)
+
+    def test_opening_with_another_model_is_refused(self):
+        other = CorpusIndex(self.chroma_dir, "another/model", embedder=fake_embedder)
+        self.addCleanup(other.close)
+        with self.assertRaises(EmbeddingModelMismatchError):
+            other.count()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -12,7 +12,8 @@
 2. Creá una rama desde `main` con nombre corto (ej. `feat/stock-query`,
    `eval/metricas-ragas`).
 3. Implementá en tu parte (`src/` o `eval/`) sin tocar la del otro salvo coordinación.
-4. Verificá desde la raíz: `python3 -m unittest discover -s eval/tests -t .` y
+4. Verificá desde la raíz: `python3 -m unittest discover -s eval/tests -t .`,
+   `python3 -m unittest discover -s tests -t .` (si tocaste `src/`) y
    `python3 eval/run_benchmark.py` (con `--assistant` para el agente real).
 5. Abrí un **PR**. Describí qué hiciste y qué verificaste.
 6. Revisión cruzada: la evaluación revisa que el agente cumpla el contrato; la
@@ -21,7 +22,7 @@
 ## Definición de hecho (definition of done)
 
 - Código contra el contrato (`docs/CONTRACT.md` / `eval/contract.py`).
-- Los tests de `eval/tests/` pasan y el benchmark termina con exit code 0.
+- Los tests de `eval/tests/` y de `tests/` pasan y el benchmark termina con exit code 0.
 - Si cambió `data/` o `eval/fixtures/cases.json`, los esperados están actualizados.
 - Sin secretos ni archivos temporales commiteados.
 

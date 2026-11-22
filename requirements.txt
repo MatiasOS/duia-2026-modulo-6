@@ -9,8 +9,14 @@ langchain
 langgraph
 langchain-openai          # or whichever provider is chosen; the model is decided separately
 
-# RAG / vector store (pick one; the assignment asks to document the corpus)
-chromadb
+# Storage layer (src/infra): SQLite stock base (stdlib) + Chroma RAG index.
+# Tested on Python 3.11. See docs/INFRA.md.
+chromadb==1.5.9
+sentence-transformers==5.7.0
+python-dotenv==1.2.4
+# In a shared environment that already has TensorFlow 2.19 (the DUIA env), install with
+# these upper bounds, or pip upgrades protobuf and transformers past what TensorFlow supports:
+#   pip install -r requirements.txt "protobuf<6" "transformers<5" "huggingface_hub<1"
 
 # Evaluation — the benchmark, the checks and the tests run on the stdlib alone.
 # Multi-framework extension (ADR-0006); install only if it is done:

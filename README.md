@@ -23,7 +23,10 @@ docs/CONTRACT.md         contrato agente ↔ evaluación (interfaz, caso, trace)
 docs/TRAZABILIDAD.md     requisito del enunciado → check → evidencia → dueño
 docs/adr/                decisiones de arquitectura (ADRs)
 data/                    seed determinista: catalog, guides, profiles, popularity
+docs/INFRA.md            base de stock (SQLite) e índice RAG (Chroma): preparar, usar, verificar
 src/                     implementación del agente (a completar)
+  infra/                 almacenamiento: stock (SQLite) e índice RAG (Chroma)
+tests/                   tests de la implementación (espejan la estructura de src/)
 eval/
   contract.py            realización en código del contrato
   harness.py             reproduce un caso turno a turno contra un asistente
@@ -75,6 +78,7 @@ corrida que acompaña al informe.
 - [x] Mock que cumple el contrato y mock adversario
 - [x] Juez LLM: rúbrica, prompt y set de calibración en borrador
 - [ ] Elegir el modelo juez, revisar las etiquetas de calibración y registrar la revisión manual
+- [x] Almacenamiento: base de stock (SQLite) e índice RAG (Chroma), propuesto en ADR-0007 (`docs/INFRA.md`)
 - [ ] Implementación real del agente (Jesús + Agustín)
 - [ ] Acceso para la cátedra, informe y entregables de `docs/TRAZABILIDAD.md`
 

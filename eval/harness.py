@@ -22,7 +22,10 @@ def run_case(assistant: Assistant, case: dict) -> CaseTrace:
         state, turn = assistant.run_turn(state, message)
         turn.measured_duration_ms = (time.perf_counter() - start) * 1000
         turns.append(turn)
-    return CaseTrace(case_id=case["id"], turns=turns)
+    # Run metadata (model, temperature, prompt version) when the assistant reports it.
+    describe = getattr(assistant, "describe", None)
+    meta = dict(describe()) if callable(describe) else {}
+    return CaseTrace(case_id=case["id"], turns=turns, meta=meta)
 
 
 def load_assistant(path: str) -> Assistant:

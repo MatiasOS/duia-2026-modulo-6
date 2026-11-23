@@ -1,0 +1,490 @@
+"""``understand_request``: from a message to the accumulated ``RequestContext``.
+
+Two readers look at every message:
+
+* ``rules.read`` — deterministic patterns. Exact on formats, blind to paraphrase.
+* ``LLMReader`` — the agent model (Groq, through LangChain's structured output)
+  fills a typed schema. It understands paraphrase ("doscientos mil", "boda por
+  la noche") but can infer what the user never said ("playa" -> summer).
+
+``merge`` combines them slot by slot and **validates** the result before it
+reaches the context: values outside the closed vocabularies are dropped, a
+season needs a season word or a month in the message, sizes must look like
+sizes, and a pattern match wins over the model on the formats patterns read
+exactly. What the user said in an earlier turn stays unless a new message
+changes it (the context is accumulated, as the contract asks).
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any, Literal, Optional
+
+from eval.contract import RequestContext
+from src.agent import rules
+
+JACKET_SIZES = range(40, 62, 2)
+SHIRT_SIZES = frozenset(rules.SHIRT_SIZES)
+
+EXTRACTION_PROMPT = """You read one message of a customer of a menswear store who wants an outfit for an event.
+Extract ONLY what THIS message states explicitly. Leave a field null when the message does not say it.
+Do not infer: a beach does not imply a season, a wedding without a time of day is not a night wedding.
+
+Fields:
+- event: "night_wedding" for a wedding (casamiento, boda) at night; "other" for any other event; null if none.
+- event_text: for event "other", the user's own words for the event (in Spanish, as written).
+- season: "summer" or "winter" only when the message names the season or a month
+  (Southern Hemisphere: December-February is summer, June-August is winter).
+- jacket_size: the jacket size as an integer (e.g. 50), only if stated.
+- trousers_size: the trousers size as an integer (e.g. 44), only if stated.
+- shoe_size: the shoe size as an integer (e.g. 42), only if stated ("calzo 42").
+- buy: garments the customer wants to BUY: jacket, shirt, trousers or shoes. A jacket is optional.
+  Garments they already have ("mi pantalón", "mis zapatos") go in own_garments, not here.
+- shirt_size: the shirt size as a letter (XS, S, M, L, XL or XXL), only if stated.
+- budget: the maximum total to spend, as an integer in pesos ("$280.000" -> 280000, "300 mil" -> 300000).
+- color: the color the customer asks for the jacket, as one of: {colors}. Ignore colors they reject.
+- own_garments: garments the customer already has, each with type (trousers, shoes, shirt, jacket)
+  and a short Spanish description in their words ("pantalón negro de vestir").
+- excluded_colors: jacket colors the customer rejects ("que no sea azul" -> ["azul"]), from: {colors}.
+- optional_shirt: true when the shirt is only wanted if the budget allows it ("si alcanza una camisa").
+- alternative: true when the customer asks for another option or combination than the one shown.
+- wants_shirt: true when the customer wants to buy a shirt, false when they drop it, null if not said.
+Jackets are sized by number (46-56) and shirts by letter (XS, S, M, L, XL, XXL): a letter size is the shirt's.
+If the last assistant message asked for a size or the budget, a short reply ("m", "50", "300 mil") answers it.
+
+Context understood in earlier turns (for reference only; do not repeat it unless the message changes it):
+{context}
+
+Last assistant message (the customer may be answering it):
+{last_reply}
+"""
+
+
+@dataclass
+class Understanding:
+    """The result of the stage: the new context plus what the retriever needs."""
+
+    context: RequestContext
+    own_descriptions: dict = field(default_factory=dict)  # garment -> description
+    event_text: str = ""
+    wedding_pending: bool = False
+    excluded_colors: list = field(default_factory=list)  # jacket colors the user rejected
+    optional_shirt: bool = False                         # the shirt can be dropped to fit the budget
+    alternative: bool = False                            # this turn asks for another combination
+    wants_shirt: bool = False                            # the user wants to buy a shirt too
+    wanted: dict = field(default_factory=dict)           # trousers/shoes -> the user wants to buy them
+    sources: dict = field(default_factory=dict)  # slot -> "rules" | "llm": who supplied the value this turn
+    llm_used: bool = False
+    llm_error: str = ""
+
+
+# --- the LLM reader -----------------------------------------------------------
+
+def _schema():
+    """The structured-output schema. Built lazily so pydantic is only needed with an LLM."""
+    from pydantic import BaseModel, Field
+
+    class OwnGarment(BaseModel):
+        type: Literal["trousers", "shoes", "shirt", "jacket"]
+        description: str = Field(description="short Spanish description in the user's words")
+
+    class Extraction(BaseModel):
+        """Slots stated in one message of the customer."""
+
+        event: Optional[Literal["night_wedding", "other"]] = None
+        event_text: Optional[str] = None
+        season: Optional[Literal["summer", "winter"]] = None
+        jacket_size: Optional[int] = None
+        trousers_size: Optional[int] = None
+        shoe_size: Optional[int] = None
+        buy: list[Literal["shirt", "trousers", "shoes"]] = Field(default_factory=list)
+        shirt_size: Optional[str] = None
+        budget: Optional[int] = None
+        color: Optional[str] = None
+        own_garments: list[OwnGarment] = Field(default_factory=list)
+        excluded_colors: list[str] = Field(default_factory=list)
+        optional_shirt: Optional[bool] = None
+        alternative: bool = False
+        wants_shirt: Optional[bool] = None
+
+    return Extraction
+
+
+class LLMReader:
+    """Reads a message with the agent model through LangChain structured output."""
+
+    def __init__(self, llm: Any) -> None:
+        self._structured = llm.with_structured_output(_schema())
+
+    def read(self, message: str, context: RequestContext, last_reply: str = "") -> rules.Reading:
+        prompt = EXTRACTION_PROMPT.format(
+            colors=", ".join(sorted(rules.CATALOG_COLORS)),
+            context=json.dumps(context.__dict__, ensure_ascii=False),
+            last_reply=last_reply or "(none)",
+        )
+        from src.rag.generator import invoke_with_retries
+
+        extraction, _ = invoke_with_retries(lambda: self._structured.invoke([("system", prompt), ("human", message)]),
+                                            retries=2, default_wait=5.0)
+        reading = rules.Reading(
+            event=extraction.event,
+            event_text=(extraction.event_text or "").strip(),
+            season=extraction.season,
+            budget=extraction.budget,
+            color=extraction.color,
+            own_garments={g.type: g.description.strip() for g in extraction.own_garments},
+            excluded_colors=list(extraction.excluded_colors or []),
+            optional_shirt=extraction.optional_shirt,
+            alternative=bool(extraction.alternative),
+            wants_shirt=extraction.wants_shirt,
+        )
+        reading.wants = {g: True for g in (extraction.buy or []) if g in ("jacket", "trousers", "shoes")}
+        if "shirt" in (extraction.buy or []) and reading.wants_shirt is None:
+            reading.wants_shirt = True
+        if extraction.trousers_size is not None:
+            reading.sizes["trousers"] = extraction.trousers_size
+        if extraction.shoe_size is not None:
+            reading.sizes["shoes"] = extraction.shoe_size
+        if extraction.jacket_size is not None:
+            reading.sizes["jacket"] = extraction.jacket_size
+        if extraction.shirt_size:
+            reading.sizes["shirt"] = extraction.shirt_size
+        return reading
+
+
+# --- validation and merge -------------------------------------------------------
+
+def _valid_size(garment: str, size: Any) -> Optional[Any]:
+    if garment == "jacket":
+        try:
+            value = int(size)
+        except (TypeError, ValueError):
+            return None
+        return value if value in JACKET_SIZES else None
+    if garment == "shirt":
+        value = str(size).strip().upper()
+        return value if value in SHIRT_SIZES else None
+    if garment in ("trousers", "shoes"):
+        try:
+            value = int(size)
+        except (TypeError, ValueError):
+            return None
+        low, high = (30, 60) if garment == "trousers" else (34, 48)
+        return value if low <= value <= high else None
+    return None
+
+
+def _valid_color(color: Optional[str]) -> Optional[str]:
+    if not color:
+        return None
+    word = rules.plain(color).split()[0] if color.strip() else ""
+    return rules.COLOR_WORDS.get(word)
+
+
+def _mentions_season(message: str) -> bool:
+    text = rules.plain(message)
+    words = list(rules.SEASON_WORDS) + list(rules.SEASON_MONTHS)
+    return any(re.search(rf"\b{w}\b", text) for w in words)
+
+
+_TENS = dict([("treinta", 30), ("cuarenta", 40), ("cincuenta", 50), ("sesenta", 60)])
+_UNITS = dict([("uno", 1), ("dos", 2), ("tres", 3), ("cuatro", 4), ("cinco", 5), ("seis", 6), ("siete", 7),
+               ("ocho", 8), ("nueve", 9)])
+
+
+def _spelled_numbers(text: str) -> set:
+    """Sizes written in words: "cincuenta" -> 50, "cuarenta y cuatro" -> 44."""
+    found = set()
+    for tens, value in _TENS.items():
+        for match in re.finditer(rf"\b{tens}(?:\s+y\s+(\w+))?", text):
+            found.add(value + _UNITS.get(match.group(1) or "", 0))
+    return found
+
+
+def validate(reading: rules.Reading, message: str) -> rules.Reading:
+    """Drop what the closed vocabularies or the message itself do not support."""
+    clean = rules.Reading(event_text=reading.event_text)
+    if reading.event in ("night_wedding", "other"):
+        clean.event = reading.event
+    if reading.season in ("summer", "winter") and _mentions_season(message):
+        clean.season = reading.season
+    text = rules.plain(message)
+    for garment, size in reading.sizes.items():
+        valid = _valid_size(garment, size)
+        # A numeric size must be in the message: the model copied "44" from its own prompt once.
+        if valid is not None and (garment == "shirt" or re.search(rf"\b{valid}\b", text)
+                                  or valid in _spelled_numbers(text)):
+            clean.sizes[garment] = valid
+    if isinstance(reading.budget, int) and reading.budget >= 1000:
+        clean.budget = reading.budget
+    clean.color = _valid_color(reading.color)
+    clean.own_garments = {
+        g: d for g, d in reading.own_garments.items() if g in ("trousers", "shoes", "shirt", "jacket") and d
+    }
+    clean.wedding_without_time = reading.wedding_without_time
+    clean.time_of_day = reading.time_of_day
+    clean.excluded_colors = [c for c in dict.fromkeys(_valid_color(c) for c in reading.excluded_colors) if c]
+    clean.optional_shirt = reading.optional_shirt if isinstance(reading.optional_shirt, bool) else None
+    clean.alternative = bool(reading.alternative)
+    clean.wants_shirt = reading.wants_shirt if isinstance(reading.wants_shirt, bool) else None
+    if clean.wants_shirt and not re.search(r"\bcamisas?\b", text):
+        clean.wants_shirt = None  # a shirt to buy must be named
+    nouns = dict(rules.GARMENT_NOUNS)
+    clean.wants = {g: bool(v) for g, v in reading.wants.items()
+                   if g in ("jacket", "trousers", "shoes") and re.search(nouns[g], text)}
+    clean.light_colors = bool(reading.light_colors)
+    return clean
+
+
+def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
+            wedding_pending: bool = False) -> tuple[rules.Reading, dict]:
+    """One reading from both, and who supplied each slot.
+
+    Patterns win on what they read exactly (sizes, budget, season, color); the
+    model fills what the patterns missed, and wins on the event and on the
+    descriptions of the user's garments, where paraphrase matters most.
+    """
+    if by_llm is None:
+        sources = {slot: "rules" for slot in _stated(by_rules)}
+        return by_rules, sources
+
+    merged = rules.Reading(
+        wedding_without_time=by_rules.wedding_without_time,
+        time_of_day=by_rules.time_of_day,
+    )
+    sources: dict[str, str] = {}
+
+    def pick(slot: str, rule_value, llm_value, prefer_rules: bool = True):
+        first, second = (rule_value, llm_value) if prefer_rules else (llm_value, rule_value)
+        names = ("rules", "llm") if prefer_rules else ("llm", "rules")
+        if first not in (None, "", {}):
+            sources[slot] = names[0]
+            return first
+        if second not in (None, "", {}):
+            sources[slot] = names[1]
+            return second
+        return None
+
+    if by_rules.wedding_without_time or wedding_pending or re.search(rules.WEDDING, rules.plain(by_rules.event_text)):
+        merged.event = pick("event", by_rules.event, None)
+        merged.event_text = by_rules.event_text
+    else:
+        merged.event = pick("event", by_rules.event, by_llm.event, prefer_rules=by_rules.event == "night_wedding")
+        if merged.event == "other":
+            merged.event_text = by_llm.event_text or by_rules.event_text
+    merged.season = pick("season", by_rules.season, by_llm.season)
+    merged.budget = pick("budget", by_rules.budget, by_llm.budget)
+    merged.color = pick("color", by_rules.color, by_llm.color)
+    for garment in ("trousers", "shoes"):
+        # The model tends to copy the jacket size onto "mi pantalón": only a purchase the
+        # rules saw gets a size from it.
+        if not by_rules.wants.get(garment):
+            by_llm.sizes.pop(garment, None)
+    for garment in ("jacket", "shirt", "trousers", "shoes"):
+        value = pick(f"sizes.{garment}", by_rules.sizes.get(garment), by_llm.sizes.get(garment))
+        if value is not None:
+            merged.sizes[garment] = value
+    for garment in set(by_rules.own_garments) | set(by_llm.own_garments):
+        value = pick(
+            f"own_garments.{garment}", by_rules.own_garments.get(garment), by_llm.own_garments.get(garment),
+            prefer_rules=False,
+        )
+        merged.own_garments[garment] = value
+    merged.excluded_colors = list(dict.fromkeys(by_rules.excluded_colors + by_llm.excluded_colors))
+    merged.optional_shirt = by_rules.optional_shirt if by_rules.optional_shirt is not None else by_llm.optional_shirt
+    merged.alternative = by_rules.alternative or by_llm.alternative
+    merged.wants_shirt = by_rules.wants_shirt if by_rules.wants_shirt is not None else by_llm.wants_shirt
+    merged.wants = {**by_llm.wants, **by_rules.wants}
+    for garment in ("jacket", "trousers", "shoes"):
+        if merged.wants.get(garment):
+            merged.own_garments.pop(garment, None)  # the model read it as owned, the rules as a purchase
+    merged.light_colors = by_rules.light_colors or by_llm.light_colors
+    if merged.excluded_colors:
+        sources["excluded_colors"] = "rules" if by_rules.excluded_colors else "llm"
+    return merged, sources
+
+
+def _stated(reading: rules.Reading) -> list[str]:
+    stated = [s for s in ("event", "season", "budget", "color") if getattr(reading, s) not in (None, "")]
+    stated += [f"sizes.{g}" for g in reading.sizes] + [f"own_garments.{g}" for g in reading.own_garments]
+    return stated
+
+
+def apply(
+    previous: RequestContext,
+    reading: rules.Reading,
+    own_descriptions: dict,
+    event_text: str,
+    wedding_pending: bool,
+    excluded_colors: Optional[list] = None,
+    optional_shirt: bool = False,
+    wants_shirt: bool = False,
+    wanted: Optional[dict] = None,
+) -> Understanding:
+    """Accumulate ``reading`` over what was understood in earlier turns."""
+    context = RequestContext(
+        event=previous.event,
+        season=previous.season,
+        sizes=dict(previous.sizes),
+        budget=previous.budget,
+        color=previous.color,
+        own_garments=list(previous.own_garments),
+    )
+    descriptions = dict(own_descriptions)
+
+    if reading.event is not None:
+        context.event = reading.event
+        event_text = reading.event_text if reading.event == "other" else ""
+        wedding_pending = False
+    elif reading.wedding_without_time:
+        context.event, event_text = None, ""
+        wedding_pending = True
+    elif wedding_pending and reading.time_of_day:
+        # The user answers "¿de día o de noche?".
+        if reading.time_of_day == "night":
+            context.event, event_text = "night_wedding", ""
+        else:
+            context.event, event_text = "other", "casamiento de día"
+        wedding_pending = False
+    elif wedding_pending:
+        context.event, event_text = None, ""
+
+    if reading.season is not None:
+        context.season = reading.season
+    context.sizes.update(reading.sizes)
+    if reading.budget is not None:
+        context.budget = reading.budget
+    if reading.color is not None:
+        context.color = reading.color
+    elif reading.light_colors and context.color in ("negro", "azul", "gris", "bordó", "verde", "marrón"):
+        context.color = None  # "algo claro" after "saco negro": the dark color no longer applies
+    for garment, description in reading.own_garments.items():
+        descriptions[garment] = description
+        if garment not in context.own_garments:
+            context.own_garments.append(garment)
+
+    # A rejected color stays rejected until the user asks for it; asking for a color
+    # the user had rejected lifts the rejection, and rejecting the current color clears it.
+    excluded = list(excluded_colors or [])
+    if reading.color is not None:
+        excluded = [c for c in excluded if c != reading.color]
+    for color in reading.excluded_colors:
+        if color not in excluded and color != reading.color:
+            excluded.append(color)
+    if context.color in excluded:
+        context.color = None
+    if reading.optional_shirt is not None:
+        optional_shirt = reading.optional_shirt
+    if reading.wants_shirt is not None:
+        wants_shirt = reading.wants_shirt
+    if "shirt" in reading.sizes:
+        wants_shirt = True
+    if "shirt" in context.own_garments and "shirt" not in reading.sizes:
+        wants_shirt = False  # a shirt the user has is not one to buy
+    if not wants_shirt:
+        context.sizes.pop("shirt", None)
+    # Trousers and shoes: to buy when asked for (or given a size); otherwise they are the user's.
+    wanted = dict(wanted or {})
+    for garment in ("jacket", "trousers", "shoes"):
+        if garment in reading.wants:
+            wanted[garment] = reading.wants[garment]
+        if garment in reading.sizes and garment not in reading.own_garments and reading.wants.get(garment) is not False:
+            wanted[garment] = True
+        elif garment in reading.own_garments:
+            wanted[garment] = False
+        elif garment not in wanted and garment in context.sizes:
+            wanted[garment] = True
+        if wanted.get(garment):
+            if garment in context.own_garments and garment not in reading.own_garments:
+                context.own_garments.remove(garment)
+                descriptions.pop(garment, None)
+        else:
+            context.sizes.pop(garment, None)
+
+    return Understanding(
+        context=context,
+        own_descriptions=descriptions,
+        event_text=event_text,
+        wedding_pending=wedding_pending,
+        excluded_colors=excluded,
+        optional_shirt=optional_shirt,
+        alternative=reading.alternative,
+        wants_shirt=wants_shirt,
+        wanted=wanted,
+    )
+
+
+def understand(
+    message: str,
+    previous: RequestContext,
+    own_descriptions: dict,
+    event_text: str,
+    wedding_pending: bool,
+    llm_reader: Optional[LLMReader] = None,
+    last_reply: str = "",
+    excluded_colors: Optional[list] = None,
+    optional_shirt: bool = False,
+    wants_shirt: bool = False,
+    pending: Optional[list] = None,
+    wanted: Optional[dict] = None,
+) -> Understanding:
+    """The stage: read the message with both readers, validate, merge and accumulate."""
+    if previous.event == "other":
+        # Older conversations could store an undated wedding as a generic event.
+        event = rules.Reading()
+        rules._event(event_text, event)
+        wedding_pending = wedding_pending or event.wedding_without_time
+    by_rules = rules.read(message)
+    has_garment_name = any(re.search(noun, rules.plain(message)) for _, noun in rules.GARMENT_NOUNS)
+    active_numeric = [garment for garment in ("jacket", "trousers", "shoes")
+                      if garment in previous.sizes or (wanted or {}).get(garment)]
+    if not pending and not has_garment_name and "jacket" in by_rules.sizes and len(active_numeric) == 1:
+        target = active_numeric[0]
+        if target != "jacket":
+            by_rules.sizes[target] = by_rules.sizes.pop("jacket")
+            by_rules.wants.pop("jacket", None)
+    if pending:
+        # A short answer to the last question fills only what the message did not state.
+        size_questions = [slot for slot in pending if slot[:-5] not in by_rules.sizes]
+        if by_rules.sizes and has_garment_name:
+            size_questions = [slot for slot in size_questions if not slot.endswith("_size")]
+        if "shoes" in by_rules.sizes and re.search(r"\bcalzo\b", rules.plain(message)):
+            size_questions = [slot for slot in size_questions if not slot.endswith("_size")]
+        if "jacket" in by_rules.sizes and "jacket_size" not in pending:
+            size_questions = list(pending)
+        answer = rules.read_answer(message, size_questions)
+        if answer.sizes and not has_garment_name:
+            if "jacket" not in answer.sizes:
+                by_rules.sizes.pop("jacket", None)
+                by_rules.wants.pop("jacket", None)
+        for garment, size in answer.sizes.items():
+            by_rules.sizes.setdefault(garment, size)
+        if by_rules.budget is None:
+            by_rules.budget = answer.budget
+    by_rules = validate(by_rules, message)
+    by_llm, error = None, ""
+    if llm_reader is not None:
+        try:
+            by_llm = validate(llm_reader.read(message, previous, last_reply), message)
+            other_selected = any(
+                garment != "jacket" for garment in (*by_rules.sizes, *previous.sizes)
+            ) or any((wanted or {}).get(garment) for garment in ("trousers", "shoes")) or wants_shirt or by_rules.wants_shirt
+            jacket_named = re.search(dict(rules.GARMENT_NOUNS)["jacket"], rules.plain(message))
+            if other_selected and not jacket_named and "jacket_size" not in (pending or []):
+                by_llm.sizes.pop("jacket", None)
+        except Exception as exc:  # the rules still answer: a failed LLM call never breaks the turn
+            error = f"{type(exc).__name__}: {exc}"[:300]
+    reading, sources = combine(by_rules, by_llm, wedding_pending)
+    for garment, noun in rules.GARMENT_NOUNS:
+        if re.search(rf"\b(?:solo|solamente|unicamente)\s+(?:(?:quiero|busco|comprar|un|una|el|la|unos|los)\s+)*{noun}", rules.plain(message)):
+            reading.wants = {key: key == garment for key in ("jacket", "trousers", "shoes")}
+            reading.wants_shirt = garment == "shirt"
+            reading.sizes = {key: value for key, value in reading.sizes.items() if key == garment}
+            break
+    result = apply(previous, reading, own_descriptions, event_text, wedding_pending, excluded_colors, optional_shirt,
+                   wants_shirt, wanted)
+    result.sources = sources
+    result.llm_used = by_llm is not None
+    result.llm_error = error
+    return result

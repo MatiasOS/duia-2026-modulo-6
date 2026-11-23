@@ -1,0 +1,191 @@
+"""Run the LLM judge on Groq: calibrate it, or judge a benchmark run.
+
+    python -m eval.judge.run_judge --check                      # configuration only, no LLM call
+    python -m eval.judge.run_judge --calibrate                  # agreement with calibration.json
+    python -m eval.judge.run_judge --run-id delivery            # judge eval/results/delivery/traces.json
+
+The judge model is configured apart from the agent model, both in ``.env``:
+
+    AGENT_MODEL=qwen/qwen3.8-27b          # the assistant (src/rag/config.py)
+    JUDGE_MODEL=openai/gpt-oss-20b        # judge model (default)
+
+The judge must not be the agent's model nor of its family (self-preference,
+rubric.md): the run stops when they share the provider prefix (``openai/``,
+``qwen/``...). ``judge.py`` stays provider-agnostic; this module only builds
+the ``llm(prompt) -> str`` it expects.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Callable, Optional
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from eval.contract import CaseTrace  # noqa: E402
+from eval.judge import judge  # noqa: E402
+
+RESULTS = ROOT / "eval" / "results"
+DEFAULT_JUDGE_MODEL = "openai/gpt-oss-20b"
+DEFAULT_AGENT_MODEL = "qwen/qwen3.8-27b"  # keep in sync with src/rag/config.py
+
+
+def _load_dotenv() -> None:
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(ROOT / ".env")
+
+
+def settings() -> dict:
+    _load_dotenv()
+    return {
+        "judge_model": os.environ.get("JUDGE_MODEL") or os.environ.get("GROQ_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
+        "judge_temperature": float(os.environ.get("JUDGE_TEMPERATURE") or 0),
+        "judge_max_tokens": int(os.environ.get("JUDGE_MAX_TOKENS") or os.environ.get("GROQ_JUDGE_MAX_TOKENS") or 4096),
+        "agent_model": os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_AGENT_MODEL,
+        "version": judge.VERSION,
+    }
+
+
+def family(model: str) -> str:
+    """``openai/gpt-oss-120b`` -> ``openai``; a model without a prefix is its own family."""
+    return model.split("/", 1)[0] if "/" in model else model
+
+
+def check_independence(config: dict) -> None:
+    if config["judge_model"] == config["agent_model"] or family(config["judge_model"]) == family(config["agent_model"]):
+        raise SystemExit(
+            f"the judge ({config['judge_model']}) must be of another family than the agent ({config['agent_model']}): "
+            "change JUDGE_MODEL or AGENT_MODEL in .env"
+        )
+
+
+def groq_llm(config: dict, retries: int = 3, wait_seconds: float = 20.0) -> Callable[[str], str]:
+    """``llm(prompt) -> str`` on Groq, after checking that the model is served."""
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise SystemExit("GROQ_API_KEY is not set: put it in .env (see .env.example)")
+    from groq import Groq
+
+    client = Groq(api_key=api_key)
+    available = sorted(m.id for m in client.models.list().data)
+    if config["judge_model"] not in available:
+        raise SystemExit(f"judge model {config['judge_model']!r} is not served by Groq; available: {available}")
+
+    def llm(prompt: str) -> str:
+        for attempt in range(retries + 1):
+            try:
+                completion = client.chat.completions.create(
+                    model=config["judge_model"],
+                    temperature=config["judge_temperature"],
+                    max_tokens=config["judge_max_tokens"],
+                    messages=[{"role": "user", "content": prompt}],
+                )
+                return completion.choices[0].message.content or ""
+            except Exception as error:
+                rate_limited = getattr(error, "status_code", None) == 429 or type(error).__name__ == "RateLimitError"
+                if not rate_limited or attempt == retries:
+                    raise
+                time.sleep(wait_seconds * (attempt + 1))
+        raise AssertionError("unreachable")
+
+    return llm
+
+
+def models_in_traces(runs: list) -> set:
+    """Agent models recorded in the traces' metadata (``agent_model`` or ``model``)."""
+    models = set()
+    for record in runs:
+        meta = (record.get("trace") or {}).get("meta", {})
+        models.update(m for m in (meta.get("agent_model"), meta.get("model")) if m)
+    return models
+
+
+def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: int = 1) -> dict:
+    """Judge the final turn of every case of a benchmark run (one repetition)."""
+    runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
+    for model in models_in_traces(runs):
+        check_independence({**config, "agent_model": model})
+    judged = []
+    for record in runs:
+        if record["repetition"] != repetition or record["trace"] is None:
+            continue
+        trace = CaseTrace.from_dict(record["trace"])
+        entry = judge.judge_input(trace)
+        try:
+            verdicts, error = judge.judge(entry, llm), None
+        except ValueError as e:  # a malformed reply is recorded, never raised
+            verdicts, error = None, str(e)
+        judged.append({"case_id": trace.case_id, "input": entry, "verdicts": verdicts, "error": error})
+    return {"run_id": run_id, "repetition": repetition, "config": config, "judged": judged}
+
+
+def render(result: dict) -> str:
+    config = result["config"]
+    lines = [
+        f"# Juez LLM · corrida `{result['run_id']}`",
+        "",
+        f"Modelo juez `{config['judge_model']}` (temperatura {config['judge_temperature']}) · "
+        f"agente `{config['agent_model']}` · prompt y rúbrica v{config['version']}",
+        "",
+        "| Caso | " + " | ".join(judge.CRITERIA) + " |",
+        "| --- |" + " --- |" * len(judge.CRITERIA),
+    ]
+    for item in result["judged"]:
+        if item["verdicts"] is None:
+            lines.append(f"| `{item['case_id']}` | error: {item['error']} |" + " |" * (len(judge.CRITERIA) - 1))
+            continue
+        lines.append(f"| `{item['case_id']}` | " + " | ".join(item["verdicts"][c]["verdict"] for c in judge.CRITERIA) + " |")
+    lines += ["", "## Razones", ""]
+    for item in result["judged"]:
+        lines.append(f"### `{item['case_id']}`")
+        if item["verdicts"] is None:
+            lines.append(f"- error: {item['error']}")
+        else:
+            lines += [f"- **{c}** — {item['verdicts'][c]['verdict']}: {item['verdicts'][c]['reason']}" for c in judge.CRITERIA]
+        lines.append("")
+    lines.append("Revisión manual: registrar al menos una de estas evaluaciones en `eval/judge/manual_review.md`.")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Run the LLM judge (Groq).")
+    parser.add_argument("--check", action="store_true", help="print the configuration and check the models differ")
+    parser.add_argument("--calibrate", action="store_true", help="measure agreement with calibration.json")
+    parser.add_argument("--run-id", help="judge eval/results/<run_id>/traces.json")
+    parser.add_argument("--repetition", type=int, default=1)
+    args = parser.parse_args(argv)
+
+    config = settings()
+    check_independence(config)
+    print(json.dumps(config, indent=2))
+    if args.check or not (args.calibrate or args.run_id):
+        return 0
+
+    llm = groq_llm(config)
+    if args.calibrate:
+        result = {**judge.calibrate(llm), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
+        output = RESULTS / "judge" / f"calibration-{time.strftime('%Y%m%d-%H%M%S')}.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(result["agreement"], indent=2))
+        print(f"{len(result['disagreements'])} disagreement(s) -> {output}")
+    if args.run_id:
+        result = judge_run(args.run_id, llm, config, args.repetition)
+        folder = RESULTS / args.run_id
+        (folder / "judge.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        (folder / "judge.md").write_text(render(result), encoding="utf-8")
+        print(f"judged {len(result['judged'])} case(s) -> {folder / 'judge.md'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,207 @@
+"""The catalog and the guides as the admin page edits them.
+
+``data/`` stays the source of truth: the admin writes ``catalog.json`` and
+``guides.json`` there, after validating the result (``src/infra/validate.py``)
+and keeping a copy of the previous files in ``storage/backups/<time>/``. Then the
+stock base and the RAG index are rebuilt, as ``python -m src.infra.build`` does.
+
+A product's ``image`` is an http(s) URL or ``/images/<file>``, a file uploaded
+from the admin and kept in ``storage/images/`` (served by the API).
+
+CSV format (one product per row, UTF-8, comma separated)::
+
+    id,type,name,color,color_name,price,stock,fits_night_wedding,season,description,image
+    SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,true,summer,"Saco de lino...",https://...
+
+``stock`` is ``size:units`` pairs separated by ``;``.
+"""
+from __future__ import annotations
+
+import base64
+import csv
+import io
+import json
+import re
+import shutil
+import tempfile
+import time
+from pathlib import Path
+from typing import Optional
+
+from src.infra.validate import validate
+
+CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "fits_night_wedding", "season",
+               "description", "image", "occasions")
+GROUP_BY_TYPE = {"jacket": "jackets", "shirt": "shirts", "trousers": "trousers", "shoes": "shoes"}
+IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+class CatalogError(ValueError):
+    """The change would leave data/ invalid; nothing was written. ``errors`` lists why."""
+
+    def __init__(self, errors: list[str]) -> None:
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
+
+class Catalog:
+    def __init__(self, data_dir: Path, storage_dir: Path) -> None:
+        self.data_dir = Path(data_dir)
+        self.storage_dir = Path(storage_dir)
+        self.images_dir = self.storage_dir / "images"
+
+    # --- reading ------------------------------------------------------------------
+
+    def _read(self, name: str) -> dict:
+        return json.loads((self.data_dir / name).read_text(encoding="utf-8"))
+
+    def products(self) -> list[dict]:
+        return [p for group in self._read("catalog.json").values() for p in group]
+
+    def guides(self) -> list[dict]:
+        return self._read("guides.json")["guides"]
+
+    # --- writing ------------------------------------------------------------------
+
+    def save_products(self, products: list[dict]) -> list[str]:
+        """Replace the whole catalog. Returns the validator's warnings."""
+        groups: dict[str, list] = {}
+        for product in products:
+            clean = _clean_product(product)
+            groups.setdefault(GROUP_BY_TYPE.get(clean.get("type"), f"{clean.get('type')}s"), []).append(clean)
+        return self._write({"catalog.json": groups})
+
+    def save_guides(self, guides: list[dict]) -> list[str]:
+        clean = [{"id": str(g.get("id", "")).strip(), "text": str(g.get("text", "")).strip()} for g in guides]
+        return self._write({"guides.json": {"guides": clean}})
+
+    def upsert_product(self, product: dict) -> list[str]:
+        products = [p for p in self.products() if p["id"] != product.get("id")]
+        return self.save_products(products + [product])
+
+    def delete_product(self, sku: str) -> list[str]:
+        products = self.products()
+        if not any(p["id"] == sku for p in products):
+            raise CatalogError([f"{sku}: not in the catalog"])
+        return self.save_products([p for p in products if p["id"] != sku])
+
+    def _write(self, files: dict[str, dict]) -> list[str]:
+        """Validate the data with ``files`` replaced, back up the current ones, then write."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("catalog.json", "guides.json", "popularity.json", "profiles.json"):
+                shutil.copy(self.data_dir / name, Path(tmp) / name)
+            for name, content in files.items():
+                (Path(tmp) / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
+                                              encoding="utf-8")
+            report = validate(Path(tmp))
+        if not report.ok:
+            raise CatalogError(report.errors)
+        backup = self.storage_dir / "backups" / time.strftime("%Y%m%d-%H%M%S")
+        backup.mkdir(parents=True, exist_ok=True)
+        for name, content in files.items():
+            shutil.copy(self.data_dir / name, backup / name)
+            (self.data_dir / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
+                                              encoding="utf-8")
+        return report.warnings
+
+    # --- CSV ----------------------------------------------------------------------
+
+    def export_csv(self) -> str:
+        out = io.StringIO()
+        writer = csv.DictWriter(out, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        for p in self.products():
+            row = {k: p.get(k, "") for k in CSV_COLUMNS}
+            row["stock"] = ";".join(f"{size}:{units}" for size, units in p["stock"].items())
+            row["fits_night_wedding"] = "true" if p.get("fits_night_wedding") else "false"
+            row["occasions"] = ";".join(p.get("occasions", []))
+            writer.writerow(row)
+        return out.getvalue()
+
+    def import_csv(self, text: str, mode: str = "upsert") -> tuple[int, list[str]]:
+        """Load products from CSV. ``replace`` swaps the whole catalog; ``upsert`` adds or updates by id."""
+        if mode not in ("upsert", "replace"):
+            raise CatalogError([f"mode must be upsert or replace, got {mode!r}"])
+        rows, errors = parse_csv(text)
+        if errors:
+            raise CatalogError(errors)
+        if mode == "replace":
+            products = rows
+        else:
+            by_id = {p["id"]: p for p in self.products()}
+            by_id.update({p["id"]: p for p in rows})
+            products = list(by_id.values())
+        return len(rows), self.save_products(products)
+
+    # --- images ---------------------------------------------------------------------
+
+    def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
+        """Store an uploaded image for ``sku`` and point the product at it. Returns the image path."""
+        extension = IMAGE_TYPES.get(content_type)
+        if extension is None:
+            raise CatalogError([f"image type {content_type!r} not allowed; use {sorted(IMAGE_TYPES)}"])
+        data = base64.b64decode(data_base64)
+        if len(data) > MAX_IMAGE_BYTES:
+            raise CatalogError([f"image larger than {MAX_IMAGE_BYTES // (1024 * 1024)} MB"])
+        product = next((p for p in self.products() if p["id"] == sku), None)
+        if product is None:
+            raise CatalogError([f"{sku}: not in the catalog"])
+        if not re.fullmatch(r"[A-Z]{3}-\d{3,}", sku):
+            raise CatalogError([f"{sku}: invalid id"])
+        self.images_dir.mkdir(parents=True, exist_ok=True)
+        for old in self.images_dir.glob(f"{sku}.*"):
+            old.unlink()
+        (self.images_dir / f"{sku}{extension}").write_bytes(data)
+        product["image"] = f"/images/{sku}{extension}"
+        self.upsert_product(product)
+        return product["image"]
+
+
+def _clean_product(product: dict) -> dict:
+    """Types as the seed has them (int price, dict stock, bool flag), dropping empty extras."""
+    clean = {k: product[k] for k in CSV_COLUMNS if k in product}
+    if isinstance(clean.get("stock"), str):
+        clean["stock"] = parse_stock(clean["stock"])
+    if isinstance(clean.get("price"), str) and clean["price"].strip().isdigit():
+        clean["price"] = int(clean["price"])
+    if isinstance(clean.get("fits_night_wedding"), str):
+        clean["fits_night_wedding"] = clean["fits_night_wedding"].strip().lower() in ("true", "1", "si", "sí", "yes")
+    if not clean.get("image"):
+        clean.pop("image", None)
+    if isinstance(clean.get("occasions"), str):
+        clean["occasions"] = [o.strip() for o in clean["occasions"].replace(",", ";").split(";") if o.strip()]
+    if not clean.get("occasions"):
+        clean.pop("occasions", None)
+    return clean
+
+
+def parse_stock(text: str) -> dict:
+    """``"48:1;50:2"`` -> ``{"48": 1, "50": 2}``. A malformed pair is kept as text for the validator to reject."""
+    stock: dict = {}
+    for pair in filter(None, (p.strip() for p in str(text).split(";"))):
+        size, _, units = pair.partition(":")
+        size = size.strip().upper()
+        stock[size] = int(units) if units.strip().lstrip("-").isdigit() else units.strip()
+    return stock
+
+
+def parse_csv(text: str) -> tuple[list[dict], list[str]]:
+    reader = csv.DictReader(io.StringIO(text.lstrip("﻿")))
+    missing = [c for c in CSV_COLUMNS if c not in ("image", "occasions") and c not in (reader.fieldnames or [])]
+    if missing:
+        return [], [f"CSV without columns {missing}; expected {list(CSV_COLUMNS)}"]
+    rows, errors = [], []
+    for line, row in enumerate(reader, start=2):
+        if not any((v or "").strip() for v in row.values()):
+            continue
+        product = _clean_product({k: (row.get(k) or "").strip() for k in CSV_COLUMNS})
+        if isinstance(product.get("price"), str):
+            errors.append(f"line {line}: price {product['price']!r} must be an integer")
+        rows.append(product)
+    return rows, errors
+
+
+def find_image(images_dir: Path, name: str) -> Optional[Path]:
+    path = (images_dir / name).resolve()
+    return path if path.parent == images_dir.resolve() and path.is_file() else None

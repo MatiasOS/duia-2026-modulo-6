@@ -1,0 +1,75 @@
+"""Conversations saved in SQLite: they survive a new store (a restart) and refuse interleaved turns."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from eval.contract import RequestContext
+from src.api.sessions import ConcurrentTurn, SessionStore, UnknownSession
+
+
+def new_state(user_id=None):
+    return {"user_id": user_id, "context": RequestContext(), "own_descriptions": {}, "turn": 0, "details": {}}
+
+
+def step(message):
+    def run(state):
+        state = {**state, "turn": state["turn"] + 1,
+                 "context": RequestContext(event="night_wedding", sizes={"jacket": 50})}
+        return state, {"turn": {"turn_id": state["turn"], "user_input": message}, "details": {}}
+    return run
+
+
+class SessionStoreTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self._tmp.name) / "conversations.db"
+        self.store = SessionStore(self.path)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_a_conversation_survives_a_restart(self):
+        session = self.store.create("U-2041", new_state("U-2041"))
+        self.store.run_turn(session, step("hola"))
+        self.store.run_turn(session, step("talle 50"))
+        restarted = SessionStore(self.path)
+        history = restarted.history(session)
+        self.assertEqual(history["user_id"], "U-2041")
+        self.assertEqual([t["turn"]["user_input"] for t in history["turns"]], ["hola", "talle 50"])
+        self.assertEqual(restarted.state(session)["context"].sizes, {"jacket": 50})
+
+    def test_sessions_are_independent(self):
+        a, b = self.store.create(None, new_state()), self.store.create(None, new_state())
+        self.store.run_turn(a, step("x"))
+        self.assertEqual(len(self.store.history(a)["turns"]), 1)
+        self.assertEqual(self.store.history(b)["turns"], [])
+
+    def test_the_list_shows_conversations_newest_first_titled_by_their_first_message(self):
+        older, newer = self.store.create(None, new_state()), self.store.create("U-2041", new_state("U-2041"))
+        self.store.create(None, new_state())  # empty: not listed
+        self.store.run_turn(older, step("primer pedido"))
+        self.store.run_turn(newer, step("segundo pedido"))
+        listed = self.store.list()
+        self.assertEqual([c["session_id"] for c in listed], [newer, older])
+        self.assertEqual((listed[0]["title"], listed[0]["user_id"], listed[0]["turns"]), ("segundo pedido", "U-2041", 1))
+
+    def test_an_unknown_session_is_an_error(self):
+        with self.assertRaises(UnknownSession):
+            self.store.history("nope")
+
+    def test_a_turn_that_raced_another_is_refused(self):
+        session = self.store.create(None, new_state())
+
+        def racing(state):
+            # Another tab advances the same conversation while this turn runs.
+            other = SessionStore(self.path)
+            with other._connect() as db:
+                db.execute("UPDATE sessions SET state = ? WHERE id = ?", ('{"changed": 1}', session))
+            return step("late")(state)
+
+        with self.assertRaises(ConcurrentTurn):
+            self.store.run_turn(session, racing)
+
+
+if __name__ == "__main__":
+    unittest.main()

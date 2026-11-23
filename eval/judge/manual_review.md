@@ -2,16 +2,22 @@
 
 El enunciado exige, si se usa un LLM como evaluador, informar el modelo y el prompt o la rúbrica, y **revisar manualmente al menos una evaluación**. Este archivo es ese registro.
 
-Estado: **pendiente**. Todavía no se eligió el modelo juez ni se corrió ninguna evaluación.
+Estado: **pendiente de cotejo con el juez**. El 23 de noviembre de 2026, el benchmark con Groq y la calibración se interrumpieron al resolver `api.groq.com` durante la consulta inicial de modelos. La corrida offline de la v2 está disponible para revisar la rúbrica y sirve de base para el análisis preliminar.
+
+```bash
+python -m eval.judge.run_judge --check              # configuración: AGENT_MODEL vs. JUDGE_MODEL
+python -m eval.judge.run_judge --calibrate          # -> eval/results/judge/calibration-<fecha>.json
+python -m eval.judge.run_judge --run-id v2-groq     # -> eval/results/v2-groq/judge.md
+```
 
 ## Configuración del juez
 
 | Campo | Valor |
 | --- | --- |
-| Modelo juez | _por definir_ |
+| Modelo juez | `openai/gpt-oss-20b` en Groq (`JUDGE_MODEL`) |
 | Temperatura | 0 |
 | Versión de prompt y rúbrica | 1 (`eval/judge/prompt.md`, `eval/judge/rubric.md`) |
-| Modelo del agente evaluado | _por definir_ (debe ser distinto del juez) |
+| Modelo del agente evaluado | `qwen/qwen3.8-27b` en Groq (`AGENT_MODEL`), de otra familia; `run_judge.py` se niega a correr si comparten prefijo |
 
 ## Calibración
 
@@ -22,6 +28,18 @@ Resultado de `calibrate` sobre `eval/judge/calibration.json`. Las etiquetas del 
 | | | | | |
 
 ## Evaluaciones revisadas a mano
+
+### Valoración preliminar del caso típico
+
+Corrida [v2-offline](../results/v2-offline/report.md), primera repetición, último turno de `typical_case`. Codex contrastó la respuesta con los mensajes, las fuentes y las herramientas de esa traza. El cotejo con el juez y la revisión de un integrante del grupo siguen pendientes.
+
+| Criterio | Valoración preliminar | Evidencia |
+| --- | --- | --- |
+| Evidencia pertinente | Sí | GUIA-07 cubre la ocasión, GUIA-03 las telas de verano y GUIA-12 la combinación con pantalón negro. Las fichas y las llamadas a `check_stock` cubren las prendas y sus talles. |
+| Respuesta fundamentada | Sí | Las consultas respaldan SAC-0388 talle 50, CAM-1102 talle M y la alternativa con SAC-0451. El total principal de $253.400 coincide con la suma. La consulta de SAC-0417 confirma stock cero en talle 50. |
+| Acción adecuada | Sí | La respuesta recomienda una combinación disponible que queda por debajo del presupuesto de $280.000. |
+| Explica la adecuación | Sí | Vincula el saco oscuro y la camisa clara con el casamiento de noche, la tela tropical con el verano y el azul marino con el pantalón negro. |
+| Distingue las prendas propias | Sí | Identifica el pantalón negro y los Oxford como prendas que el cliente ya tiene y lista el saco y la camisa como productos del catálogo. |
 
 Una fila por evaluación revisada. "Coincide" compara el veredicto del juez con el de la persona, criterio por criterio.
 

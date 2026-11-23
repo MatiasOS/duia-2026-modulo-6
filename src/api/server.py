@@ -1,0 +1,147 @@
+"""HTTP API of the assistant (FastAPI).
+
+    uvicorn src.api.server:app --port 8000      (or ``python run.py``, which also starts the page)
+
+A session is one conversation: the contract state (``new_state``) advanced one
+message at a time with ``run_turn`` and saved in ``storage/conversations.db``
+(``sessions.py``), so it survives a restart. The page (``src/ui``)
+is a client of this API.
+"""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from src.api.admin import build_router
+from src.infra.config import load_settings
+
+from src.api.scenarios import SCENARIOS
+from src.api.sessions import ConcurrentTurn, SessionStore, UnknownSession
+
+_assistant = None
+_store: Optional[SessionStore] = None
+
+
+def get_assistant():
+    global _assistant
+    if _assistant is None:
+        from src.agent import OutfitAssistant
+
+        _assistant = OutfitAssistant()
+        # Load the embedding model now: the first query would otherwise take ~30 s.
+        _assistant.retriever.search("casamiento de noche", 1, kind="guide")
+    return _assistant
+
+
+def get_store() -> SessionStore:
+    global _store
+    if _store is None:
+        _store = SessionStore(get_assistant().settings.storage_dir / "conversations.db")
+    return _store
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_assistant()
+    yield
+
+
+app = FastAPI(
+    title="Asistente de vestuario · TP Módulo 6",
+    description=(
+        "Asistente conversacional que arma un conjunto para una fiesta combinando las prendas del usuario "
+        "con el catálogo (RAG sobre fichas y guías + verificación de talle, stock y precio en SQLite). "
+        "Flujo: `POST /sessions` → `POST /sessions/{id}/messages` (una vez por mensaje). "
+        "`GET /scenarios` tiene entradas preparadas."
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+)
+
+
+app.include_router(build_router(lambda: get_assistant()))
+# Uploaded product images (admin page), served at /images/<file>.
+_images = load_settings().storage_dir / "images"
+_images.mkdir(parents=True, exist_ok=True)
+app.mount("/images", StaticFiles(directory=_images), name="images")
+
+
+class NewSession(BaseModel):
+    user_id: Optional[str] = Field(None, description="U-2041, U-3187 o null para un usuario nuevo")
+
+
+class Message(BaseModel):
+    message: str = Field(..., min_length=1, examples=["Tengo un casamiento a la noche en enero."])
+
+
+@app.get("/health")
+def health() -> dict:
+    """Ready when the stock base, the index and (if configured) the LLM are loaded."""
+    assistant = get_assistant()
+    return {"status": "ok", **assistant.describe(), "stock": assistant.stock_db.describe(),
+            "assistant": assistant.effective["assistant"]}
+
+
+@app.get("/users")
+def users() -> list[dict]:
+    """The demo user profiles (history used by the ``profile`` stage)."""
+    return list(get_assistant().profiles.values())
+
+
+@app.get("/scenarios")
+def scenarios() -> list[dict]:
+    """Prepared conversations: a successful one, a problematic one and three more."""
+    return SCENARIOS
+
+
+@app.post("/sessions", status_code=201)
+def create_session(body: NewSession) -> dict:
+    assistant = get_assistant()
+    if body.user_id is not None and body.user_id not in assistant.profiles:
+        raise HTTPException(404, f"unknown user {body.user_id!r}; use one of {sorted(assistant.profiles)} or null")
+    session_id = get_store().create(body.user_id, assistant.new_state(body.user_id))
+    return {"session_id": session_id, "user_id": body.user_id}
+
+
+@app.get("/sessions")
+def list_sessions(limit: int = 50) -> list[dict]:
+    """Saved conversations, newest first: id, profile, first message, turns and last activity."""
+    return get_store().list(limit)
+
+
+@app.post("/sessions/{session_id}/messages")
+def send_message(session_id: str, body: Message) -> dict:
+    """Run one turn. Returns the contract ``Turn`` plus display details (product names, sources by facet)."""
+    assistant = get_assistant()
+
+    def step(state: dict):
+        state, turn = assistant.run_turn(state, body.message)
+        return state, {"turn": asdict(turn), "details": state["details"]}
+
+    try:
+        return get_store().run_turn(session_id, step)
+    except UnknownSession:
+        raise HTTPException(404, f"unknown session {session_id!r}") from None
+    except ConcurrentTurn:
+        raise HTTPException(409, "the conversation advanced in another tab; reload it") from None
+
+
+@app.get("/sessions/{session_id}")
+def get_session(session_id: str) -> dict:
+    """The conversation so far: profile, accumulated context and every turn (restores the page)."""
+    try:
+        return get_store().history(session_id)
+    except UnknownSession:
+        raise HTTPException(404, f"unknown session {session_id!r}") from None
+
+
+@app.delete("/sessions/{session_id}", status_code=204)
+def delete_session(session_id: str) -> None:
+    get_store().delete(session_id)

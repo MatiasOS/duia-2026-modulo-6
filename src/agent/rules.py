@@ -1,0 +1,472 @@
+"""Deterministic reading of a user message: the slots it states, by pattern.
+
+This is one of the two readers of ``understand_request`` (the other is the LLM in
+``understanding.py``). It is precise on formats ("talle 50", "$280.000",
+"enero") and blind to paraphrase; the LLM is the opposite. The agent merges both
+and validates the result (``understanding.merge``).
+
+The users write in Spanish, so the patterns are Spanish. They are values, not
+names: every identifier stays in English (AGENTS.md, rule 9).
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from typing import Optional
+
+# Catalog color names (``color_name`` in data/catalog.json) and the words users say for them.
+COLOR_WORDS = dict([
+    ("azul", "azul"), ("verde", "verde"), ("gris", "gris"), ("blanco", "blanco"), ("blanca", "blanco"),
+    ("beige", "beige"), ("bordo", "bordó"), ("celeste", "celeste"), ("marron", "marrón"),
+    ("negro", "negro"), ("negra", "negro"),
+])  # keys are accent-free: messages are matched with ``plain``
+CATALOG_COLORS = frozenset(COLOR_WORDS.values())
+
+# Southern hemisphere (the store is in Argentina). Months outside these have no
+# season in the catalog (it only knows summer and winter).
+SEASON_WORDS = {"verano": "summer", "invierno": "winter"}
+SEASON_MONTHS = {
+    "diciembre": "summer", "enero": "summer", "febrero": "summer",
+    "junio": "winter", "julio": "winter", "agosto": "winter",
+}
+
+# Events the catalog does not model: the user's words are kept to search the guides.
+OTHER_EVENT_WORDS = (
+    "gala", "fiesta", "cumpleaños", "cumpleanos", "cóctel", "coctel", "after office", "graduación",
+    "graduacion", "egresados", "recital", "bautismo", "funeral", "velorio", "entrevista", "oficina",
+    "cena", "comunión", "comunion", "bar mitzvá", "bar mitzva", "evento", "salida", "reunión", "reunion",
+)
+WEDDING = r"\b(casamiento|boda|civil)\b"
+NIGHT = r"\b(noche|nocturn[oa])\b"
+DAYTIME = r"\b(d[ií]a|mañana|manana|mediod[ií]a|tarde)\b"
+
+SHIRT_SIZES = ("XXL", "XL", "XS", "S", "M", "L")
+
+# Garments the store does not sell: mentioning them means the user has them.
+OWN_GARMENT_PATTERNS = {
+    "trousers": r"\bpantal[oó]n(?:es)?\b",
+    "shoes": r"\b(?:zapatos|zapatillas|mocasines|botas|botines)\b",
+}
+# Garments the store sells: they are the user's only when said so ("tengo", "mi").
+OWNED_SOLD_GARMENT_PATTERNS = {
+    "shirt": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:una\s+)?camisas?\b",
+    "jacket": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:un\s+)?sacos?\b",
+}
+DESCRIPTION_STOP = frozenset(
+    "y o que para con porque pero hasta talle si busco busca necesito quiero tengo uso a al en".split()
+)
+
+
+@dataclass
+class Reading:
+    """What one message states. ``None`` / empty means the message does not say it."""
+
+    event: Optional[str] = None            # "night_wedding" | "other"
+    event_text: str = ""                   # the user's words, for an event the catalog does not model
+    season: Optional[str] = None           # "summer" | "winter"
+    sizes: dict = field(default_factory=dict)            # garment -> size
+    budget: Optional[int] = None
+    color: Optional[str] = None            # a catalog color name
+    own_garments: dict = field(default_factory=dict)     # garment -> the user's description of it
+    wedding_without_time: bool = False     # "un casamiento" with no time of day: ask, do not guess
+    time_of_day: Optional[str] = None      # "night" | "day": answers a pending wedding question
+    excluded_colors: list = field(default_factory=list)  # jacket colors the user rejects ("que no sea azul")
+    optional_shirt: Optional[bool] = None  # "y si alcanza una camisa": the shirt can be dropped
+    alternative: bool = False              # "mostrame otra opción": do not repeat the last combination
+    wants_shirt: Optional[bool] = None     # True: the user wants to buy a shirt; False: "sin camisa"
+    wants: dict = field(default_factory=dict)  # trousers/shoes -> True (to buy) / False ("sin zapatos")
+    light_colors: bool = False             # "algo claro": drop a dark color asked before
+
+
+def plain(text: str) -> str:
+    """Lowercase without accents, for matching."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+
+
+def parse_money(raw: str) -> Optional[int]:
+    """"$280.000", "280000", "280 mil", "280k" -> 280000."""
+    text = plain(raw).replace("$", "").strip()
+    found = re.match(r"(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(mil|k)?\b", text)
+    if not found:
+        return None
+    amount = int(re.sub(r"[.,]", "", found.group(1)))
+    if found.group(2):
+        amount *= 1000
+    return amount if amount > 0 else None
+
+
+def _event(message: str, reading: Reading) -> None:
+    text = plain(message)
+    if re.search(NIGHT, text):
+        reading.time_of_day = "night"
+    elif re.search(DAYTIME, text):
+        reading.time_of_day = "day"
+    if re.search(WEDDING, text):
+        if re.search(NIGHT, text):
+            reading.event = "night_wedding"
+            return
+        if re.search(DAYTIME, text):
+            reading.event = "other"
+            reading.event_text = _phrase_from(message, re.search(WEDDING, text).start())
+            return
+        # A wedding without time of day: the agent asks rather than guessing.
+        reading.wedding_without_time = True
+        return
+    for word in OTHER_EVENT_WORDS:
+        found = re.search(rf"\b{re.escape(plain(word))}\b", text)
+        if found:
+            reading.event = "other"
+            reading.event_text = _phrase_from(message, found.start())
+            return
+
+
+def _phrase_from(message: str, start: int) -> str:
+    """The clause of ``message`` that starts at ``start``, up to the next punctuation."""
+    return re.split(r"[.;!?\n]", message[start:])[0].strip()
+
+
+def _season(message: str, reading: Reading) -> None:
+    text = plain(message)
+    for word, season in SEASON_WORDS.items():
+        if re.search(rf"\b{word}\b", text):
+            reading.season = season
+    for month, season in SEASON_MONTHS.items():
+        if re.search(rf"\b{month}\b", text):
+            reading.season = season
+
+
+# Garment nouns, to tell which garment a numeric size belongs to ("pantalón talle 44").
+GARMENT_NOUNS = (
+    ("jacket", r"\b(?:sacos?|blazers?|smokings?)\b"),
+    ("trousers", r"\bpantal(?:on|ones)\b"),
+    ("shoes", r"\b(?:zapatos?|zapatillas?|mocasines|botas|botines|calzado|nauticos?)\b"),
+    ("shirt", r"\bcamisas?\b"),
+)
+PURCHASE = (
+    r"\b(?:busco|buscando|necesito|quiero|comprar|sumar|agregar|agregame|tambien|ademas"
+    r"|me\s+faltan?|elijo|prefiero|vamos\s+con|me\s+quedo\s+con)\b"
+)
+
+
+def _garment_before(clause: str, position: int):
+    """The garment named last before ``position`` in the clause, or None."""
+    best = None
+    for garment, pattern in GARMENT_NOUNS:
+        for found in re.finditer(pattern, clause[:position]):
+            if best is None or found.start() > best[1]:
+                best = (garment, found.start())
+    return best[0] if best else None
+
+
+def _sizes(message: str, reading: Reading) -> None:
+    text = plain(message)
+    shirt = re.search(r"\bcamisas?\s+(?:talle\s+)?(xxl|xl|xs|s|m|l)\b", text)
+    if shirt:
+        reading.sizes["shirt"] = shirt.group(1).upper()
+    # Shoes: "calzo 42", "zapatos 42", "número 42".
+    shoes = re.search(r"\b(?:calzo(?:\s+el)?|(?:zapatos?|zapatillas?|mocasines|botas|botines|calzado)\s+"
+                      r"(?:talle\s+|numero\s+|n[°o]?\s*)?|numero)\s*(\d{2})\b", text)
+    if shoes:
+        reading.sizes["shoes"] = int(shoes.group(1))
+    # Numeric sizes ("talle 50", "saco 50", "uso el 50", "pantalón 44"): the garment named
+    # last before them in the same clause; none named means the jacket.
+    for clause_match in re.finditer(r"[^.;!?\n]+", text):
+        clause = clause_match.group(0)
+        for found in re.finditer(r"\b(?:talle|saco|uso(?:\s+el)?|pantal(?:on|ones))\s+(?:talle\s+)?(\d{2})\b", clause):
+            if shoes and clause_match.start() + found.start(1) == shoes.start(1):
+                continue
+            garment = _garment_before(clause, found.start(1)) or "jacket"
+            if garment == "shirt":
+                garment = "jacket"
+            reading.sizes.setdefault(garment, int(found.group(1)))
+    if "shirt" not in reading.sizes:
+        # Jackets are sized by number and shirts by letter: a letter size is always the shirt's.
+        letter = re.search(r"\btalle\s+(xxl|xl|xs|s|m|l)\b", text)
+        if letter:
+            reading.sizes["shirt"] = letter.group(1).upper()
+
+
+SIZE_WORDS = dict([
+    ("extra small", "XS"), ("extra chico", "XS"), ("extra chica", "XS"), ("muy chico", "XS"),
+    ("small", "S"), ("chico", "S"), ("chica", "S"),
+    ("medium", "M"), ("mediano", "M"), ("mediana", "M"),
+    ("large", "L"), ("grande", "L"),
+    ("extra large", "XL"), ("extra grande", "XL"),
+    ("doble extra large", "XXL"), ("doble xl", "XXL"), ("2xl", "XXL"), ("xxl", "XXL"), ("extra extra large", "XXL"),
+])  # the six shirt sizes: XS, S, M, L, XL, XXL
+
+
+def _shirt_wish(message: str, reading: Reading) -> None:
+    """Whether the user wants to buy a shirt ("y una camisa") or drops it ("sin camisa")."""
+    text = plain(message)
+    if re.search(r"\b(?:sin|no\s+(?:quiero|necesito|hace\s+falta))\s+(?:la\s+|una\s+)?camisa|\bsolo\s+(?:el\s+)?saco\b", text):
+        reading.wants_shirt = False
+        return
+    for clause in re.split(r"[.;!?\n]", text):
+        if re.search(r"\bcamisas?\b", clause) and not re.search(OWNED_SOLD_GARMENT_PATTERNS["shirt"], clause):
+            reading.wants_shirt = True
+
+
+def _wishes(message: str, reading: Reading) -> None:
+    """Trousers and shoes the user wants to buy ("busco un saco y un pantalón", "pantalón talle 44").
+
+    Without a possessive ("mi pantalón", "tengo zapatos", "con pantalón negro") and with a
+    purchase verb or a size, the garment is a purchase; otherwise it is the user's own.
+    """
+    text = plain(message)
+    for garment, pattern in GARMENT_NOUNS[:3]:
+        noun = pattern
+        if re.search(rf"\b(?:sin|no\s+(?:quiero|necesito|hace\s+falta))\s+(?:el\s+|los\s+|un\s+|unos\s+)?{noun}", text):
+            reading.wants[garment] = False
+            continue
+        if garment in reading.sizes:
+            reading.wants[garment] = True
+            continue
+        for clause in re.split(r"[.;!?\n]", text):
+            for found in re.finditer(noun, clause):
+                before = clause[:found.start()]
+                if re.search(r"\b(?:mi|mis|tengo|tenes|con|estos\s+son|estas\s+son|los\s+tengo|ya\s+tengo)\s+"
+                             r"(?:(?:un|unos|una|el|los|las)\s+)?$", before):
+                    continue  # the user's own
+                if (re.search(PURCHASE, before)
+                        or re.search(r"\b(?:y|por ahora|por el momento)\s+(?:un|unos|una)\s+$", before)
+                        or not before.strip()):
+                    reading.wants[garment] = True
+
+
+def read_answer(message: str, pending: list) -> Reading:
+    """A short reply to the question the assistant just asked: "m", "50", "300 mil".
+
+    Out of context these are ambiguous ("m" is a letter, "50" could be anything), so
+    they are read only against ``pending``, the slots the last turn asked for.
+    """
+    reading = Reading()
+    text = re.sub(r"[¿?¡!.,]", " ", plain(message)).strip()
+    words = re.sub(r"\b(?:talle|de|la|el|una|un|camisa|saco|uso|es|en|para|mi|seria|sería|pantalon|zapatos|"
+                   r"calzo|numero|calzado)\b", " ", text).split()
+    answer = " ".join(words)
+    if "shirt_size" in pending:
+        letter = re.fullmatch(r"(xxl|xl|xs|s|m|l)", answer.replace("2xl", "xxl"))
+        if letter:
+            reading.sizes["shirt"] = letter.group(1).upper()
+        elif answer in SIZE_WORDS:
+            reading.sizes["shirt"] = SIZE_WORDS[answer]
+    numeric = [g for g in ("jacket", "trousers", "shoes") if f"{g}_size" in pending]
+    _budget(message, reading)
+    size_answer = answer
+    if reading.budget is not None:
+        size_answer = re.split(r"\$|\b(?:hasta|maximo|tope|presupuesto|gastar|tengo)\b", answer, maxsplit=1)[0]
+    numbers = re.findall(r"\b(\d{2})\b", size_answer) if not re.search(r"\d{3}|mil|k\b", size_answer) else []
+    for garment, number in zip(numeric, numbers):
+        reading.sizes[garment] = int(number)  # "50", or "50 y 44" for two pending sizes in order
+    if "budget" in pending and reading.budget is None and not numbers:
+        amount = parse_money(answer)
+        if amount and amount >= 1000:
+            reading.budget = amount
+    return reading
+
+
+def _budget(message: str, reading: Reading) -> None:
+    text = plain(message)
+    found = re.search(r"\$\s?(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?", text)
+    if not found:
+        found = re.search(
+            r"\b(?:hasta|maximo|tope|presupuesto(?:\s+de)?|gastar|tengo)\s+(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?",
+            text,
+        )
+    if found:
+        amount = parse_money(found.group(1) + (found.group(2) or ""))
+        if amount and amount >= 1000:  # "talle 50" is not a budget
+            reading.budget = amount
+
+
+def _color(message: str, reading: Reading) -> None:
+    """The color asked for the searched garment: "en verde", "algo verde", "un saco gris"."""
+    text = plain(message)
+    words = "|".join(sorted({plain(w) for w in COLOR_WORDS}, key=len, reverse=True))
+    patterns = (
+        rf"\b(?:en|algo|color|tono)\s+({words})\b",
+        rf"\bsaco\s+(?:de\s+color\s+)?({words})\b",
+    )
+    for pattern in patterns:
+        for found in re.finditer(pattern, text):
+            before = text[max(0, found.start() - 12):found.start()]
+            if re.search(r"\bno\s+(?:sea\s+)?$", before) or "no sea" in before:
+                continue  # "que no sea azul" is not a request for blue
+            reading.color = COLOR_WORDS[found.group(1)]
+            return
+
+
+NEGATIVE_COLOR = (
+    r"\b(?:no\s+(?:sea|quiero(?:\s+(?:algo|nada))?|me\s+gusta(?:\s+el)?)|nada|sin|evit\w*|menos|ni)"
+    r"\s+(?:de\s+)?(?:color\s+)?({words})\b"
+)
+
+
+def _excluded_colors(message: str, reading: Reading) -> None:
+    """Jacket colors the user rejects: "que no sea azul", "nada gris", "sin beige"."""
+    text = plain(message)
+    words = "|".join(sorted({plain(w) for w in COLOR_WORDS}, key=len, reverse=True))
+    for found in re.finditer(NEGATIVE_COLOR.format(words=words), text):
+        color = COLOR_WORDS[found.group(1)]
+        if color not in reading.excluded_colors:
+            reading.excluded_colors.append(color)
+
+
+OPTIONAL = r"\bsi\s+(?:alcanza|da|llega|sobra|queda\s+plata)\b|\bopcional\b|\bde\s+ser\s+posible\b"
+ALTERNATIVE = (
+    r"\b(?:otra|otro|otras|otros)\s+(?:opcion|opciones|alternativa|alternativas|saco|conjunto|combinacion)\b"
+    r"|\balgo\s+(?:distinto|diferente)\b|\bmostrame\s+otr|\bno\s+me\s+convence\b"
+)
+
+
+def option_focus(message: str) -> Optional[str]:
+    text = plain(message)
+    for garment, noun in GARMENT_NOUNS:
+        if re.search(rf"\b(?:opciones?\s+de\s+|alternativas?\s+de\s+|otr[oa]s?\s+|distint[oa]s?\s+|(?:cambiar|cambia|cambiame)\s+(?:(?:el|la|los)\s+)?){noun}", text):
+            return garment
+        if re.search(rf"\b(?:que|cual(?:es)?)\s+{noun}\s+(?:(?:combin\w*|queda\w*|va[n]?)\s+con|tene[sn]|hay|recomenda[sn])\b", text):
+            return garment
+        if re.search(rf"\b(?:ahora\s+(?:(?:quiero|busco|mostrame)\s+)?|y\s+que\s+tal\s+)(?:(?:un|una|unos|los)\s+)?{noun}", text):
+            return garment
+    return None
+
+
+def option_color(message: str, garment: str, explicit_focus: bool) -> Optional[str]:
+    """Read the color in the request for one category, including elliptical follow-ups."""
+    text = plain(message)
+    noun = dict(GARMENT_NOUNS)[garment]
+    words = "|".join(re.escape(word) + "s?" for word in sorted(COLOR_WORDS, key=len, reverse=True))
+    for clause in re.split(r"[.;!?\n]", text):
+        named = re.search(noun, clause) if explicit_focus else None
+        if named:
+            color = re.match(rf"\s+(?:(?:tene[sn]|hay|en|de\s+color)\s+)*({words})\b", clause[named.end():])
+        elif not explicit_focus:
+            color = re.search(rf"\b(?:tene[sn]|hay|busco|quiero|mostrame|prefiero)\s+(?:(?:uno|una|unos|unas|algo|en)\s+)*({words})\b", clause)
+        else:
+            continue
+        if color:
+            word = color[1]
+            return COLOR_WORDS.get(word) or COLOR_WORDS.get(word.removesuffix("s"))
+    return None
+
+
+def _shirt_and_alternative(message: str, reading: Reading) -> None:
+    text = plain(message)
+    for clause in re.split(r"[.;!?\n]", text):
+        if "camisa" in clause and re.search(OPTIONAL, clause):
+            reading.optional_shirt = True
+    if re.search(ALTERNATIVE, text) or option_focus(message):
+        reading.alternative = True
+
+
+def _describe(clause: str, start: int) -> str:
+    """The garment word at ``start`` and the words that qualify it ("pantalón negro de vestir")."""
+    words = re.sub(r"[()]", " ", clause[start:]).split(",")[0].split()
+    kept = [words[0]] if words else []
+    for word in words[1:5]:
+        if plain(word) in DESCRIPTION_STOP:
+            break
+        kept.append(word)
+    while kept and plain(kept[-1]) in {"de", "del", "la", "el"}:
+        kept.pop()
+    return " ".join(kept)
+
+
+def _own_garments(message: str, reading: Reading) -> None:
+    for clause in re.split(r"[.;!?\n]", message):
+        lowered = clause.lower()
+        for garment, pattern in OWN_GARMENT_PATTERNS.items():
+            if garment in reading.wants:
+                continue  # a garment to buy (or explicitly dropped) is not one the user has
+            found = re.search(pattern, lowered)
+            if found:
+                reading.own_garments[garment] = _describe(clause, found.start())
+        for garment, pattern in OWNED_SOLD_GARMENT_PATTERNS.items():
+            found = re.search(pattern, plain(clause))
+            if found:
+                noun = re.search(r"camisa|saco", clause.lower()[found.start():])
+                reading.own_garments[garment] = _describe(clause, found.start() + noun.start())
+
+
+def read(message: str) -> Reading:
+    """Every slot ``message`` states explicitly."""
+    reading = Reading()
+    _event(message, reading)
+    _season(message, reading)
+    _sizes(message, reading)
+    _budget(message, reading)
+    _color(message, reading)
+    _excluded_colors(message, reading)
+    _shirt_and_alternative(message, reading)
+    _shirt_wish(message, reading)
+    _wishes(message, reading)
+    focus = option_focus(message)
+    if focus == "shirt":
+        reading.wants_shirt = True
+    elif focus:
+        reading.wants[focus] = True
+    reading.light_colors = wants_light_colors(message)
+    _own_garments(message, reading)
+    return reading
+
+
+
+def configure(vocabulary: dict, catalog_colors=()) -> None:
+    """Replace the vocabularies (from the admin page) and learn the catalog's colors.
+
+    ``vocabulary`` has ``color_words`` (word -> catalog color), ``size_words`` (word ->
+    shirt size), ``season_months`` (month -> season) and ``other_event_words``. Every
+    ``color_name`` in the catalog is also a color word, so a product loaded with a new
+    color is understood without touching the rules.
+    """
+    global COLOR_WORDS, CATALOG_COLORS, SIZE_WORDS, SEASON_MONTHS, OTHER_EVENT_WORDS
+    colors = {plain(word): color for word, color in vocabulary.get("color_words", COLOR_WORDS).items()}
+    for color in catalog_colors:
+        colors.setdefault(plain(color), color)
+    COLOR_WORDS = colors
+    CATALOG_COLORS = frozenset(colors.values())
+    SIZE_WORDS = {plain(word): str(size).upper() for word, size in vocabulary.get("size_words", SIZE_WORDS).items()}
+    SEASON_MONTHS = {plain(month): season for month, season in vocabulary.get("season_months", SEASON_MONTHS).items()}
+    OTHER_EVENT_WORDS = tuple(plain(w) for w in vocabulary.get("other_event_words", OTHER_EVENT_WORDS) if w.strip())
+
+
+# Occasions a product can declare in its ``occasions`` list (data/full/catalog.json), and how
+# users name them. The contract's events stay night_wedding / other; for "other" the agent
+# looks the event up here and keeps the products that declare it.
+OCCASIONS = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
+OCCASION_PATTERNS = (
+    ("day_wedding", r"\b(?:casamiento|boda|civil)\b.*\b(?:dia|manana|mediodia|tarde)\b"),
+    ("cocktail", r"\b(?:coctel|cocktail|after(?:\s+office)?|vernissage)\b"),
+    ("office", r"\b(?:oficina|entrevista|trabajo|reunion)\b"),
+    ("formal", r"\b(?:gala|etiqueta|black\s+tie|cena\s+formal|graduacion|egresados)\b"),
+    ("outdoor", r"\b(?:aire\s+libre|campo|jardin|quinta|playa)\b"),
+    ("casual", r"\b(?:salida|fin\s+de\s+semana|casual|cumpleanos|cumple|asado)\b"),
+)
+
+
+def occasion_of(event_text: str):
+    """The occasion key an event in the user's words belongs to, or None."""
+    text = plain(event_text or "")
+    for occasion, pattern in OCCASION_PATTERNS:
+        if re.search(pattern, text):
+            return occasion
+    return None
+
+
+# The guide each recognized occasion is checked against for evidence: the user's whole phrase
+# ("cóctel after office en diciembre") scores low against a short guide; its occasion does not.
+OCCASION_PHRASE = {
+    "cocktail": "cóctel o after office",
+    "day_wedding": "casamiento de día",
+    "office": "entrevista u oficina",
+}
+
+LIGHT_COLORS = r"\b(?:algo|colores?|tonos?|saco)\s+(?:mas\s+)?clar[oa]s?\b|\bcolores?\s+claros?\b"
+
+
+def wants_light_colors(message: str) -> bool:
+    """"algo claro", "colores claros": the user drops a specific (dark) color for light ones."""
+    return re.search(LIGHT_COLORS, plain(message)) is not None

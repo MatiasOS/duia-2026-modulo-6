@@ -1,0 +1,45 @@
+{
+  "users": [
+    {
+      "id": "U-2041",
+      "purchases": 14,
+      "colors": [
+        "azul",
+        "gris",
+        "negro"
+      ],
+      "price_range": [
+        90000,
+        210000
+      ],
+      "similar_users": 23
+    },
+    {
+      "id": "U-3187",
+      "purchases": 6,
+      "colors": [
+        "verde",
+        "bordó"
+      ],
+      "price_range": [
+        120000,
+        260000
+      ],
+      "similar_users": 9
+    }
+  ],
+  "own_garments": {
+    "pant": {
+      "name": "Pantalón negro de vestir",
+      "type": "trousers",
+      "color": "#17161B",
+      "source": "dicho en el chat"
+    },
+    "zap": {
+      "name": "Zapatos Oxford negros",
+      "type": "shoes",
+      "color": "#0F0E12",
+      "source": "desde una foto"
+    }
+  }
+}

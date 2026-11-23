@@ -12,6 +12,7 @@ from src.infra import seed_data
 from src.infra.config import load_settings
 from src.infra.corpus_index import CorpusIndex, documents_from_seed
 from src.infra.stock_db import StockDB, build_stock_db
+from src.infra.validate import validate
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,6 +24,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--stock-only and --index-only exclude each other")
 
     settings = load_settings()
+    report = validate(settings.data_dir)
+    for warning in report.warnings:
+        print(f"warning: {warning}")
+    if not report.ok:
+        for error in report.errors:
+            print(f"error: {error}")
+        print("data/ has errors: nothing was built (python -m src.infra.validate)")
+        return 1
     products = seed_data.load_products(settings.data_dir)
     guides = seed_data.load_guides(settings.data_dir)
 

@@ -23,7 +23,9 @@ CREATE TABLE products (
     color_hex          TEXT NOT NULL,
     price              INTEGER NOT NULL CHECK (price >= 0),
     fits_night_wedding INTEGER NOT NULL CHECK (fits_night_wedding IN (0, 1)),
-    season             TEXT NOT NULL
+    season             TEXT NOT NULL,
+    image              TEXT NOT NULL DEFAULT '',
+    occasions          TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE stock (
     sku   TEXT NOT NULL REFERENCES products (sku),
@@ -53,7 +55,7 @@ def build_stock_db(db_path: Path, products: list[dict]) -> None:
         connection.executescript(SCHEMA)
         for product in products:
             connection.execute(
-                "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     product["id"],
                     product["type"],
@@ -63,6 +65,8 @@ def build_stock_db(db_path: Path, products: list[dict]) -> None:
                     product["price"],
                     int(bool(product["fits_night_wedding"])),
                     product["season"],
+                    product.get("image") or "",
+                    ",".join(product.get("occasions") or []),
                 ),
             )
             connection.executemany(
@@ -78,6 +82,20 @@ def build_stock_db(db_path: Path, products: list[dict]) -> None:
     os.replace(partial, db_path)
 
 
+REQUIRED_COLUMNS = {"image", "occasions"}
+
+
+def schema_is_current(db_path: Path) -> bool:
+    """False for a base built by an older version (it lacks columns added since): rebuild it."""
+    try:
+        connection = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(products)")}
+        connection.close()
+    except sqlite3.Error:
+        return False
+    return REQUIRED_COLUMNS <= columns
+
+
 class StockDB:
     """Read-only access to the stock base."""
 
@@ -85,7 +103,12 @@ class StockDB:
         db_path = Path(db_path).resolve()
         if not db_path.is_file():
             raise FileNotFoundError(f"stock base not found: {db_path} (build it with `python3 -m src.infra.build`)")
-        self._connection = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True)
+        if not schema_is_current(db_path):
+            raise RuntimeError(f"stock base {db_path} was built by an older version: "
+                               "rebuild it with `python -m src.infra.build` (or `python run.py --rebuild`)")
+        # check_same_thread=False: the API serves turns from a thread pool. The
+        # connection is read-only, so sharing it across threads is safe.
+        self._connection = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True, check_same_thread=False)
 
     def check_stock(self, sku: str, size: Any) -> dict[str, int]:
         """Units available and unit price of a product in a size.
@@ -102,6 +125,39 @@ class StockDB:
             raise UnknownProductError(sku)
         price, units = row
         return {"stock": units, "price": price}
+
+    def product(self, sku: str) -> dict[str, Any]:
+        """The catalog facts of a product (no stock): type, name, color, price, occasion and season.
+
+        The agent judges a candidate's constraints with these facts, read from the
+        structured base rather than from the free text of the product sheet.
+        """
+        row = self._connection.execute(
+            "SELECT sku, type, name, color_name, color_hex, price, fits_night_wedding, season, image, occasions "
+            "FROM products WHERE sku = ?",
+            (sku,),
+        ).fetchone()
+        if row is None:
+            raise UnknownProductError(sku)
+        keys = ("id", "type", "name", "color_name", "color_hex", "price", "fits_night_wedding", "season", "image", "occasions")
+        product = dict(zip(keys, row))
+        product["fits_night_wedding"] = bool(product["fits_night_wedding"])
+        product["occasions"] = [o for o in product["occasions"].split(",") if o]
+        return product
+
+    def colors(self) -> list[str]:
+        """Every color name in the catalog (the rule reader learns them as color words)."""
+        return [r[0] for r in self._connection.execute("SELECT DISTINCT color_name FROM products")]
+
+    def sizes(self, sku: str) -> dict[str, int]:
+        """Every size of a product with units in stock: ``{"48": 1, "50": 3}``.
+
+        Used to tell the user which sizes exist when theirs is sold out.
+        """
+        rows = self._connection.execute(
+            "SELECT size, units FROM stock WHERE sku = ? AND units > 0", (sku,)
+        ).fetchall()
+        return {size: units for size, units in rows}
 
     def describe(self) -> dict[str, int]:
         """Row counts, for health checks."""

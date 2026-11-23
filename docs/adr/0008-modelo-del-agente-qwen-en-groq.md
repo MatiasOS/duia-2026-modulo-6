@@ -12,7 +12,7 @@ El catálogo de Groq cambia seguido. Según su documentación, leída el 2026-11
 
 | Modelo | Situación |
 | --- | --- |
-| `openai/gpt-oss-120b`, `openai/gpt-oss-20b` | Producción. Misma familia: no sirven como agente si el juez es `gpt-oss-120b`. |
+| `openai/gpt-oss-120b`, `openai/gpt-oss-20b` | Producción. Misma familia: no sirven como agente si el juez pertenece a la familia GPT OSS. |
 | `qwen/qwen3.8-27b` | **Preview** ("solo para evaluación, puede discontinuarse con poco aviso"). Familia distinta. En `models.list()`. |
 | `llama-3.3-70b-versatile`, `llama-3.1-8b-instant` | Baja el 16/08/26. |
 | `qwen/qwen3-32b`, Llama 4, Kimi K2 | Dados de baja. |
@@ -20,7 +20,7 @@ El catálogo de Groq cambia seguido. Según su documentación, leída el 2026-11
 
 ## Decisión
 
-**El agente usa `qwen/qwen3.8-27b` en Groq, con temperatura 0**, a través de `langchain-groq` (`ChatGroq`), como en las notebooks de Clase 2. El juez de la evaluación puede seguir siendo `openai/gpt-oss-120b`, de otra familia, sin cambios.
+**El agente usa `qwen/qwen3.8-27b` en Groq, con temperatura 0**, a través de `langchain-groq` (`ChatGroq`), como en las notebooks de Clase 2. En `feature/chatbot`, el juez se configura por defecto como `openai/gpt-oss-20b`, de otra familia.
 
 **El modelo es una configuración, no una constante:** `GROQ_MODEL` en `.env` (`src/rag/config.py`). Cambiarlo es una línea. Para que el cambio no pase inadvertido:
 

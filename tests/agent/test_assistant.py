@@ -1,0 +1,281 @@
+"""The assistant end to end: storage built in a temp dir with the real embedding model.
+
+Skipped when the libraries or the model are missing. The conversations are the
+demo scenarios (``src/api/scenarios.py``), checked against the contract
+invariants; the benchmark itself (``eval/run_benchmark.py``) checks them against
+the evaluator's ground truth, which ``src/`` never reads.
+"""
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+try:
+    import chromadb  # noqa: F401
+    import langgraph  # noqa: F401
+    import sentence_transformers  # noqa: F401
+except ImportError:  # pragma: no cover
+    langgraph = None
+
+from eval.contract import CaseTrace
+from eval.metrics.conformance import check_conformance
+from eval.seed import load
+from src.api.scenarios import SCENARIOS
+from src.infra import seed_data
+from src.infra.config import ROOT, load_settings
+from src.infra.corpus_index import CorpusIndex, documents_from_seed
+from src.infra.stock_db import build_stock_db
+
+EXPECTED_DECISIONS = {
+    "success": ["clarify", "recommend", "recommend"],
+    "problem": ["ask_change"],
+    "change": ["recommend", "recommend", "recommend"],
+    "no_evidence": ["no_evidence"],
+    "missing": ["clarify"],
+    "alternative": ["recommend", "recommend", "recommend"],
+    "optional_shirt": ["recommend"],
+}
+
+
+class FakeResponse:
+    def __init__(self, content):
+        self.content = content
+        self.usage_metadata = {"input_tokens": 10, "output_tokens": 5}
+
+
+class FakeLLM:
+    """Stands in for ChatGroq: structured output for the reader, text for the generator."""
+
+    def __init__(self, extraction=None, text="Combina con tu pantalón negro (GUIA-12).", fail=False):
+        self.extraction, self.text, self.fail = extraction or {}, text, fail
+
+    def with_structured_output(self, schema):
+        outer = self
+
+        class Structured:
+            def invoke(self, messages):
+                if outer.fail:
+                    raise RuntimeError("groq is down")
+                return schema(**outer.extraction)
+
+        return Structured()
+
+    def invoke(self, messages):
+        if self.fail:
+            raise RuntimeError("groq is down")
+        return FakeResponse(self.text)
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class AssistantTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from src.agent import OutfitAssistant
+
+        cls._tmp = tempfile.TemporaryDirectory()
+        settings = replace(load_settings(), storage_dir=Path(cls._tmp.name))
+        data_dir = ROOT / "data"
+        build_stock_db(settings.stock_db_path, seed_data.load_products(data_dir))
+        index = CorpusIndex(settings.chroma_dir, settings.embedding_model)
+        try:
+            index.rebuild(documents_from_seed(seed_data.load_products(data_dir), seed_data.load_guides(data_dir)))
+        except Exception as error:  # offline on the first run
+            raise unittest.SkipTest(f"embedding model not available: {error}")
+        index.close()
+        cls.settings = settings
+        cls.offline = OutfitAssistant(settings=settings, mode="off")
+        cls.make = staticmethod(lambda llm: OutfitAssistant(settings=settings, llm=llm, mode="auto"))
+        cls.seed = load()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.offline.retriever.index.close()
+        cls._tmp.cleanup()
+
+    def converse(self, assistant, scenario):
+        state = assistant.new_state(scenario["user_id"])
+        turns = []
+        for message in scenario["messages"]:
+            state, turn = assistant.run_turn(state, message)
+            turn.measured_duration_ms = turn.total_duration_ms + 1
+            turns.append(turn)
+        return state, turns
+
+    def test_every_scenario_takes_the_expected_decisions_and_honors_the_contract(self):
+        for scenario in SCENARIOS:
+            with self.subTest(scenario=scenario["id"]):
+                _, turns = self.converse(self.offline, scenario)
+                self.assertEqual([t.decision for t in turns], EXPECTED_DECISIONS[scenario["id"]])
+                checks = check_conformance(scenario["messages"], CaseTrace(scenario["id"], turns), self.seed)
+                failed = {name: c["detail"] for name, c in checks.items() if not c["passed"]}
+                self.assertEqual(failed, {})
+
+    def test_a_recommendation_separates_own_garments_and_shows_ids_sizes_and_prices(self):
+        _, turns = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertEqual(sorted(final.recommendation.own_garments), ["shoes", "trousers"])
+        for product in final.recommendation.products:
+            self.assertIn(product.id, final.response)
+            self.assertIn(f"talle {product.size}", final.response)
+        self.assertIn("Lo que ya tenés", final.response)
+
+    def test_a_recommendation_offers_several_options_with_different_jackets(self):
+        _, turns = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertIn("**Otras opciones**", final.response)
+        self.assertIn("Opción 2", final.response)
+        self.assertEqual(final.recommendation.products[0].id, "SAC-0388")  # the contract keeps the first
+
+    def test_another_option_changes_the_jacket_and_a_rejected_color_is_avoided(self):
+        from src.agent import ranking
+
+        scenario = next(s for s in SCENARIOS if s["id"] == "alternative")
+        previous, ranking.OPTIONS_COUNT = ranking.OPTIONS_COUNT, 1  # one option per turn, as before
+        try:
+            _, turns = self.converse(self.offline, scenario)
+        finally:
+            ranking.OPTIONS_COUNT = previous
+        first, second, third = (t.recommendation.products[0].id for t in turns)
+        self.assertNotEqual(first, second)
+        self.assertNotEqual(self.seed.products[third]["color_name"], "verde")
+
+    def test_an_optional_shirt_is_left_out_when_it_does_not_fit(self):
+        scenario = next(s for s in SCENARIOS if s["id"] == "optional_shirt")
+        _, turns = self.converse(self.offline, scenario)
+        products = turns[-1].recommendation.products
+        self.assertEqual([self.seed.products[p.id]["type"] for p in products], ["jacket"])
+        self.assertIn("No alcanzó para sumar camisa", turns[-1].response)
+
+    def test_it_asks_the_shirt_size_and_understands_a_bare_letter(self):
+        state = self.offline.new_state("U-2041")
+        state, turn = self.offline.run_turn(state, "Casamiento de noche en enero, saco talle 50 y camisa, hasta $300.000")
+        self.assertEqual((turn.decision, turn.missing), ("clarify", ["sizes"]))
+        self.assertIn("talle de camisa", turn.response)
+        state, turn = self.offline.run_turn(state, "m")
+        self.assertEqual(turn.decision, "recommend")
+        self.assertEqual({p.size for p in turn.recommendation.products}, {50, "M"})
+
+    def test_a_sold_out_size_offers_the_sizes_in_stock(self):
+        state = self.offline.new_state(None)
+        state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco talle 54, hasta $280.000")
+        self.assertEqual(turn.recommendation.blocked_by, "size")
+        self.assertIn("no hay talle 54; sí hay", turn.response)
+        state, turn = self.offline.run_turn(state, "52")
+        self.assertEqual((turn.decision, turn.context.sizes), ("recommend", {"jacket": 52}))
+
+    def test_an_exceeded_budget_offers_the_cheapest_combinations(self):
+        state = self.offline.new_state(None)
+        state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco 50 y camisa M, hasta $150.000")
+        self.assertIn("Las más económicas", turn.response)
+        state, turn = self.offline.run_turn(state, "250 mil")
+        self.assertEqual((turn.decision, turn.context.budget), ("recommend", 250000))
+
+    def test_the_closest_but_sold_out_jacket_is_explained(self):
+        _, turns = self.converse(self.offline, SCENARIOS[0])
+        self.assertIn("queda afuera", turns[-1].response)
+        self.assertNotIn(turns[-1].rankings.semantic[0], turns[-1].citations)
+
+    def test_the_llm_writes_the_explanation_and_its_citations_count(self):
+        assistant = self.make(FakeLLM(text="Para la noche, saco oscuro (GUIA-07) y con pantalón negro va el azul (GUIA-12)."))
+        _, turns = self.converse(assistant, SCENARIOS[0])
+        final = turns[-1]
+        self.assertIn("saco oscuro (GUIA-07)", final.response)
+        self.assertIn("GUIA-12", final.citations)
+        self.assertGreater(final.usage["llm_calls"], 0)
+        self.assertEqual(final.decision, "recommend")
+
+    def test_the_llm_fills_what_the_rules_miss(self):
+        extraction = {"event": "night_wedding", "season": "summer", "jacket_size": 50, "budget": 250000}
+        assistant = self.make(FakeLLM(extraction=extraction))
+        state = assistant.new_state("U-2041")
+        state, turn = assistant.run_turn(state, "Me invitaron a una boda nocturna en diciembre, uso el cincuenta, gasto 250 lucas")
+        self.assertEqual(turn.context.sizes, {"jacket": 50})
+        self.assertEqual(turn.decision, "recommend")
+
+    def test_unspecified_wedding_time_stays_pending_after_size_and_budget(self):
+        for extraction in ({"event": "other", "event_text": "un casamiento"}, {"event": "night_wedding"}):
+            with self.subTest(extraction=extraction):
+                assistant = self.make(FakeLLM(extraction=extraction))
+                state = assistant.new_state(None)
+                state, turn = assistant.run_turn(state, "Tengo un casamiento y necesito un saco")
+                self.assertEqual(turn.decision, "clarify")
+                self.assertIn("¿El casamiento es de día o de noche?", turn.response)
+                self.assertIn("talle de saco", turn.response)
+                state, turn = assistant.run_turn(state, "50 y quiero gatar maximo 800000")
+                self.assertEqual((turn.decision, turn.missing, turn.tool_calls), ("clarify", ["event"], []))
+                self.assertIn("¿El casamiento es de día o de noche?", turn.response)
+                self.assertEqual((turn.context.sizes, turn.context.budget), ({"jacket": 50}, 800000))
+                _, turn = assistant.run_turn(state, "de noche")
+                self.assertEqual((turn.context.event, turn.decision), ("night_wedding", "recommend"))
+
+    def test_a_saved_generic_wedding_can_be_clarified_as_daytime(self):
+        assistant = self.make(FakeLLM(extraction={"event": "night_wedding"}))
+        state = assistant.new_state(None)
+        state["context"].event = "other"
+        state["event_text"] = "un casamiento"
+        state["context"].sizes = {"jacket": 50}
+        state["context"].budget = 800000
+        state, turn = assistant.run_turn(state, "¿Qué opciones hay?")
+        self.assertEqual((turn.decision, turn.missing), ("clarify", ["event"]))
+        state, turn = assistant.run_turn(state, "de día")
+        self.assertEqual((turn.context.event, state["event_text"]), ("other", "casamiento de día"))
+
+    def test_a_failing_llm_falls_back_to_rules_and_templates(self):
+        assistant = self.make(FakeLLM(fail=True))
+        _, turns = self.converse(assistant, SCENARIOS[0])
+        self.assertEqual([t.decision for t in turns], EXPECTED_DECISIONS["success"])
+        self.assertGreater(turns[-1].usage.get("llm_errors", 0), 0)
+
+    def test_selected_outfit_stays_fixed_when_shopping_for_shirts_and_shoes(self):
+        from src.agent import OutfitAssistant
+
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir = ROOT / "data" / "full"
+            settings = replace(self.settings, data_dir=data_dir, storage_dir=Path(folder))
+            products, guides = seed_data.load_products(data_dir), seed_data.load_guides(data_dir)
+            build_stock_db(settings.stock_db_path, products)
+            index = CorpusIndex(settings.chroma_dir, settings.embedding_model)
+            try:
+                index.rebuild(documents_from_seed(products, guides))
+            finally:
+                index.close()
+            assistant = OutfitAssistant(settings=settings, mode="off")
+            try:
+                self.check_shirt_and_shoe_options(assistant)
+            finally:
+                assistant.retriever.index.close()
+                assistant.stock_db.close()
+
+    def check_shirt_and_shoe_options(self, assistant):
+        state = assistant.new_state(None)
+        for message in (
+            "Casamiento de noche, quiero un saco talle 50, máximo 800000",
+            "Vamos con el saco mezcla lino negro. ¿Qué pantalones combinan con ese saco?",
+            "talle 42",
+            "¿No tenés uno negro?",
+            "Elijo pantalón de gabardina negro slim. ¿Qué camisas tenés blancas?",
+            "talle M",
+        ):
+            state, turn = assistant.run_turn(state, message)
+        self.assertEqual(turn.decision, "recommend")
+        locked = {"jacket": "SAC-1003", "trousers": "PAN-4037"}
+        self.assertEqual(state["locked_products"], locked)
+        options = state["details"]["options"]
+        self.assertEqual(len(options), 3)
+        self.assertTrue(all([item["id"] for item in combo[:2]] == list(locked.values()) for combo in options))
+        shirts = {combo[2]["id"] for combo in options}
+        self.assertEqual(len(shirts), 3)
+        self.assertTrue(all(assistant.stock_db.product(sku)["color_name"] == "blanco" for sku in shirts))
+        shirt = options[1][2]["id"]
+        state, turn = assistant.run_turn(state, "Elijo la opción 2. ¿Qué zapatos tenés?")
+        self.assertEqual(turn.decision, "clarify")
+        state, turn = assistant.run_turn(state, "42")
+        self.assertEqual(turn.decision, "recommend")
+        self.assertEqual(state["locked_products"], {**locked, "shirt": shirt})
+        options = state["details"]["options"]
+        self.assertTrue(all([item["id"] for item in combo[:3]] == [*locked.values(), shirt] for combo in options))
+        self.assertEqual(len({combo[3]["id"] for combo in options}), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

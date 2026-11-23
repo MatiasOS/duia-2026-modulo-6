@@ -21,6 +21,7 @@ from src.rag.retriever import (
     Retriever,
     build_query,
     event_phrase,
+    facet_queries,
     garments_to_search,
 )
 from tests.infra.test_corpus_index import MODEL, fake_embedder
@@ -66,6 +67,15 @@ class QueryTest(unittest.TestCase):
 
     def test_an_empty_context_searches_for_a_jacket_only(self):
         self.assertEqual(build_query(RequestContext()), "saco")
+
+    def test_one_question_per_facet(self):
+        queries = facet_queries(night_wedding(own_garments=["trousers"]), own_descriptions=["pantalón negro"])
+        self.assertEqual(queries, {
+            "event": "casamiento de noche",
+            "season": "qué telas usar en verano",
+            "own:pantalón negro": "colores que combinan con pantalón negro",
+        })
+        self.assertEqual(facet_queries(RequestContext()), {})
 
 
 @unittest.skipIf(chromadb is None, "chromadb is not installed")
@@ -148,6 +158,18 @@ class RetrieveTest(unittest.TestCase):
         retrieval = self.retriever().retrieve(context, event_text="recital de rock")
         self.assertIn("recital de rock", retrieval.query)
         self.assertIsNotNone(retrieval.event_score)
+
+    def test_facet_guides_are_retrieved_and_cleared_by_the_threshold(self):
+        context = night_wedding(own_garments=["trousers"])
+        everything = self.retriever(facet_threshold=-1.0, evidence_threshold=-1.0).retrieve(context)
+        self.assertEqual(set(everything.facet_guides), {"event", "season", "own:pantalón"})
+        retrieved = {g.id for g in everything.guides}
+        self.assertTrue({g.id for g in everything.grounding_guides} <= retrieved)
+        self.assertEqual(self.retriever(facet_threshold=1.01).retrieve(context).facet_guides, {})
+
+    def test_without_evidence_the_event_covers_no_facet(self):
+        retrieval = self.retriever(facet_threshold=-1.0, evidence_threshold=1.01).retrieve(night_wedding())
+        self.assertNotIn("event", retrieval.facet_guides)
 
     def test_without_an_event_there_is_no_evidence(self):
         retrieval = self.retriever(evidence_threshold=0.0).retrieve(RequestContext(sizes={"jacket": 50}))

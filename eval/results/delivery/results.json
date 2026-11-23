@@ -1,12 +1,25 @@
 {
   "summary": {
     "run_id": "delivery",
-    "date": "2026-11-19 14:28:47",
-    "assistant": "eval.mock_assistant:assistant",
+    "date": "2026-11-23 14:48:11",
+    "assistant": "src.agent:OutfitAssistant",
     "repetitions": 3,
-    "python": "3.13.7",
-    "commit": "35054a9",
-    "agent_meta": {},
+    "python": "3.11.18",
+    "commit": "82a5a11",
+    "agent_meta": {
+      "llm": "offline",
+      "llm_mode": "off",
+      "agent_model": "qwen/qwen3.8-27b",
+      "temperature": 0.05,
+      "max_tokens": 1024,
+      "prompt_version": "rag-v1",
+      "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "admin_overrides": [
+        "llm",
+        "assistant",
+        "prompts"
+      ]
+    },
     "cases": 5,
     "cases_passed": 5,
     "first_viable": {
@@ -17,60 +30,60 @@
     "latency": {
       "measured_turns": {
         "n": 27,
-        "min": 0.06150000263005495,
-        "p50": 0.13383300392888486,
-        "mean": 0.2108411847277441,
-        "p95": 0.5790839932160452,
-        "max": 1.6563340032007545
+        "min": 22.400917019695044,
+        "p50": 36.8964170338586,
+        "mean": 268.85580268033124,
+        "p95": 43.244624976068735,
+        "max": 6381.389083922841
       },
       "reported_stages": {
         "understand_request": {
           "n": 27,
-          "min": 0.00695799826644361,
-          "p50": 0.009749986929818988,
-          "mean": 0.027782369956926064,
-          "p95": 0.06400000711437315,
-          "max": 0.4307080089347437
+          "min": 0.11312495917081833,
+          "p50": 0.17045799177139997,
+          "mean": 0.26699537152631414,
+          "p95": 1.174667035229504,
+          "max": 1.7528330208733678
         },
         "retrieval": {
           "n": 27,
-          "min": 0.03037499845959246,
-          "p50": 0.041791005060076714,
-          "mean": 0.09980248136411386,
-          "p95": 0.07354200351983309,
-          "max": 1.5542920009465888
+          "min": 21.509208949282765,
+          "p50": 33.39112503454089,
+          "mean": 267.405745262901,
+          "p95": 41.7702910490334,
+          "max": 6377.577583072707
         },
         "generate_response": {
           "n": 27,
-          "min": 0.00012500095181167126,
-          "p50": 0.006166999810375273,
-          "mean": 0.011137333651142264,
-          "p95": 0.056375007261522114,
-          "max": 0.08108399924822152
+          "min": 0.0029170187190175056,
+          "p50": 0.03045797348022461,
+          "mean": 0.024620288362105686,
+          "p95": 0.04837499000132084,
+          "max": 0.05462497938424349
         },
         "profile": {
           "n": 18,
-          "min": 0.0002079905243590474,
-          "p50": 0.0002500019036233425,
-          "mean": 0.0002822772431601253,
+          "min": 0.0007079215720295906,
+          "p50": 0.0012080417945981026,
+          "mean": 0.0013378384109172556,
           "p95": null,
-          "max": 0.0005409965524449944
+          "max": 0.002374988980591297
         },
         "stock": {
           "n": 18,
-          "min": 0.004374989657662809,
-          "p50": 0.00654099858365953,
-          "mean": 0.007266110009772496,
+          "min": 0.09524996858090162,
+          "p50": 0.13516598846763372,
+          "mean": 0.13858077323271167,
           "p95": null,
-          "max": 0.014959005056880414
+          "max": 0.23041595704853535
         },
         "ranking": {
           "n": 18,
-          "min": 0.020374995074234903,
-          "p50": 0.03783300053328276,
-          "mean": 0.05154866569985946,
+          "min": 0.04345807246863842,
+          "p50": 0.05508400499820709,
+          "mean": 0.05519203841686249,
           "p95": null,
-          "max": 0.2560419961810112
+          "max": 0.0838330015540123
         }
       }
     },
@@ -222,17 +235,17 @@
           "recommend"
         ],
         "responses": [
-          "Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?",
-          "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)",
-          "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro y zapatos negros. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)"
+          "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900"
         ],
         "final": {
           "context": {
             "event": "night_wedding",
             "season": "summer",
             "sizes": {
-              "jacket": 50,
-              "shirt": "M"
+              "shirt": "M",
+              "jacket": 50
             },
             "budget": 280000,
             "color": null,
@@ -267,8 +280,10 @@
           "missing": [],
           "citations": [
             "GUIA-07",
+            "GUIA-03",
             "GUIA-12",
-            "GUIA-03"
+            "SAC-0388",
+            "CAM-1102"
           ]
         }
       },
@@ -346,7 +361,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -465,7 +480,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -584,7 +599,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -634,13 +649,13 @@
       "passed_repetitions": 3,
       "passed": true,
       "retrieval": {
-        "retrieved": 16,
+        "retrieved": 18,
         "recall": 1.0,
-        "precision": 0.4375,
+        "precision": 0.3888888888888889,
         "mrr": 0.5
       },
       "ranking": {
-        "tau_semantic_hybrid": 0.5,
+        "tau_semantic_hybrid": 0.07142857142857142,
         "viable": [
           "SAC-0388",
           "SAC-0451"
@@ -648,16 +663,16 @@
         "semantic": {
           "order": [
             "SAC-0417",
-            "SAC-0388",
-            "SAC-0451",
             "SAC-0390",
             "SAC-0233",
-            "SAC-0512",
-            "SAC-0602",
-            "SAC-0187"
+            "SAC-0388",
+            "SAC-0451",
+            "SAC-0733",
+            "SAC-0187",
+            "SAC-0512"
           ],
-          "style_ndcg": 0.9357847944877146,
-          "utility_ndcg": 0.6934264036172708
+          "style_ndcg": 0.8613566455634184,
+          "utility_ndcg": 0.5012658353418872
         },
         "context": {
           "order": [
@@ -667,10 +682,10 @@
             "SAC-0390",
             "SAC-0233",
             "SAC-0512",
-            "SAC-0602",
+            "SAC-0733",
             "SAC-0187"
           ],
-          "style_ndcg": 0.9357847944877146,
+          "style_ndcg": 0.9357847944877143,
           "utility_ndcg": 1.0
         },
         "hybrid": {
@@ -682,9 +697,9 @@
             "SAC-0417",
             "SAC-0390",
             "SAC-0187",
-            "SAC-0602"
+            "SAC-0733"
           ],
-          "style_ndcg": 0.9357847944877146,
+          "style_ndcg": 0.9357847944877143,
           "utility_ndcg": 1.0
         }
       }
@@ -715,7 +730,7 @@
           "clarify"
         ],
         "responses": [
-          "Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?"
+          "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?"
         ],
         "final": {
           "context": {
@@ -1092,7 +1107,7 @@
           "no_evidence"
         ],
         "responses": [
-          "No encontré guías de estilo que cubran ese evento, así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece?"
+          "No encontré guías de estilo que cubran ese evento «gala de disfraces espacial en la playa», así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece (por ejemplo, un casamiento de noche)?"
         ],
         "final": {
           "context": {
@@ -1473,7 +1488,7 @@
           "ask_change"
         ],
         "responses": [
-          "No hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto: sin esa condición hay 2 opción(es) desde $134.000 (SAC-0233, SAC-0388), y tu máximo es $120.000. ¿Qué cambio aceptarías?"
+          "Revisé el stock de 8 productos y no hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto. Las más económicas que cumplen lo demás: SAC-0233 = $134.000; SAC-0388 = $198.500. ¿Podés subir el presupuesto o preferís sacar algo?"
         ],
         "final": {
           "context": {
@@ -1498,11 +1513,7 @@
             "blocked_by": "budget"
           },
           "missing": [],
-          "citations": [
-            "GUIA-07",
-            "GUIA-12",
-            "GUIA-03"
-          ]
+          "citations": []
         }
       },
       "repetitions": [
@@ -1852,54 +1863,54 @@
       "passed_repetitions": 3,
       "passed": true,
       "retrieval": {
-        "retrieved": 11,
-        "recall": 1.0,
-        "precision": 0.5454545454545454,
-        "mrr": 0.5
+        "retrieved": 13,
+        "recall": 0.8333333333333334,
+        "precision": 0.38461538461538464,
+        "mrr": 1.0
       },
       "ranking": {
-        "tau_semantic_hybrid": 0.14285714285714285,
+        "tau_semantic_hybrid": 0.07142857142857142,
         "viable": [],
         "semantic": {
           "order": [
             "SAC-0417",
-            "SAC-0388",
-            "SAC-0451",
             "SAC-0390",
+            "SAC-0388",
+            "SAC-0705",
             "SAC-0233",
-            "SAC-0512",
             "SAC-0602",
-            "SAC-0187"
+            "SAC-0451",
+            "SAC-0512"
           ],
-          "style_ndcg": 0.9357847944877146,
+          "style_ndcg": 0.7012869951253081,
           "utility_ndcg": null
         },
         "context": {
           "order": [
             "SAC-0388",
             "SAC-0233",
-            "SAC-0187",
             "SAC-0417",
             "SAC-0451",
             "SAC-0512",
             "SAC-0390",
+            "SAC-0705",
             "SAC-0602"
           ],
-          "style_ndcg": 0.9719643720954757,
+          "style_ndcg": 0.9520727775370875,
           "utility_ndcg": null
         },
         "hybrid": {
           "order": [
             "SAC-0388",
             "SAC-0233",
-            "SAC-0187",
             "SAC-0512",
             "SAC-0417",
             "SAC-0451",
             "SAC-0390",
+            "SAC-0705",
             "SAC-0602"
           ],
-          "style_ndcg": 0.8118947216573654,
+          "style_ndcg": 0.9100193356803009,
           "utility_ndcg": null
         }
       }
@@ -1994,17 +2005,17 @@
           "recommend"
         ],
         "responses": [
-          "Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro y zapatos negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)",
-          "Del catálogo te propongo SAC-0451 (Saco mezcla lino verde botella, talle 50, $189.000) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $243.900. Combina con lo que ya tenés: pantalón negro y zapatos negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle y el color. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)",
-          "Del catálogo te propongo SAC-0451 (Saco mezcla lino verde botella, talle 50, $189.000) con CAM-1150 (Camisa algodón blanca, talle M, $38.900): total $227.900. Combina con lo que ya tenés: pantalón negro y zapatos negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle y el color. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)"
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150"
         ],
         "final": {
           "context": {
             "event": "night_wedding",
             "season": "summer",
             "sizes": {
-              "jacket": 50,
-              "shirt": "M"
+              "shirt": "M",
+              "jacket": 50
             },
             "budget": 230000,
             "color": "verde",
@@ -2039,8 +2050,10 @@
           "missing": [],
           "citations": [
             "GUIA-07",
+            "GUIA-03",
             "GUIA-12",
-            "GUIA-03"
+            "SAC-0451",
+            "CAM-1150"
           ]
         }
       },
@@ -2118,7 +2131,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -2237,7 +2250,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -2356,7 +2369,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -2406,29 +2419,29 @@
       "passed_repetitions": 3,
       "passed": true,
       "retrieval": {
-        "retrieved": 16,
+        "retrieved": 18,
         "recall": 1.0,
-        "precision": 0.3125,
+        "precision": 0.2777777777777778,
         "mrr": 0.3333333333333333
       },
       "ranking": {
-        "tau_semantic_hybrid": 0.2857142857142857,
+        "tau_semantic_hybrid": 0.0,
         "viable": [
           "SAC-0451"
         ],
         "semantic": {
           "order": [
             "SAC-0417",
-            "SAC-0388",
             "SAC-0451",
             "SAC-0390",
             "SAC-0233",
-            "SAC-0512",
-            "SAC-0602",
-            "SAC-0187"
+            "SAC-0388",
+            "SAC-0733",
+            "SAC-0187",
+            "SAC-0512"
           ],
-          "style_ndcg": 0.7711718900041457,
-          "utility_ndcg": 0.5
+          "style_ndcg": 0.813379843094004,
+          "utility_ndcg": 0.6309297535714574
         },
         "context": {
           "order": [
@@ -2438,7 +2451,7 @@
             "SAC-0390",
             "SAC-0233",
             "SAC-0512",
-            "SAC-0602",
+            "SAC-0733",
             "SAC-0187"
           ],
           "style_ndcg": 0.9903929125301808,
@@ -2452,8 +2465,8 @@
             "SAC-0390",
             "SAC-0233",
             "SAC-0187",
-            "SAC-0417",
-            "SAC-0602"
+            "SAC-0733",
+            "SAC-0417"
           ],
           "style_ndcg": 0.8807824012671632,
           "utility_ndcg": 1.0

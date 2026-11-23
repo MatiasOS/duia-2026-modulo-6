@@ -32,11 +32,20 @@ PRIMARY_GARMENT = "jacket"
 SHEETS_PER_GARMENT = 8
 GUIDES_PER_QUERY = 3
 
+# Multi-query retrieval of guides: one short question per facet of the request (the
+# event, the season, each garment the user already has). The whole request as one
+# query is dominated by its longest part and misses the season and color guides;
+# a question per facet finds them (docs/RAG.md, "Guías por faceta"). The closest
+# guide of a facet counts only above this cosine similarity.
+FACET_THRESHOLD = 0.5
+
 # Spanish vocabulary: the users and the corpus are in Spanish. These are values the
 # query is written with, not names (the keys are the contract's English vocabulary).
 EVENT_TEXT = {"night_wedding": "casamiento de noche"}
 SEASON_WORD = {"summer": "verano", "winter": "invierno"}
 GARMENT_WORD = {"jacket": "saco", "shirt": "camisa", "trousers": "pantalón", "shoes": "zapatos"}
+SEASON_QUESTION = "qué telas usar en {season}"
+OWN_GARMENT_QUESTION = "colores que combinan con {garment}"
 
 
 @dataclass
@@ -48,6 +57,16 @@ class Retrieval:
     guides: list[Context] = field(default_factory=list)
     event_score: Optional[float] = None                 # similarity of the event to its closest guide
     has_evidence: bool = False
+    # facet -> the guide that covers it (only facets whose closest guide clears FACET_THRESHOLD)
+    facet_guides: dict[str, Context] = field(default_factory=dict)
+
+    @property
+    def grounding_guides(self) -> list[Context]:
+        """The guides that cover some facet of the request, without repeats: what an answer cites."""
+        unique: dict[str, Context] = {}
+        for guide in self.facet_guides.values():
+            unique.setdefault(guide.id, guide)
+        return list(unique.values())
 
     @property
     def contexts(self) -> list[Context]:
@@ -56,9 +75,11 @@ class Retrieval:
 
 
 def garments_to_search(context: RequestContext) -> list[str]:
-    """The jacket first, then any other garment the user gave a size for and does not own."""
-    others = [g for g in context.sizes if g != PRIMARY_GARMENT and g not in context.own_garments]
-    return [PRIMARY_GARMENT] + others
+    """Search sized garments, with a jacket fallback for standalone retrieval without sizes."""
+    selected = [g for g in context.sizes if g not in context.own_garments]
+    return sorted(selected, key=lambda garment: garment != PRIMARY_GARMENT) or (
+        [] if PRIMARY_GARMENT in context.own_garments else [PRIMARY_GARMENT]
+    )
 
 
 def event_phrase(context: RequestContext, event_text: str = "") -> str:
@@ -86,6 +107,26 @@ def build_query(context: RequestContext, event_text: str = "", own_descriptions:
     return " ".join(parts)
 
 
+def facet_queries(
+    context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = ()
+) -> dict[str, str]:
+    """One short question per facet of the request: ``{facet: query}``.
+
+    Facets: ``event``, ``season`` and one ``own:<description>`` per garment the
+    user already has. Each one is searched alone among the guides.
+    """
+    queries: dict[str, str] = {}
+    event = event_phrase(context, event_text)
+    if event:
+        queries["event"] = event
+    if context.season:
+        queries["season"] = SEASON_QUESTION.format(season=SEASON_WORD[context.season])
+    own = list(own_descriptions) or [GARMENT_WORD.get(g, g) for g in context.own_garments]
+    for description in own:
+        queries[f"own:{description}"] = OWN_GARMENT_QUESTION.format(garment=description)
+    return queries
+
+
 class Retriever:
     def __init__(
         self,
@@ -93,11 +134,13 @@ class Retriever:
         sheets_per_garment: int = SHEETS_PER_GARMENT,
         guides_per_query: int = GUIDES_PER_QUERY,
         evidence_threshold: float = EVIDENCE_THRESHOLD,
+        facet_threshold: float = FACET_THRESHOLD,
     ) -> None:
         self.index = index
         self.sheets_per_garment = sheets_per_garment
         self.guides_per_query = guides_per_query
         self.evidence_threshold = evidence_threshold
+        self.facet_threshold = facet_threshold
 
     def search(
         self, query: str, k: int = 5, kind: Optional[str] = None, product_type: Optional[str] = None
@@ -133,10 +176,25 @@ class Retriever:
         if event_hits and event_hits[0].id not in {g.id for g in guides}:
             guides.append(event_hits[0])
 
+        # Multi-query: the closest guide of each facet, kept only when it is close enough.
+        # The event facet reuses the search above; an event without evidence covers nothing.
+        evidence = has_evidence(event_score, self.evidence_threshold)
+        facet_guides: dict[str, Context] = {}
+        for facet, facet_query in facet_queries(context, event_text, own_descriptions).items():
+            if facet == "event":
+                hits = event_hits if evidence else []
+            else:
+                hits = self.search(facet_query, 1, kind="guide")
+            if hits and (hits[0].score or 0.0) >= self.facet_threshold:
+                facet_guides[facet] = hits[0]
+                if hits[0].id not in {g.id for g in guides}:
+                    guides.append(hits[0])
+
         return Retrieval(
             query=query,
             sheets=sheets,
             guides=guides,
             event_score=event_score,
-            has_evidence=has_evidence(event_score, self.evidence_threshold),
+            has_evidence=evidence,
+            facet_guides=facet_guides,
         )

@@ -14,7 +14,7 @@ from typing import Callable, Optional
 from src.infra.config import ROOT
 
 # The agent model. A preview model of the Qwen family, chosen so the judge of the
-# evaluation (openai/gpt-oss-120b, as in Class 5) is from a different family.
+# evaluation (openai/gpt-oss-20b) is from a different family.
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 DEFAULT_TEMPERATURE = 0.0   # as in the course notebooks: the most deterministic answer
 DEFAULT_MAX_TOKENS = 1024   # as in rag_langchain_redis: an explicit cap on the output
@@ -46,10 +46,16 @@ def _number(name: str, kind: Callable, default):
 
 
 def load_llm_settings() -> LLMSettings:
-    """Settings from ``GROQ_MODEL``, ``GROQ_TEMPERATURE`` and ``GROQ_MAX_TOKENS`` (all optional)."""
+    """Settings of the agent model (all optional).
+
+    ``AGENT_MODEL`` names the agent model; ``GROQ_MODEL`` is still read when it is
+    not set (it was the first name of the variable). The judge of the evaluation
+    has its own variable, ``JUDGE_MODEL`` (``eval/judge/groq_judge.py``), so the
+    two models are configured apart and can be checked to differ.
+    """
     _load_dotenv()
     return LLMSettings(
-        model=os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL,
+        model=os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL,
         temperature=_number("GROQ_TEMPERATURE", float, DEFAULT_TEMPERATURE),
         max_tokens=_number("GROQ_MAX_TOKENS", int, DEFAULT_MAX_TOKENS),
     )

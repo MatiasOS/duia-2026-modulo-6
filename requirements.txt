@@ -1,31 +1,34 @@
-# Requirements of the assignment · Topic 2 (outfit assistant)
+# Outfit assistant · TP Módulo 6 · Tema 2
+# Python 3.11 (see .python-version). Versions pinned and tested together on 2026-11-23.
 #
-# STATUS: scaffolding. Names are unpinned; before delivery, freeze exact
-# versions (`pip freeze > requirements.txt`) and document the Python version
-# (recommended: 3.11).
-
-# Implementation (agent) — Jesús + Agustín
-langchain
-langgraph
-langchain-openai          # or whichever provider is chosen; the model is decided separately
-
-# Storage layer (src/infra): SQLite stock base (stdlib) + Chroma RAG index.
-# Tested on Python 3.11. See docs/INFRA.md.
-chromadb==1.5.9
-sentence-transformers==5.7.0
-python-dotenv==1.2.4
-# In a shared environment that already has TensorFlow 2.19 (the DUIA env), install with
-# these upper bounds, or pip upgrades protobuf and transformers past what TensorFlow supports:
+#   python3.11 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# In a shared environment that already has TensorFlow 2.19 (the DUIA env), add these upper
+# bounds or pip upgrades protobuf and transformers past what TensorFlow supports:
 #   pip install -r requirements.txt "protobuf<6" "transformers<5" "huggingface_hub<1"
 
-# Generation (src/rag): the LLM runs on Groq through langchain-groq (Class 2). See docs/RAG.md.
+# Agent: LangChain (LLM, structured output) + LangGraph (the turn as a graph). src/agent/
+langchain==1.5.2
+langchain-core==1.8.4
+langgraph==1.2.24
+pydantic==2.14.4
+
+# LLM on Groq (agent and judge). src/rag/generator.py, eval/judge/run_judge.py
 groq==1.7.0
 langchain-groq==1.2.1
 
-# Evaluation — the benchmark, the checks and the tests run on the stdlib alone.
-# Multi-framework extension (ADR-0006); install only if it is done:
-ragas
-deepeval
+# Storage: SQLite stock base (stdlib) + Chroma RAG index with sentence-transformers. src/infra/
+chromadb==1.5.9
+sentence-transformers==5.7.0
+python-dotenv==1.2.4
 
-# Access for the course staff (the assignment requires one way in; decide which)
-# streamlit
+# Access for the course staff: API (FastAPI + uvicorn) and page (Streamlit). src/api/, src/ui/, run.py
+fastapi==0.165.0
+uvicorn==0.54.0
+streamlit==1.67.0
+requests==2.34.2
+
+# Evaluation: the benchmark, the checks and the tests run on the stdlib alone.
+# Multi-framework extension (ADR-0006), optional and not installed by default:
+#   pip install ragas==0.4.4 deepeval==4.3.4

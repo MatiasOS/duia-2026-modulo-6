@@ -88,6 +88,15 @@ class RealRetrievalTest(unittest.TestCase):
         self.assertEqual(retrieval.guides[0].id, "GUIA-07")
         self.assertTrue({c.id[:3] for c in retrieval.sheets} <= {"SAC", "CAM"})
 
+    def test_each_facet_finds_its_guide(self):
+        # The whole request as one query misses the season and black-trousers guides;
+        # one question per facet finds them (docs/RAG.md, "Guías por faceta").
+        context = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50},
+                                 own_garments=["trousers"])
+        retrieval = self.retriever.retrieve(context, own_descriptions=["pantalón negro de vestir"])
+        found = {facet: guide.id for facet, guide in retrieval.facet_guides.items()}
+        self.assertEqual(found, {"event": "GUIA-07", "season": "GUIA-03", "own:pantalón negro de vestir": "GUIA-12"})
+
     def test_an_event_the_guides_do_not_cover_has_no_evidence(self):
         context = RequestContext(event="other", sizes={"jacket": 50})
         retrieval = self.retriever.retrieve(context, event_text="un recital de rock")

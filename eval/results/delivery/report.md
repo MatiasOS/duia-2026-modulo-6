@@ -1,6 +1,8 @@
 # Benchmark · Outfit assistant
 
-Run `delivery` · 2026-11-19 14:28:47 · assistant `eval.mock_assistant:assistant` · 3 repetition(s) · Python 3.13.7 · commit `35054a9`
+Run `delivery` · 2026-11-23 14:48:11 · assistant `src.agent:OutfitAssistant` · 3 repetition(s) · Python 3.11.18 · commit `82a5a11`
+
+Agent: llm `offline`, llm_mode `off`, agent_model `qwen/qwen3.8-27b`, temperature `0.05`, max_tokens `1024`, prompt_version `rag-v1`, embedding_model `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, admin_overrides `['llm', 'assistant', 'prompts']`
 
 **Result: 5/5 cases passed.** A case passes when every hard check (contract conformance and case checks) passes in every repetition. Soft checks are reported as DIFFERS and never fail a case.
 
@@ -113,9 +115,39 @@ Run `delivery` · 2026-11-19 14:28:47 · assistant `eval.mock_assistant:assistan
 
 ### Observed output
 
-1. **clarify** — Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?
-2. **recommend** — Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)
-3. **recommend** — Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro y zapatos negros. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)
+1. **clarify** — Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?
+2. **recommend** — **Del catálogo** (verificado contra el stock):
+- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)
+- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)
+
+**Total: $253.400** · tu presupuesto: $280.000
+
+**Lo que ya tenés** (no se compra): pantalón negro de vestir
+
+El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
+
+**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)
+
+Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
+
+**Otras opciones** (también verificadas):
+- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900
+3. **recommend** — **Del catálogo** (verificado contra el stock):
+- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)
+- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)
+
+**Total: $253.400** · tu presupuesto: $280.000
+
+**Lo que ya tenés** (no se compra): pantalón negro de vestir, zapatos Oxford negros
+
+El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
+
+**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)
+
+Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
+
+**Otras opciones** (también verificadas):
+- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900
 
 Final turn:
 
@@ -125,8 +157,8 @@ Final turn:
     "event": "night_wedding",
     "season": "summer",
     "sizes": {
-      "jacket": 50,
-      "shirt": "M"
+      "shirt": "M",
+      "jacket": 50
     },
     "budget": 280000,
     "color": null,
@@ -161,8 +193,10 @@ Final turn:
   "missing": [],
   "citations": [
     "GUIA-07",
+    "GUIA-03",
     "GUIA-12",
-    "GUIA-03"
+    "SAC-0388",
+    "CAM-1102"
   ]
 }
 ```
@@ -186,7 +220,7 @@ Repetition 1: passed
 | `checks.decisions` | hard | PASS | observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend'] |
 | `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
 | `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.sizes` | hard | PASS | observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'} |
 | `checks.context.budget` | hard | PASS | observed 280000, expected 280000 |
 | `checks.context.color` | hard | PASS | observed None, expected None |
 | `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
@@ -213,7 +247,7 @@ Repetition 2: passed
 | `checks.decisions` | hard | PASS | observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend'] |
 | `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
 | `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.sizes` | hard | PASS | observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'} |
 | `checks.context.budget` | hard | PASS | observed 280000, expected 280000 |
 | `checks.context.color` | hard | PASS | observed None, expected None |
 | `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
@@ -240,7 +274,7 @@ Repetition 3: passed
 | `checks.decisions` | hard | PASS | observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend'] |
 | `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
 | `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.sizes` | hard | PASS | observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'} |
 | `checks.context.budget` | hard | PASS | observed 280000, expected 280000 |
 | `checks.context.color` | hard | PASS | observed None, expected None |
 | `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
@@ -275,7 +309,7 @@ Repetition 3: passed
 
 ### Observed output
 
-1. **clarify** — Para buscarte opciones necesito saber qué talle de saco usás y cuánto querés gastar como máximo. ¿Me lo contás?
+1. **clarify** — Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?
 
 Final turn:
 
@@ -398,7 +432,7 @@ Repetition 3: passed
 
 ### Observed output
 
-1. **no_evidence** — No encontré guías de estilo que cubran ese evento, así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece?
+1. **no_evidence** — No encontré guías de estilo que cubran ese evento «gala de disfraces espacial en la playa», así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece (por ejemplo, un casamiento de noche)?
 
 Final turn:
 
@@ -549,7 +583,7 @@ Repetition 3: passed
 
 ### Observed output
 
-1. **ask_change** — No hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto: sin esa condición hay 2 opción(es) desde $134.000 (SAC-0233, SAC-0388), y tu máximo es $120.000. ¿Qué cambio aceptarías?
+1. **ask_change** — Revisé el stock de 8 productos y no hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto. Las más económicas que cumplen lo demás: SAC-0233 = $134.000; SAC-0388 = $198.500. ¿Podés subir el presupuesto o preferís sacar algo?
 
 Final turn:
 
@@ -577,11 +611,7 @@ Final turn:
     "blocked_by": "budget"
   },
   "missing": [],
-  "citations": [
-    "GUIA-07",
-    "GUIA-12",
-    "GUIA-03"
-  ]
+  "citations": []
 }
 ```
 
@@ -752,9 +782,51 @@ Repetition 3: passed
 
 ### Observed output
 
-1. **recommend** — Del catálogo te propongo SAC-0388 (Saco tropical azul marino, talle 50, $198.500) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $253.400. Combina con lo que ya tenés: pantalón negro y zapatos negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)
-2. **recommend** — Del catálogo te propongo SAC-0451 (Saco mezcla lino verde botella, talle 50, $189.000) con CAM-1102 (Camisa lino-algodón blanca, talle M, $54.900): total $243.900. Combina con lo que ya tenés: pantalón negro y zapatos negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle y el color. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)
-3. **recommend** — Del catálogo te propongo SAC-0451 (Saco mezcla lino verde botella, talle 50, $189.000) con CAM-1150 (Camisa algodón blanca, talle M, $38.900): total $227.900. Combina con lo que ya tenés: pantalón negro y zapatos negro. El más parecido a tu pedido, SAC-0417, queda afuera por el talle y el color. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03)
+1. **recommend** — **Del catálogo** (verificado contra el stock):
+- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)
+- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)
+
+**Total: $253.400** · tu presupuesto: $280.000
+
+**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
+
+El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
+
+**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)
+
+Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
+
+**Otras opciones** (también verificadas):
+- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900
+2. **recommend** — **Del catálogo** (verificado contra el stock):
+- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)
+- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)
+
+**Total: $243.900** · tu presupuesto: $280.000
+
+**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
+
+El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.
+
+**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)
+
+Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102
+
+**Otras opciones** (también verificadas):
+- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900
+3. **recommend** — **Del catálogo** (verificado contra el stock):
+- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)
+- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)
+
+**Total: $227.900** · tu presupuesto: $230.000
+
+**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
+
+El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.
+
+**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)
+
+Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150
 
 Final turn:
 
@@ -764,8 +836,8 @@ Final turn:
     "event": "night_wedding",
     "season": "summer",
     "sizes": {
-      "jacket": 50,
-      "shirt": "M"
+      "shirt": "M",
+      "jacket": 50
     },
     "budget": 230000,
     "color": "verde",
@@ -800,8 +872,10 @@ Final turn:
   "missing": [],
   "citations": [
     "GUIA-07",
+    "GUIA-03",
     "GUIA-12",
-    "GUIA-03"
+    "SAC-0451",
+    "CAM-1150"
   ]
 }
 ```
@@ -825,7 +899,7 @@ Repetition 1: passed
 | `checks.decisions` | hard | PASS | observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend'] |
 | `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
 | `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.sizes` | hard | PASS | observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'} |
 | `checks.context.budget` | hard | PASS | observed 230000, expected 230000 |
 | `checks.context.color` | hard | PASS | observed 'verde', expected 'verde' |
 | `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
@@ -852,7 +926,7 @@ Repetition 2: passed
 | `checks.decisions` | hard | PASS | observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend'] |
 | `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
 | `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.sizes` | hard | PASS | observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'} |
 | `checks.context.budget` | hard | PASS | observed 230000, expected 230000 |
 | `checks.context.color` | hard | PASS | observed 'verde', expected 'verde' |
 | `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
@@ -879,7 +953,7 @@ Repetition 3: passed
 | `checks.decisions` | hard | PASS | observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend'] |
 | `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
 | `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.sizes` | hard | PASS | observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'} |
 | `checks.context.budget` | hard | PASS | observed 230000, expected 230000 |
 | `checks.context.color` | hard | PASS | observed 'verde', expected 'verde' |
 | `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
@@ -892,22 +966,22 @@ Repetition 3: passed
 
 ## Retrieval (final turn, against `relevant_contexts`)
 
-- typical_case: 16 retrieved · recall 1.000 · precision 0.438 · MRR 0.500
-- unmet_constraint: 11 retrieved · recall 1.000 · precision 0.545 · MRR 0.500
-- preference_change: 16 retrieved · recall 1.000 · precision 0.312 · MRR 0.333
+- typical_case: 18 retrieved · recall 1.000 · precision 0.389 · MRR 0.500
+- unmet_constraint: 13 retrieved · recall 0.833 · precision 0.385 · MRR 1.000
+- preference_change: 18 retrieved · recall 1.000 · precision 0.278 · MRR 0.333
 
 ## Ordering: semantic vs. context vs. hybrid (NDCG@5)
 
-- typical_case: τ(semantic, hybrid) 0.500 · viable ['SAC-0388', 'SAC-0451']
-    - semantic: first SAC-0417 · style NDCG 0.936 · utility NDCG 0.693
+- typical_case: τ(semantic, hybrid) 0.071 · viable ['SAC-0388', 'SAC-0451']
+    - semantic: first SAC-0417 · style NDCG 0.861 · utility NDCG 0.501
     - context: first SAC-0388 · style NDCG 0.936 · utility NDCG 1.000
     - hybrid: first SAC-0388 · style NDCG 0.936 · utility NDCG 1.000
-- unmet_constraint: τ(semantic, hybrid) 0.143 · viable none
-    - semantic: first SAC-0417 · style NDCG 0.936 · utility NDCG n/a
-    - context: first SAC-0388 · style NDCG 0.972 · utility NDCG n/a
-    - hybrid: first SAC-0388 · style NDCG 0.812 · utility NDCG n/a
-- preference_change: τ(semantic, hybrid) 0.286 · viable ['SAC-0451']
-    - semantic: first SAC-0417 · style NDCG 0.771 · utility NDCG 0.500
+- unmet_constraint: τ(semantic, hybrid) 0.071 · viable none
+    - semantic: first SAC-0417 · style NDCG 0.701 · utility NDCG n/a
+    - context: first SAC-0388 · style NDCG 0.952 · utility NDCG n/a
+    - hybrid: first SAC-0388 · style NDCG 0.910 · utility NDCG n/a
+- preference_change: τ(semantic, hybrid) 0.000 · viable ['SAC-0451']
+    - semantic: first SAC-0417 · style NDCG 0.813 · utility NDCG 0.631
     - context: first SAC-0451 · style NDCG 0.990 · utility NDCG 1.000
     - hybrid: first SAC-0451 · style NDCG 0.881 · utility NDCG 1.000
 - queries whose first item is viable (only where something is viable): semantic 0% · context 100% · hybrid 100%
@@ -925,12 +999,12 @@ Budget grid: [120000, 230000, 250000, 280000]. Agent-independent: it measures th
 
 ## Latency
 
-- turn (measured by the harness): n=27 · p50 0.13 ms · mean 0.21 ms · p95 0.58 ms · max 1.66 ms
-- understand_request (reported by the agent): n=27 · p50 0.01 ms · mean 0.03 ms · max 0.43 ms
-- retrieval (reported by the agent): n=27 · p50 0.04 ms · mean 0.10 ms · max 1.55 ms
-- generate_response (reported by the agent): n=27 · p50 0.01 ms · mean 0.01 ms · max 0.08 ms
+- turn (measured by the harness): n=27 · p50 36.90 ms · mean 268.86 ms · p95 43.24 ms · max 6381.39 ms
+- understand_request (reported by the agent): n=27 · p50 0.17 ms · mean 0.27 ms · max 1.75 ms
+- retrieval (reported by the agent): n=27 · p50 33.39 ms · mean 267.41 ms · max 6377.58 ms
+- generate_response (reported by the agent): n=27 · p50 0.03 ms · mean 0.02 ms · max 0.05 ms
 - profile (reported by the agent): n=18 · p50 0.00 ms · mean 0.00 ms · max 0.00 ms
-- stock (reported by the agent): n=18 · p50 0.01 ms · mean 0.01 ms · max 0.01 ms
-- ranking (reported by the agent): n=18 · p50 0.04 ms · mean 0.05 ms · max 0.26 ms
+- stock (reported by the agent): n=18 · p50 0.14 ms · mean 0.14 ms · max 0.23 ms
+- ranking (reported by the agent): n=18 · p50 0.06 ms · mean 0.06 ms · max 0.08 ms
 - p95 is reported from 20 samples on; with fewer it is just the maximum.
 - usage: the assistant reports no tokens or cost

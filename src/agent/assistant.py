@@ -1,0 +1,197 @@
+"""The outfit assistant: the contract's ``Assistant`` on top of the graph.
+
+    assistant = OutfitAssistant()
+    state = assistant.new_state("U-2041")
+    state, turn = assistant.run_turn(state, "Tengo un casamiento a la noche en enero...")
+
+The evaluation (``eval/run_benchmark.py --assistant src.agent:OutfitAssistant``),
+the API and the Streamlit page all drive it through these two methods.
+
+The LLM is optional by design (``AGENT_LLM``):
+
+* ``auto`` (default): use Groq when ``GROQ_API_KEY`` is set, run offline otherwise;
+* ``on``: require Groq (fail at startup without a key or with a model Groq no longer serves);
+* ``off``: never call the LLM (rules + templates; the benchmark is reproducible offline).
+
+With the LLM on, it reads the message (``understand_request``) and writes the
+explanation (``generate_response``). Decisions, stock, prices and citations do
+not depend on it.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import threading
+from typing import Any, Optional
+
+from eval.contract import RequestContext, Turn
+from src.agent.graph import TurnGraph
+from src.agent.understanding import LLMReader
+from src.infra.config import Settings, load_settings
+from src.infra.corpus_index import CorpusIndex
+from src.infra.stock_db import StockDB
+from src.rag.config import load_llm_settings, read_api_key
+from src.rag.generator import Generator, LLMConfigurationError, build_llm
+from src.rag.prompt import PROMPT_VERSION
+from src.rag.retriever import Retriever
+
+LLM_MODES = ("auto", "on", "off")
+
+
+def llm_mode() -> str:
+    mode = (os.environ.get("AGENT_LLM") or "auto").strip().lower()
+    if mode not in LLM_MODES:
+        raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
+    return mode
+
+
+def _read_json(path) -> dict:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+class OutfitAssistant:
+    def __init__(self, settings: Optional[Settings] = None, llm: Any = None, mode: Optional[str] = None) -> None:
+        from src.admin.settings import SettingsStore
+
+        self.settings = settings or load_settings()
+        self.admin = SettingsStore(self.settings.storage_dir / "admin_settings.json")
+        self._llm_given = llm
+        self._mode_given = mode
+        self._lock = threading.Lock()
+        self.retriever = Retriever(CorpusIndex(self.settings.chroma_dir, self.settings.embedding_model))
+        self.llm = None
+        self._llm_key = None
+        self.load()
+        self.graph = TurnGraph(self)
+
+    def load(self) -> None:
+        """(Re)read the data and the admin settings. Called at start and after an admin change."""
+        from src.admin import settings as admin_settings
+        from src.agent import rules
+
+        effective = self.admin.effective()
+        admin_settings.apply(effective)
+        self.effective = effective
+        if getattr(self, "stock_db", None) is not None:
+            self.stock_db.close()
+        self.stock_db = StockDB(self.settings.stock_db_path)
+        rules.configure(effective["rules"], catalog_colors=self.stock_db.colors())
+        r = effective["retrieval"]
+        self.retriever.evidence_threshold = float(r["evidence_threshold"])
+        self.retriever.facet_threshold = float(r["facet_threshold"])
+        self.retriever.sheets_per_garment = int(r["sheets_per_garment"])
+        if "retrieval" not in self.admin.changed_sections():
+            # 8 candidates were tuned for the 12-jacket seed; a larger catalog needs more of them
+            # for the ranking to find viable combinations (about a fifth of the catalog).
+            products = self.stock_db.describe()["products"]
+            self.retriever.sheets_per_garment = max(self.retriever.sheets_per_garment, -(-products // 5))
+        self.retriever.guides_per_query = int(r["guides_per_query"])
+        self.profiles = {u["id"]: u for u in _read_json(self.settings.data_dir / "profiles.json")["users"]}
+        self.popularity = _read_json(self.settings.data_dir / "popularity.json")["units_sold"]
+
+        # The mode: an explicit argument, then AGENT_LLM (run.py --offline sets it), then the admin page.
+        self.mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
+        if self.mode not in LLM_MODES:
+            raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {self.mode!r}")
+        self.llm_settings = admin_settings.llm_settings(effective)
+        llm = self._llm_given
+        key = (self.mode, self.llm_settings)
+        if llm is None and self.mode != "off" and (self.mode == "on" or read_api_key()):
+            if self._llm_key == key and self.llm is not None:
+                llm = self.llm  # same model and parameters: keep the client
+            else:
+                try:
+                    llm = build_llm(self.llm_settings)
+                except LLMConfigurationError:
+                    if self.mode == "on":
+                        raise
+                    llm = None
+        self.llm = None if self.mode == "off" else llm
+        self._llm_key = key
+        self.llm_reader = LLMReader(self.llm) if self.llm is not None else None
+        self.generator = Generator(llm=self.llm, settings=self.llm_settings) if self.llm is not None else None
+
+    def reload(self, rebuild: bool = False) -> None:
+        """Apply admin changes: settings only, or (``rebuild``) the catalog and guides as well."""
+        with self._lock:
+            if rebuild:
+                from src.infra import seed_data
+                from src.infra.corpus_index import documents_from_seed
+                from src.infra.stock_db import build_stock_db
+
+                products = seed_data.load_products(self.settings.data_dir)
+                guides = seed_data.load_guides(self.settings.data_dir)
+                self.stock_db.close()
+                build_stock_db(self.settings.stock_db_path, products)
+                self.retriever.index.rebuild(documents_from_seed(products, guides))
+                self.stock_db = None
+            self.load()
+
+    def describe(self) -> dict:
+        """How the assistant is running: shown by the API, the page and recorded with the benchmark."""
+        return {
+            "llm": "groq" if self.llm is not None else "offline",
+            "llm_mode": self.mode,
+            "agent_model": self.llm_settings.model,
+            "temperature": self.llm_settings.temperature,
+            "max_tokens": self.llm_settings.max_tokens,
+            "prompt_version": PROMPT_VERSION,
+            "embedding_model": self.settings.embedding_model,
+            "admin_overrides": self.admin.changed_sections(),
+        }
+
+    # --- the contract -----------------------------------------------------------
+
+    def new_state(self, user_id: Optional[str] = None) -> dict:
+        return {
+            "user_id": user_id,
+            "context": RequestContext(),
+            "own_descriptions": {},   # garment -> how the user described it
+            "event_text": "",         # the user's words for an event the catalog does not model
+            "wedding_pending": False,  # a wedding was named without its time of day
+            "excluded_colors": [],    # jacket colors the user rejected
+            "optional_shirt": False,  # "si alcanza una camisa"
+            "shown": [],              # combinations already offered (lists of ids), for "otra opción"
+            "wants_shirt": False,     # the user wants to buy a shirt too
+            "wanted": {},             # trousers/shoes the user wants to buy
+            "pending": [],            # what the last turn asked for: a short reply ("M") answers it
+            "turn": 0,
+            "last_reply": "",
+            "details": {},            # extras of the last turn for the UI (not part of the contract)
+        }
+
+    def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        state = copy.deepcopy(state)
+        state["turn"] += 1
+        turn = Turn(turn_id=state["turn"], user_input=message)
+        with self._lock:  # the vector store and the embedder are shared: one turn at a time
+            result = self.graph.run(state, message, turn)
+        turn.total_duration_ms = sum(s.duration_ms for s in turn.stages)
+        if turn.stages:
+            last = turn.stages[-1]
+            turn.total_duration_ms = max(turn.total_duration_ms, last.start_ms + last.duration_ms)
+
+        understanding = result["understanding"]
+        state["context"] = copy.deepcopy(understanding.context)
+        state["own_descriptions"] = dict(understanding.own_descriptions)
+        state["event_text"] = understanding.event_text
+        state["wedding_pending"] = understanding.wedding_pending
+        state["excluded_colors"] = list(understanding.excluded_colors)
+        state["optional_shirt"] = understanding.optional_shirt
+        state["wants_shirt"] = understanding.wants_shirt
+        state["wanted"] = dict(understanding.wanted)
+        details = result.get("details", {})
+        state["pending"] = list(details.get("pending", []))
+        state["locked_products"] = details.get("locked_products", {})
+        state["option_focus"] = details.get("option_focus")
+        state["scoped_colors"] = details.get("scoped_colors", {})
+        if details.get("options"):
+            state["last_options"] = details["options"]
+        for shown in result.get("details", {}).get("shown", []):
+            if shown not in state["shown"]:
+                state["shown"].append(shown)
+        state["last_reply"] = turn.response
+        state["details"] = {**result.get("details", {}), **self.describe()}
+        return state, turn

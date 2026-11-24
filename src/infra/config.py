@@ -40,7 +40,10 @@ def _load_dotenv() -> None:
 
 
 def load_settings() -> Settings:
-    """Settings from ``STORAGE_DIR`` and ``EMBEDDING_MODEL`` (both optional).
+    """Settings from ``DATA_DIR``, ``STORAGE_DIR`` and ``EMBEDDING_MODEL`` (all optional).
+
+    ``DATA_DIR`` defaults to ``data`` (the benchmark's seed); ``run.py`` points it at
+    ``data/full`` (the 150-product installation catalog) unless ``--seed`` is given.
 
     A relative ``STORAGE_DIR`` is resolved from the repository root, so the
     result does not depend on the directory the process was started from.
@@ -49,8 +52,11 @@ def load_settings() -> Settings:
     storage_dir = Path(os.environ.get("STORAGE_DIR") or "storage")
     if not storage_dir.is_absolute():
         storage_dir = ROOT / storage_dir
+    data_dir = Path(os.environ.get("DATA_DIR") or "data")
+    if not data_dir.is_absolute():
+        data_dir = ROOT / data_dir
     return Settings(
-        data_dir=ROOT / "data",
+        data_dir=data_dir,
         storage_dir=storage_dir,
         embedding_model=os.environ.get("EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODEL,
     )

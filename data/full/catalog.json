@@ -1,0 +1,5332 @@
+{
+  "jackets": [
+    {
+      "id": "SAC-1001",
+      "type": "jacket",
+      "name": "Saco tropical negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 190000,
+      "stock": {
+        "44": 5,
+        "46": 1,
+        "48": 5,
+        "50": 4,
+        "52": 5,
+        "54": 4,
+        "56": 5,
+        "58": 1
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco tropical negro. Lana tropical liviana, formal y respirable. Color negro. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/5689163/pexels-photo-5689163.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1002",
+      "type": "jacket",
+      "name": "Saco lana negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 239000,
+      "stock": {
+        "46": 1,
+        "48": 6,
+        "50": 3,
+        "52": 0,
+        "54": 3,
+        "56": 6,
+        "58": 1
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco lana negro. Lana peinada de abrigo medio. Color negro. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/653429/pexels-photo-653429.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1003",
+      "type": "jacket",
+      "name": "Saco mezcla lino negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 195000,
+      "stock": {
+        "46": 3,
+        "48": 6,
+        "50": 5,
+        "52": 6,
+        "54": 4,
+        "56": 4,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco mezcla lino negro. Mezcla de lino y lana fría que se arruga menos. Color negro. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/18323729/pexels-photo-18323729.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1004",
+      "type": "jacket",
+      "name": "Saco terciopelo negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 275000,
+      "stock": {
+        "44": 4,
+        "46": 5,
+        "48": 4,
+        "50": 3,
+        "52": 5,
+        "54": 4,
+        "56": 1,
+        "58": 2
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco terciopelo negro. Terciopelo de brillo suave para fiestas de invierno. Color negro. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/11600280/pexels-photo-11600280.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1005",
+      "type": "jacket",
+      "name": "Saco tropical azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 186000,
+      "stock": {
+        "44": 5,
+        "46": 1,
+        "48": 4,
+        "50": 4,
+        "52": 1,
+        "54": 4,
+        "56": 6,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco tropical azul marino. Lana tropical liviana, formal y respirable. Color azul marino. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/34687888/pexels-photo-34687888.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1006",
+      "type": "jacket",
+      "name": "Saco mezcla lino azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 190000,
+      "stock": {
+        "44": 6,
+        "46": 5,
+        "48": 5,
+        "50": 4,
+        "52": 3,
+        "54": 1,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco mezcla lino azul marino. Mezcla de lino y lana fría que se arruga menos. Color azul marino. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/17093685/pexels-photo-17093685.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1007",
+      "type": "jacket",
+      "name": "Saco lana azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 229000,
+      "stock": {
+        "44": 4,
+        "46": 2,
+        "48": 4,
+        "50": 4,
+        "52": 5,
+        "54": 1,
+        "56": 3,
+        "58": 1
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco lana azul marino. Lana peinada de abrigo medio. Color azul marino. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/2767159/pexels-photo-2767159.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1008",
+      "type": "jacket",
+      "name": "Saco lino azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 188000,
+      "stock": {
+        "44": 5,
+        "46": 2,
+        "48": 6,
+        "50": 1,
+        "52": 4,
+        "54": 2,
+        "56": 4,
+        "58": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino azul marino. Lino liviano y fresco para días de calor. Color azul marino. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/1093926/pexels-photo-1093926.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1010",
+      "type": "jacket",
+      "name": "Saco tropical azul noche",
+      "color": "#1F2A44",
+      "color_name": "azul",
+      "price": 205000,
+      "stock": {
+        "44": 0,
+        "46": 5,
+        "48": 4,
+        "50": 2,
+        "52": 4,
+        "54": 5,
+        "56": 5,
+        "58": 4
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco tropical azul noche. Lana tropical liviana, formal y respirable. Color azul noche. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/8440479/pexels-photo-8440479.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1011",
+      "type": "jacket",
+      "name": "Saco lino azul noche",
+      "color": "#1F2A44",
+      "color_name": "azul",
+      "price": 170000,
+      "stock": {
+        "44": 5,
+        "46": 4,
+        "48": 2,
+        "50": 2,
+        "52": 1,
+        "54": 1,
+        "58": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino azul noche. Lino liviano y fresco para días de calor. Color azul noche. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/18675126/pexels-photo-18675126.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1013",
+      "type": "jacket",
+      "name": "Saco terciopelo azul noche",
+      "color": "#1F2A44",
+      "color_name": "azul",
+      "price": 283000,
+      "stock": {
+        "44": 5,
+        "46": 0,
+        "48": 5,
+        "50": 2,
+        "52": 2,
+        "56": 1,
+        "58": 6
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco terciopelo azul noche. Terciopelo de brillo suave para fiestas de invierno. Color azul noche. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/17093685/pexels-photo-17093685.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1014",
+      "type": "jacket",
+      "name": "Blazer algodón azul francia",
+      "color": "#2B4C9B",
+      "color_name": "azul",
+      "price": 122000,
+      "stock": {
+        "44": 6,
+        "46": 2,
+        "48": 2,
+        "50": 5,
+        "52": 2,
+        "54": 0,
+        "56": 4,
+        "58": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer algodón azul francia. Algodón liviano, de corte relajado. Color azul francia. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/11357069/pexels-photo-11357069.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1015",
+      "type": "jacket",
+      "name": "Saco lino azul francia",
+      "color": "#2B4C9B",
+      "color_name": "azul",
+      "price": 186000,
+      "stock": {
+        "44": 4,
+        "46": 3,
+        "48": 0,
+        "50": 4,
+        "52": 2,
+        "54": 4,
+        "56": 5,
+        "58": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino azul francia. Lino liviano y fresco para días de calor. Color azul francia. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/936043/pexels-photo-936043.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1016",
+      "type": "jacket",
+      "name": "Saco tropical gris carbón",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 189000,
+      "stock": {
+        "44": 2,
+        "50": 3,
+        "52": 6,
+        "54": 0,
+        "58": 3
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco tropical gris carbón. Lana tropical liviana, formal y respirable. Color gris carbón. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/1405963/pexels-photo-1405963.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1017",
+      "type": "jacket",
+      "name": "Saco mezcla lino gris carbón",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 209000,
+      "stock": {
+        "44": 5,
+        "46": 0,
+        "48": 3,
+        "50": 5,
+        "52": 5,
+        "54": 3,
+        "56": 2
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco mezcla lino gris carbón. Mezcla de lino y lana fría que se arruga menos. Color gris carbón. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/8370863/pexels-photo-8370863.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1018",
+      "type": "jacket",
+      "name": "Saco lana gris carbón",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 216000,
+      "stock": {
+        "46": 1,
+        "48": 3,
+        "50": 2,
+        "52": 1,
+        "54": 3,
+        "56": 1,
+        "58": 3
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco lana gris carbón. Lana peinada de abrigo medio. Color gris carbón. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/8371721/pexels-photo-8371721.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1020",
+      "type": "jacket",
+      "name": "Saco tropical gris medio",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 205000,
+      "stock": {
+        "44": 4,
+        "46": 6,
+        "48": 1,
+        "50": 3,
+        "52": 5,
+        "54": 6,
+        "56": 6,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco tropical gris medio. Lana tropical liviana, formal y respirable. Color gris medio. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/14379330/pexels-photo-14379330.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1022",
+      "type": "jacket",
+      "name": "Saco franela gris medio",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 186000,
+      "stock": {
+        "44": 6,
+        "46": 2,
+        "48": 1,
+        "52": 5,
+        "54": 6,
+        "56": 4,
+        "58": 3
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Saco franela gris medio. Franela de lana, cálida y de textura suave. Color gris medio. Para oficina, salidas informales o eventos de día en invierno; no es de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/1405963/pexels-photo-1405963.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "SAC-1023",
+      "type": "jacket",
+      "name": "Saco tweed gris medio",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 185000,
+      "stock": {
+        "44": 2,
+        "46": 6,
+        "48": 0,
+        "50": 0,
+        "52": 6,
+        "54": 5,
+        "56": 4,
+        "58": 2
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Saco tweed gris medio. Tweed de textura marcada, de estilo campestre. Color gris medio. Para oficina, salidas informales o eventos de día en invierno; no es de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/8370863/pexels-photo-8370863.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "SAC-1024",
+      "type": "jacket",
+      "name": "Saco lino gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 174000,
+      "stock": {
+        "46": 4,
+        "48": 3,
+        "50": 0,
+        "52": 1,
+        "54": 5,
+        "58": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino gris perla. Lino liviano y fresco para días de calor. Color gris perla. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/8371721/pexels-photo-8371721.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1025",
+      "type": "jacket",
+      "name": "Blazer algodón gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 126000,
+      "stock": {
+        "44": 5,
+        "46": 3,
+        "50": 6,
+        "52": 4,
+        "56": 0,
+        "58": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer algodón gris perla. Algodón liviano, de corte relajado. Color gris perla. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/1188047/pexels-photo-1188047.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1026",
+      "type": "jacket",
+      "name": "Blazer seersucker gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 149000,
+      "stock": {
+        "44": 3,
+        "46": 2,
+        "48": 3,
+        "50": 2,
+        "52": 4,
+        "54": 5,
+        "56": 6,
+        "58": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer seersucker gris perla. Seersucker rayado, fresco y desestructurado. Color gris perla. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/14379330/pexels-photo-14379330.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1027",
+      "type": "jacket",
+      "name": "Saco mezcla lino verde botella",
+      "color": "#1E3B2F",
+      "color_name": "verde",
+      "price": 184000,
+      "stock": {
+        "44": 2,
+        "46": 1,
+        "48": 5,
+        "50": 1,
+        "52": 1,
+        "54": 5,
+        "56": 2,
+        "58": 1
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco mezcla lino verde botella. Mezcla de lino y lana fría que se arruga menos. Color verde botella. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/8091670/pexels-photo-8091670.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1028",
+      "type": "jacket",
+      "name": "Saco tropical verde botella",
+      "color": "#1E3B2F",
+      "color_name": "verde",
+      "price": 184000,
+      "stock": {
+        "44": 6,
+        "46": 5,
+        "50": 5,
+        "52": 5,
+        "54": 6,
+        "56": 0,
+        "58": 1
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco tropical verde botella. Lana tropical liviana, formal y respirable. Color verde botella. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/14258488/pexels-photo-14258488.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1029",
+      "type": "jacket",
+      "name": "Saco terciopelo verde botella",
+      "color": "#1E3B2F",
+      "color_name": "verde",
+      "price": 253000,
+      "stock": {
+        "44": 3,
+        "46": 3,
+        "50": 2,
+        "52": 0,
+        "54": 5,
+        "56": 2,
+        "58": 2
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco terciopelo verde botella. Terciopelo de brillo suave para fiestas de invierno. Color verde botella. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/30033742/pexels-photo-30033742.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1030",
+      "type": "jacket",
+      "name": "Saco lana verde botella",
+      "color": "#1E3B2F",
+      "color_name": "verde",
+      "price": 240000,
+      "stock": {
+        "46": 4,
+        "48": 3,
+        "50": 5,
+        "52": 0,
+        "54": 2,
+        "56": 2,
+        "58": 0
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco lana verde botella. Lana peinada de abrigo medio. Color verde botella. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/18765234/pexels-photo-18765234.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1031",
+      "type": "jacket",
+      "name": "Saco pana verde oliva",
+      "color": "#5B6236",
+      "color_name": "verde",
+      "price": 150000,
+      "stock": {
+        "44": 6,
+        "46": 1,
+        "48": 1,
+        "50": 2,
+        "52": 5,
+        "54": 2,
+        "58": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Saco pana verde oliva. Pana de canutillo, informal y abrigada. Color verde oliva. Para oficina, salidas informales o eventos de día en invierno; no es de etiqueta. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/18765235/pexels-photo-18765235.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "SAC-1034",
+      "type": "jacket",
+      "name": "Saco terciopelo bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 256000,
+      "stock": {
+        "44": 2,
+        "46": 3,
+        "48": 3,
+        "50": 5,
+        "52": 2,
+        "54": 5,
+        "56": 2,
+        "58": 3
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco terciopelo bordó. Terciopelo de brillo suave para fiestas de invierno. Color bordó. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/35082003/pexels-photo-35082003.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1035",
+      "type": "jacket",
+      "name": "Saco lana bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 207000,
+      "stock": {
+        "44": 4,
+        "46": 5,
+        "48": 2,
+        "50": 2,
+        "52": 1,
+        "54": 5,
+        "56": 4,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Saco lana bordó. Lana peinada de abrigo medio. Color bordó. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/4826351/pexels-photo-4826351.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1036",
+      "type": "jacket",
+      "name": "Saco mezcla lino bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 195000,
+      "stock": {
+        "44": 3,
+        "48": 4,
+        "50": 6,
+        "52": 6,
+        "54": 5,
+        "56": 0,
+        "58": 3
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Saco mezcla lino bordó. Mezcla de lino y lana fría que se arruga menos. Color bordó. Apto para casamiento de noche y eventos formales. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/2865977/pexels-photo-2865977.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "SAC-1037",
+      "type": "jacket",
+      "name": "Saco tweed marrón chocolate",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 162000,
+      "stock": {
+        "44": 6,
+        "46": 0,
+        "48": 6,
+        "50": 3,
+        "52": 5,
+        "54": 4,
+        "56": 4,
+        "58": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Saco tweed marrón chocolate. Tweed de textura marcada, de estilo campestre. Color marrón chocolate. Para oficina, salidas informales o eventos de día en invierno; no es de etiqueta. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/13211527/pexels-photo-13211527.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "SAC-1038",
+      "type": "jacket",
+      "name": "Saco pana marrón chocolate",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 157000,
+      "stock": {
+        "44": 6,
+        "46": 3,
+        "48": 2,
+        "50": 5,
+        "52": 6,
+        "54": 5,
+        "56": 5,
+        "58": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Saco pana marrón chocolate. Pana de canutillo, informal y abrigada. Color marrón chocolate. Para oficina, salidas informales o eventos de día en invierno; no es de etiqueta. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/7778197/pexels-photo-7778197.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "SAC-1040",
+      "type": "jacket",
+      "name": "Saco lana camel",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 226000,
+      "stock": {
+        "46": 5,
+        "48": 4,
+        "50": 3,
+        "52": 3,
+        "54": 3,
+        "56": 3,
+        "58": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Saco lana camel. Lana peinada de abrigo medio. Color camel. Para oficina, salidas informales o eventos de día en invierno; no es de etiqueta. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/23885853/pexels-photo-23885853.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "SAC-1041",
+      "type": "jacket",
+      "name": "Blazer algodón camel",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 141000,
+      "stock": {
+        "44": 0,
+        "46": 3,
+        "48": 4,
+        "50": 0,
+        "52": 6,
+        "54": 2,
+        "56": 4,
+        "58": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer algodón camel. Algodón liviano, de corte relajado. Color camel. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/7429546/pexels-photo-7429546.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1042",
+      "type": "jacket",
+      "name": "Saco lino camel",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 192000,
+      "stock": {
+        "44": 3,
+        "46": 5,
+        "50": 5,
+        "52": 4,
+        "54": 3,
+        "56": 1,
+        "58": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino camel. Lino liviano y fresco para días de calor. Color camel. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/23885853/pexels-photo-23885853.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1043",
+      "type": "jacket",
+      "name": "Saco lino beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 176000,
+      "stock": {
+        "44": 5,
+        "46": 4,
+        "48": 5,
+        "50": 1,
+        "52": 2,
+        "54": 5,
+        "56": 0,
+        "58": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino beige arena. Lino liviano y fresco para días de calor. Color beige arena. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/18031039/pexels-photo-18031039.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1044",
+      "type": "jacket",
+      "name": "Blazer algodón beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 127000,
+      "stock": {
+        "44": 6,
+        "46": 5,
+        "48": 3,
+        "50": 6,
+        "52": 5,
+        "54": 2,
+        "56": 0,
+        "58": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer algodón beige arena. Algodón liviano, de corte relajado. Color beige arena. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/10679231/pexels-photo-10679231.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1045",
+      "type": "jacket",
+      "name": "Blazer seersucker beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 133000,
+      "stock": {
+        "44": 0,
+        "46": 6,
+        "48": 6,
+        "50": 3,
+        "52": 2,
+        "54": 0,
+        "56": 6,
+        "58": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer seersucker beige arena. Seersucker rayado, fresco y desestructurado. Color beige arena. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/3184328/pexels-photo-3184328.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1046",
+      "type": "jacket",
+      "name": "Saco lino blanco roto",
+      "color": "#ECE6DA",
+      "color_name": "blanco",
+      "price": 170000,
+      "stock": {
+        "44": 0,
+        "48": 0,
+        "50": 0,
+        "52": 4,
+        "54": 1,
+        "56": 5,
+        "58": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino blanco roto. Lino liviano y fresco para días de calor. Color blanco roto. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/29797332/pexels-photo-29797332.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1047",
+      "type": "jacket",
+      "name": "Blazer algodón blanco roto",
+      "color": "#ECE6DA",
+      "color_name": "blanco",
+      "price": 115000,
+      "stock": {
+        "44": 6,
+        "46": 3,
+        "48": 0,
+        "50": 4,
+        "56": 6,
+        "58": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer algodón blanco roto. Algodón liviano, de corte relajado. Color blanco roto. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/8555392/pexels-photo-8555392.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1048",
+      "type": "jacket",
+      "name": "Saco lino blanco",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 181000,
+      "stock": {
+        "44": 2,
+        "46": 1,
+        "48": 4,
+        "50": 0,
+        "52": 2,
+        "54": 0,
+        "56": 2,
+        "58": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino blanco. Lino liviano y fresco para días de calor. Color blanco. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/14072788/pexels-photo-14072788.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1049",
+      "type": "jacket",
+      "name": "Saco lino celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 187000,
+      "stock": {
+        "44": 4,
+        "46": 6,
+        "48": 0,
+        "50": 6,
+        "52": 5,
+        "54": 1,
+        "56": 2,
+        "58": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Saco lino celeste. Lino liviano y fresco para días de calor. Color celeste. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/10112436/pexels-photo-10112436.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1050",
+      "type": "jacket",
+      "name": "Blazer seersucker celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 129000,
+      "stock": {
+        "44": 6,
+        "46": 2,
+        "50": 0,
+        "52": 4,
+        "56": 6,
+        "58": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer seersucker celeste. Seersucker rayado, fresco y desestructurado. Color celeste. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/11357069/pexels-photo-11357069.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1051",
+      "type": "jacket",
+      "name": "Blazer algodón celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 127000,
+      "stock": {
+        "44": 3,
+        "46": 4,
+        "48": 3,
+        "50": 4,
+        "52": 1,
+        "54": 5,
+        "56": 0,
+        "58": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Blazer algodón celeste. Algodón liviano, de corte relajado. Color celeste. Ideal para casamiento de día, evento al aire libre o cóctel; demasiado claro o informal para la noche. Combina con pantalón claro o jean y camisa celeste o blanca.",
+      "image": "https://images.pexels.com/photos/936043/pexels-photo-936043.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "SAC-1052",
+      "type": "jacket",
+      "name": "Smoking tropical negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 281000,
+      "stock": {
+        "44": 1,
+        "46": 6,
+        "48": 3,
+        "50": 1,
+        "52": 3,
+        "54": 5,
+        "56": 1,
+        "58": 3
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Smoking tropical negro. Lana tropical liviana, formal y respirable. Color negro. Apto para casamiento de noche y eventos formales; es la opción más formal, de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/29133443/pexels-photo-29133443.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "SAC-1053",
+      "type": "jacket",
+      "name": "Smoking lana negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 262000,
+      "stock": {
+        "48": 4,
+        "50": 4,
+        "52": 5,
+        "54": 5,
+        "56": 1,
+        "58": 0
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Smoking lana negro. Lana peinada de abrigo medio. Color negro. Apto para casamiento de noche y eventos formales; es la opción más formal, de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/28531265/pexels-photo-28531265.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "SAC-1054",
+      "type": "jacket",
+      "name": "Smoking tropical azul noche",
+      "color": "#1F2A44",
+      "color_name": "azul",
+      "price": 263000,
+      "stock": {
+        "44": 0,
+        "50": 3,
+        "56": 5,
+        "58": 6
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Smoking tropical azul noche. Lana tropical liviana, formal y respirable. Color azul noche. Apto para casamiento de noche y eventos formales; es la opción más formal, de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/37263534/pexels-photo-37263534.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "SAC-1055",
+      "type": "jacket",
+      "name": "Smoking lana azul noche",
+      "color": "#1F2A44",
+      "color_name": "azul",
+      "price": 281000,
+      "stock": {
+        "44": 3,
+        "46": 2,
+        "48": 4,
+        "50": 4,
+        "52": 0,
+        "54": 3,
+        "56": 4,
+        "58": 2
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Smoking lana azul noche. Lana peinada de abrigo medio. Color azul noche. Apto para casamiento de noche y eventos formales; es la opción más formal, de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/29133443/pexels-photo-29133443.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "SAC-1056",
+      "type": "jacket",
+      "name": "Smoking terciopelo negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 332000,
+      "stock": {
+        "44": 0,
+        "48": 4,
+        "50": 1,
+        "52": 2,
+        "54": 1,
+        "56": 2,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Smoking terciopelo negro. Terciopelo de brillo suave para fiestas de invierno. Color negro. Apto para casamiento de noche y eventos formales; es la opción más formal, de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/28531265/pexels-photo-28531265.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "SAC-1057",
+      "type": "jacket",
+      "name": "Smoking terciopelo bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 324000,
+      "stock": {
+        "44": 4,
+        "46": 5,
+        "50": 5,
+        "52": 0,
+        "54": 5,
+        "56": 2,
+        "58": 5
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Smoking terciopelo bordó. Terciopelo de brillo suave para fiestas de invierno. Color bordó. Apto para casamiento de noche y eventos formales; es la opción más formal, de etiqueta. Combina con pantalón negro de vestir y camisa blanca.",
+      "image": "https://images.pexels.com/photos/37263534/pexels-photo-37263534.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    }
+  ],
+  "shirts": [
+    {
+      "id": "CAM-3001",
+      "type": "shirt",
+      "name": "Camisa poplín blanca",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 51000,
+      "stock": {
+        "XS": 1,
+        "S": 4,
+        "M": 1,
+        "L": 1,
+        "XL": 2,
+        "XXL": 3
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín blanca. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/3986129/pexels-photo-3986129.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3002",
+      "type": "shirt",
+      "name": "Camisa lino-algodón blanca",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 50900,
+      "stock": {
+        "XS": 1,
+        "S": 0,
+        "M": 6,
+        "L": 4,
+        "XL": 1,
+        "XXL": 6
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa lino-algodón blanca. Lino y algodón, fresca para el verano. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/716411/pexels-photo-716411.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3003",
+      "type": "shirt",
+      "name": "Camisa twill blanca",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 64000,
+      "stock": {
+        "XS": 5,
+        "S": 1,
+        "M": 2,
+        "L": 4
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill blanca. Twill de algodón de trama diagonal, para la noche. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/1043474/pexels-photo-1043474.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3004",
+      "type": "shirt",
+      "name": "Camisa oxford blanca",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 42000,
+      "stock": {
+        "XS": 1,
+        "S": 6,
+        "L": 1,
+        "XL": 6,
+        "XXL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford blanca. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/901424/pexels-photo-901424.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3005",
+      "type": "shirt",
+      "name": "Camisa lino blanca",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 59000,
+      "stock": {
+        "XS": 2,
+        "S": 1,
+        "M": 2,
+        "L": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino blanca. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3986129/pexels-photo-3986129.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3006",
+      "type": "shirt",
+      "name": "Camisa poplín celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 59000,
+      "stock": {
+        "XS": 1,
+        "S": 5,
+        "M": 0,
+        "L": 0,
+        "XL": 5,
+        "XXL": 4
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín celeste. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/11276481/pexels-photo-11276481.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3007",
+      "type": "shirt",
+      "name": "Camisa oxford celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 48000,
+      "stock": {
+        "XS": 6,
+        "S": 0,
+        "L": 6,
+        "XL": 5,
+        "XXL": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford celeste. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3973335/pexels-photo-3973335.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3008",
+      "type": "shirt",
+      "name": "Camisa lino celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 58000,
+      "stock": {
+        "XS": 2,
+        "S": 3,
+        "M": 0,
+        "L": 2,
+        "XXL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino celeste. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/11276481/pexels-photo-11276481.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3009",
+      "type": "shirt",
+      "name": "Camisa twill celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 65000,
+      "stock": {
+        "XS": 6,
+        "S": 5,
+        "M": 1,
+        "L": 5,
+        "XXL": 1
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill celeste. Twill de algodón de trama diagonal, para la noche. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/3973335/pexels-photo-3973335.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3010",
+      "type": "shirt",
+      "name": "Camisa poplín rosa",
+      "color": "#E8B4C0",
+      "color_name": "rosa",
+      "price": 58000,
+      "stock": {
+        "XS": 3,
+        "S": 5,
+        "M": 5,
+        "L": 0,
+        "XL": 1,
+        "XXL": 3
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín rosa. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/4665732/pexels-photo-4665732.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3011",
+      "type": "shirt",
+      "name": "Camisa oxford rosa",
+      "color": "#E8B4C0",
+      "color_name": "rosa",
+      "price": 45000,
+      "stock": {
+        "XS": 5,
+        "M": 2,
+        "L": 5,
+        "XL": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford rosa. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/12963852/pexels-photo-12963852.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3012",
+      "type": "shirt",
+      "name": "Camisa lino rosa",
+      "color": "#E8B4C0",
+      "color_name": "rosa",
+      "price": 47000,
+      "stock": {
+        "S": 2,
+        "M": 3,
+        "XL": 2,
+        "XXL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino rosa. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3777568/pexels-photo-3777568.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3013",
+      "type": "shirt",
+      "name": "Camisa poplín negra",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 46000,
+      "stock": {
+        "XS": 1,
+        "M": 4,
+        "L": 4,
+        "XL": 4,
+        "XXL": 6
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín negra. Poplín de algodón, liso y de cuello firme. Camisa negra de noche, para un look monocromo con saco negro.",
+      "image": "https://images.pexels.com/photos/11763896/pexels-photo-11763896.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3014",
+      "type": "shirt",
+      "name": "Camisa twill negra",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 59000,
+      "stock": {
+        "XS": 6,
+        "S": 4,
+        "M": 3,
+        "L": 1,
+        "XL": 1,
+        "XXL": 0
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill negra. Twill de algodón de trama diagonal, para la noche. Camisa negra de noche, para un look monocromo con saco negro.",
+      "image": "https://images.pexels.com/photos/11091557/pexels-photo-11091557.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3015",
+      "type": "shirt",
+      "name": "Camisa poplín gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 55000,
+      "stock": {
+        "XS": 4,
+        "S": 0,
+        "M": 3,
+        "L": 0,
+        "XXL": 5
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín gris perla. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/1043474/pexels-photo-1043474.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3016",
+      "type": "shirt",
+      "name": "Camisa twill gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 60000,
+      "stock": {
+        "XS": 4,
+        "S": 0,
+        "M": 5,
+        "L": 4,
+        "XL": 3,
+        "XXL": 4
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill gris perla. Twill de algodón de trama diagonal, para la noche. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/901424/pexels-photo-901424.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3017",
+      "type": "shirt",
+      "name": "Camisa lino beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 50000,
+      "stock": {
+        "XS": 0,
+        "S": 6,
+        "M": 2,
+        "L": 4,
+        "XL": 2,
+        "XXL": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino beige arena. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8422384/pexels-photo-8422384.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3018",
+      "type": "shirt",
+      "name": "Camisa lino-algodón beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 63900,
+      "stock": {
+        "XS": 5,
+        "S": 1,
+        "M": 5,
+        "L": 3,
+        "XL": 2,
+        "XXL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino-algodón beige arena. Lino y algodón, fresca para el verano. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8422384/pexels-photo-8422384.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3019",
+      "type": "shirt",
+      "name": "Camisa oxford azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 56000,
+      "stock": {
+        "XS": 6,
+        "S": 5,
+        "M": 3,
+        "L": 5,
+        "XL": 0,
+        "XXL": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford azul marino. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3973335/pexels-photo-3973335.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3020",
+      "type": "shirt",
+      "name": "Camisa lino azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 55000,
+      "stock": {
+        "XS": 3,
+        "S": 2,
+        "M": 4,
+        "L": 6,
+        "XL": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino azul marino. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/11276481/pexels-photo-11276481.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3021",
+      "type": "shirt",
+      "name": "Camisa lino estampada tropical",
+      "color": "#4F8A5B",
+      "color_name": "estampado",
+      "price": 49000,
+      "stock": {
+        "XS": 0,
+        "S": 4,
+        "M": 2,
+        "L": 2,
+        "XL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino estampada tropical. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/13096946/pexels-photo-13096946.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3022",
+      "type": "shirt",
+      "name": "Camisa lino-algodón estampada tropical",
+      "color": "#4F8A5B",
+      "color_name": "estampado",
+      "price": 51900,
+      "stock": {
+        "S": 4,
+        "M": 6,
+        "L": 6,
+        "XXL": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino-algodón estampada tropical. Lino y algodón, fresca para el verano. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/18292596/pexels-photo-18292596.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3023",
+      "type": "shirt",
+      "name": "Camisa franela a cuadros",
+      "color": "#7A3B3B",
+      "color_name": "cuadros",
+      "price": 45900,
+      "stock": {
+        "XS": 1,
+        "S": 3,
+        "M": 4,
+        "L": 1,
+        "XL": 2,
+        "XXL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Camisa franela a cuadros. Franela abrigada y casual. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8133068/pexels-photo-8133068.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3024",
+      "type": "shirt",
+      "name": "Camisa franela bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 51900,
+      "stock": {
+        "XS": 2,
+        "S": 0,
+        "M": 2,
+        "L": 1,
+        "XL": 5,
+        "XXL": 4
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Camisa franela bordó. Franela abrigada y casual. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/1040871/pexels-photo-1040871.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3025",
+      "type": "shirt",
+      "name": "Camisa franela verde oliva",
+      "color": "#5B6236",
+      "color_name": "verde",
+      "price": 40900,
+      "stock": {
+        "S": 4,
+        "M": 1,
+        "L": 1,
+        "XL": 3,
+        "XXL": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Camisa franela verde oliva. Franela abrigada y casual. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/769732/pexels-photo-769732.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3026",
+      "type": "shirt",
+      "name": "Camisa poplín blanca slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 59000,
+      "stock": {
+        "XS": 0,
+        "S": 3,
+        "M": 5,
+        "L": 1,
+        "XL": 2
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín blanca, slim. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/716411/pexels-photo-716411.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3027",
+      "type": "shirt",
+      "name": "Camisa lino-algodón blanca slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 52900,
+      "stock": {
+        "XS": 3,
+        "S": 4,
+        "M": 6,
+        "L": 0,
+        "XL": 1,
+        "XXL": 6
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa lino-algodón blanca, slim. Lino y algodón, fresca para el verano. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/1043474/pexels-photo-1043474.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3028",
+      "type": "shirt",
+      "name": "Camisa twill blanca slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 52000,
+      "stock": {
+        "XS": 5,
+        "S": 4,
+        "M": 5,
+        "L": 6,
+        "XL": 5,
+        "XXL": 0
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill blanca, slim. Twill de algodón de trama diagonal, para la noche. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/901424/pexels-photo-901424.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3029",
+      "type": "shirt",
+      "name": "Camisa oxford blanca slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 53000,
+      "stock": {
+        "XS": 5,
+        "S": 5,
+        "M": 4,
+        "L": 3,
+        "XL": 0,
+        "XXL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford blanca, slim. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3986129/pexels-photo-3986129.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3030",
+      "type": "shirt",
+      "name": "Camisa lino blanca slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 57000,
+      "stock": {
+        "XS": 0,
+        "S": 3,
+        "M": 3,
+        "XL": 1,
+        "XXL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino blanca, slim. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/716411/pexels-photo-716411.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3031",
+      "type": "shirt",
+      "name": "Camisa poplín celeste slim",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 56000,
+      "stock": {
+        "XS": 6,
+        "S": 6,
+        "M": 0,
+        "L": 6,
+        "XL": 4,
+        "XXL": 6
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín celeste, slim. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/3973335/pexels-photo-3973335.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3032",
+      "type": "shirt",
+      "name": "Camisa oxford celeste slim",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 43000,
+      "stock": {
+        "XS": 4,
+        "S": 4,
+        "M": 5,
+        "L": 1,
+        "XL": 4,
+        "XXL": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford celeste, slim. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/11276481/pexels-photo-11276481.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3033",
+      "type": "shirt",
+      "name": "Camisa lino celeste slim",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 58000,
+      "stock": {
+        "S": 1,
+        "M": 6,
+        "L": 5,
+        "XL": 1,
+        "XXL": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino celeste, slim. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3973335/pexels-photo-3973335.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3034",
+      "type": "shirt",
+      "name": "Camisa twill celeste slim",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 58000,
+      "stock": {
+        "XS": 6,
+        "S": 2,
+        "M": 0,
+        "XL": 0,
+        "XXL": 5
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill celeste, slim. Twill de algodón de trama diagonal, para la noche. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/11276481/pexels-photo-11276481.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3035",
+      "type": "shirt",
+      "name": "Camisa poplín rosa slim",
+      "color": "#E8B4C0",
+      "color_name": "rosa",
+      "price": 60000,
+      "stock": {
+        "S": 5,
+        "M": 1,
+        "L": 1,
+        "XL": 2
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín rosa, slim. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/12963852/pexels-photo-12963852.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3036",
+      "type": "shirt",
+      "name": "Camisa oxford rosa slim",
+      "color": "#E8B4C0",
+      "color_name": "rosa",
+      "price": 42000,
+      "stock": {
+        "XS": 1,
+        "S": 6,
+        "M": 1,
+        "L": 0,
+        "XL": 5,
+        "XXL": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford rosa, slim. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3777568/pexels-photo-3777568.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3037",
+      "type": "shirt",
+      "name": "Camisa lino rosa slim",
+      "color": "#E8B4C0",
+      "color_name": "rosa",
+      "price": 56000,
+      "stock": {
+        "XS": 5,
+        "S": 4,
+        "M": 0,
+        "XL": 3,
+        "XXL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino rosa, slim. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/4665732/pexels-photo-4665732.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3038",
+      "type": "shirt",
+      "name": "Camisa poplín negra slim",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 51000,
+      "stock": {
+        "XS": 6,
+        "M": 5,
+        "L": 4,
+        "XL": 6,
+        "XXL": 0
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín negra, slim. Poplín de algodón, liso y de cuello firme. Camisa negra de noche, para un look monocromo con saco negro.",
+      "image": "https://images.pexels.com/photos/11091557/pexels-photo-11091557.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3039",
+      "type": "shirt",
+      "name": "Camisa twill negra slim",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 50000,
+      "stock": {
+        "XS": 1,
+        "S": 4,
+        "M": 0,
+        "L": 4,
+        "XL": 2,
+        "XXL": 0
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill negra, slim. Twill de algodón de trama diagonal, para la noche. Camisa negra de noche, para un look monocromo con saco negro.",
+      "image": "https://images.pexels.com/photos/7580992/pexels-photo-7580992.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3040",
+      "type": "shirt",
+      "name": "Camisa poplín gris perla slim",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 51000,
+      "stock": {
+        "XS": 6,
+        "S": 1,
+        "M": 0,
+        "L": 3,
+        "XL": 1,
+        "XXL": 1
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Camisa poplín gris perla, slim. Poplín de algodón, liso y de cuello firme. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/901424/pexels-photo-901424.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3041",
+      "type": "shirt",
+      "name": "Camisa twill gris perla slim",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 61000,
+      "stock": {
+        "XS": 1,
+        "S": 2,
+        "M": 0,
+        "L": 3,
+        "XL": 1,
+        "XXL": 1
+      },
+      "fits_night_wedding": true,
+      "season": "winter",
+      "description": "Camisa twill gris perla, slim. Twill de algodón de trama diagonal, para la noche. Camisa clara y lisa, apta para casamiento de noche debajo de un saco oscuro.",
+      "image": "https://images.pexels.com/photos/3986129/pexels-photo-3986129.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office",
+        "day_wedding"
+      ]
+    },
+    {
+      "id": "CAM-3042",
+      "type": "shirt",
+      "name": "Camisa lino beige arena slim",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 50000,
+      "stock": {
+        "XS": 3,
+        "S": 2,
+        "M": 0,
+        "L": 0,
+        "XL": 1,
+        "XXL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino beige arena, slim. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8422384/pexels-photo-8422384.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3043",
+      "type": "shirt",
+      "name": "Camisa lino-algodón beige arena slim",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 63900,
+      "stock": {
+        "XS": 2,
+        "S": 3,
+        "M": 6,
+        "L": 5,
+        "XL": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino-algodón beige arena, slim. Lino y algodón, fresca para el verano. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8422384/pexels-photo-8422384.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3044",
+      "type": "shirt",
+      "name": "Camisa oxford azul marino slim",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 51000,
+      "stock": {
+        "XS": 2,
+        "S": 4,
+        "M": 1,
+        "L": 2,
+        "XL": 4,
+        "XXL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa oxford azul marino, slim. Oxford de algodón con botones en el cuello. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/11276481/pexels-photo-11276481.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3045",
+      "type": "shirt",
+      "name": "Camisa lino azul marino slim",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 46000,
+      "stock": {
+        "XS": 0,
+        "S": 0,
+        "M": 4,
+        "XL": 3,
+        "XXL": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino azul marino, slim. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/3973335/pexels-photo-3973335.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "CAM-3046",
+      "type": "shirt",
+      "name": "Camisa lino estampada tropical slim",
+      "color": "#4F8A5B",
+      "color_name": "estampado",
+      "price": 44000,
+      "stock": {
+        "XS": 3,
+        "S": 1,
+        "M": 6,
+        "L": 0,
+        "XL": 1,
+        "XXL": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino estampada tropical, slim. Lino puro, informal y fresco. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/18292596/pexels-photo-18292596.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3047",
+      "type": "shirt",
+      "name": "Camisa lino-algodón estampada tropical slim",
+      "color": "#4F8A5B",
+      "color_name": "estampado",
+      "price": 48900,
+      "stock": {
+        "XS": 3,
+        "M": 5,
+        "L": 6,
+        "XL": 6,
+        "XXL": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Camisa lino-algodón estampada tropical, slim. Lino y algodón, fresca para el verano. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/18532349/pexels-photo-18532349.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3048",
+      "type": "shirt",
+      "name": "Camisa franela a cuadros slim",
+      "color": "#7A3B3B",
+      "color_name": "cuadros",
+      "price": 47900,
+      "stock": {
+        "XS": 5,
+        "S": 6,
+        "M": 4,
+        "XL": 3,
+        "XXL": 0
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Camisa franela a cuadros, slim. Franela abrigada y casual. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/1040871/pexels-photo-1040871.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3049",
+      "type": "shirt",
+      "name": "Camisa franela bordó slim",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 44900,
+      "stock": {
+        "XS": 5,
+        "S": 4,
+        "M": 1,
+        "L": 1,
+        "XL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Camisa franela bordó, slim. Franela abrigada y casual. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/769732/pexels-photo-769732.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    },
+    {
+      "id": "CAM-3050",
+      "type": "shirt",
+      "name": "Camisa franela verde oliva slim",
+      "color": "#5B6236",
+      "color_name": "verde",
+      "price": 37900,
+      "stock": {
+        "XS": 6,
+        "S": 1,
+        "M": 6,
+        "L": 1,
+        "XL": 2,
+        "XXL": 6
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Camisa franela verde oliva, slim. Franela abrigada y casual. Informal: para el día, una salida o un evento al aire libre; no para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8133068/pexels-photo-8133068.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "outdoor"
+      ]
+    }
+  ],
+  "trousers": [
+    {
+      "id": "PAN-4001",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 87000,
+      "stock": {
+        "38": 2,
+        "40": 6,
+        "46": 4,
+        "48": 4,
+        "50": 6,
+        "52": 0
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría negro. Lana fría de caída recta, con raya. Color negro. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/4421758/pexels-photo-4421758.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4002",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría gris carbón",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 87000,
+      "stock": {
+        "38": 3,
+        "40": 0,
+        "42": 3,
+        "44": 4,
+        "46": 2,
+        "50": 3,
+        "52": 5
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría gris carbón. Lana fría de caída recta, con raya. Color gris carbón. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8250140/pexels-photo-8250140.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4003",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría gris medio",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 98000,
+      "stock": {
+        "38": 5,
+        "40": 4,
+        "42": 3,
+        "44": 2,
+        "46": 6,
+        "48": 3,
+        "50": 2,
+        "52": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría gris medio. Lana fría de caída recta, con raya. Color gris medio. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/2897528/pexels-photo-2897528.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4004",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 83000,
+      "stock": {
+        "38": 2,
+        "40": 2,
+        "42": 5,
+        "44": 4,
+        "48": 6,
+        "50": 3,
+        "52": 6
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría azul marino. Lana fría de caída recta, con raya. Color azul marino. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/19383843/pexels-photo-19383843.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4005",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 77000,
+      "stock": {
+        "38": 4,
+        "40": 1,
+        "42": 5,
+        "44": 6,
+        "46": 1,
+        "50": 1,
+        "52": 5
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical negro. Lana tropical liviana para el verano. Color negro. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/6981885/pexels-photo-6981885.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4006",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical gris carbón",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 80000,
+      "stock": {
+        "38": 3,
+        "40": 3,
+        "42": 3,
+        "44": 3,
+        "48": 2,
+        "50": 3,
+        "52": 3
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical gris carbón. Lana tropical liviana para el verano. Color gris carbón. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/34299170/pexels-photo-34299170.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4007",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 90000,
+      "stock": {
+        "38": 6,
+        "40": 1,
+        "42": 2,
+        "44": 3,
+        "46": 2,
+        "48": 1,
+        "50": 4,
+        "52": 6
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical azul marino. Lana tropical liviana para el verano. Color azul marino. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/18675127/pexels-photo-18675127.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4008",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 76000,
+      "stock": {
+        "38": 1,
+        "42": 6,
+        "46": 2,
+        "50": 1,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical gris perla. Lana tropical liviana para el verano. Color gris perla. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/35414994/pexels-photo-35414994.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4009",
+      "type": "trousers",
+      "name": "Pantalón de gabardina negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 75000,
+      "stock": {
+        "38": 2,
+        "40": 5,
+        "42": 0,
+        "44": 0,
+        "46": 0,
+        "48": 1,
+        "50": 0,
+        "52": 5
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de gabardina negro. Gabardina de algodón, versátil. Color negro. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/769729/pexels-photo-769729.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4010",
+      "type": "trousers",
+      "name": "Pantalón de gabardina azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 76000,
+      "stock": {
+        "38": 5,
+        "40": 1,
+        "42": 6,
+        "44": 1,
+        "46": 3,
+        "48": 3
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de gabardina azul marino. Gabardina de algodón, versátil. Color azul marino. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/19383843/pexels-photo-19383843.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4011",
+      "type": "trousers",
+      "name": "Pantalón de gabardina beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 61000,
+      "stock": {
+        "38": 2,
+        "40": 1,
+        "42": 1,
+        "44": 1,
+        "46": 3,
+        "48": 0,
+        "50": 0,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Pantalón de gabardina beige arena. Gabardina de algodón, versátil. Color beige arena. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/7576509/pexels-photo-7576509.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4012",
+      "type": "trousers",
+      "name": "Pantalón de gabardina gris medio",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 74000,
+      "stock": {
+        "38": 3,
+        "40": 2,
+        "42": 2,
+        "44": 1,
+        "46": 2,
+        "48": 1,
+        "50": 1,
+        "52": 5
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de gabardina gris medio. Gabardina de algodón, versátil. Color gris medio. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/6326214/pexels-photo-6326214.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4013",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 60000,
+      "stock": {
+        "38": 3,
+        "40": 5,
+        "42": 5,
+        "44": 2,
+        "46": 0,
+        "48": 1,
+        "50": 2,
+        "52": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón beige arena. Chino de algodón con algo de elastano. Color beige arena. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/8525633/pexels-photo-8525633.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4014",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón camel",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 47000,
+      "stock": {
+        "38": 4,
+        "40": 1,
+        "42": 1,
+        "44": 1,
+        "46": 0,
+        "48": 5,
+        "50": 3,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón camel. Chino de algodón con algo de elastano. Color camel. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17089178/pexels-photo-17089178.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4015",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 67000,
+      "stock": {
+        "38": 3,
+        "40": 5,
+        "42": 1,
+        "44": 2,
+        "46": 1,
+        "48": 4,
+        "50": 5,
+        "52": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón azul marino. Chino de algodón con algo de elastano. Color azul marino. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/18675127/pexels-photo-18675127.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4016",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón verde oliva",
+      "color": "#5B6236",
+      "color_name": "verde",
+      "price": 56000,
+      "stock": {
+        "38": 2,
+        "40": 6,
+        "44": 4,
+        "46": 6,
+        "48": 6,
+        "50": 0,
+        "52": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón verde oliva. Chino de algodón con algo de elastano. Color verde oliva. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/12661575/pexels-photo-12661575.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4017",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón blanco",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 59000,
+      "stock": {
+        "38": 2,
+        "40": 2,
+        "42": 6,
+        "44": 2,
+        "48": 6,
+        "50": 6,
+        "52": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón blanco. Chino de algodón con algo de elastano. Color blanco. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17901281/pexels-photo-17901281.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4018",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón celeste",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 66000,
+      "stock": {
+        "38": 0,
+        "40": 2,
+        "42": 5,
+        "44": 0,
+        "46": 1,
+        "48": 6,
+        "50": 6,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón celeste. Chino de algodón con algo de elastano. Color celeste. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/19383843/pexels-photo-19383843.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4019",
+      "type": "trousers",
+      "name": "Pantalón de lino blanco",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 66000,
+      "stock": {
+        "40": 1,
+        "42": 5,
+        "44": 5,
+        "46": 3,
+        "48": 0,
+        "50": 0,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino blanco. Lino fresco, de corte relajado. Color blanco. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/8249228/pexels-photo-8249228.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4020",
+      "type": "trousers",
+      "name": "Pantalón de lino beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 57000,
+      "stock": {
+        "38": 0,
+        "40": 2,
+        "42": 2,
+        "44": 3,
+        "46": 4,
+        "48": 2,
+        "50": 4,
+        "52": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino beige arena. Lino fresco, de corte relajado. Color beige arena. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17089178/pexels-photo-17089178.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4021",
+      "type": "trousers",
+      "name": "Pantalón de lino blanco roto",
+      "color": "#ECE6DA",
+      "color_name": "blanco",
+      "price": 68000,
+      "stock": {
+        "38": 1,
+        "40": 2,
+        "44": 4,
+        "46": 2,
+        "50": 3,
+        "52": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino blanco roto. Lino fresco, de corte relajado. Color blanco roto. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17901281/pexels-photo-17901281.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4022",
+      "type": "trousers",
+      "name": "Pantalón de lino gris perla",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 55000,
+      "stock": {
+        "40": 0,
+        "42": 6,
+        "44": 5,
+        "46": 2,
+        "48": 2,
+        "50": 4,
+        "52": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino gris perla. Lino fresco, de corte relajado. Color gris perla. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/35414994/pexels-photo-35414994.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4023",
+      "type": "trousers",
+      "name": "Pantalón de franela gris medio",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 72000,
+      "stock": {
+        "40": 6,
+        "42": 1,
+        "44": 1,
+        "46": 6,
+        "48": 1,
+        "50": 4
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Pantalón de franela gris medio. Franela de lana, abrigada. Color gris medio. Para oficina o salidas de invierno.",
+      "image": "https://images.pexels.com/photos/8250140/pexels-photo-8250140.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4024",
+      "type": "trousers",
+      "name": "Pantalón de franela gris carbón",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 91000,
+      "stock": {
+        "38": 0,
+        "40": 3,
+        "42": 0,
+        "44": 1,
+        "46": 5,
+        "48": 5,
+        "50": 6,
+        "52": 5
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Pantalón de franela gris carbón. Franela de lana, abrigada. Color gris carbón. Para oficina o salidas de invierno.",
+      "image": "https://images.pexels.com/photos/2897528/pexels-photo-2897528.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4025",
+      "type": "trousers",
+      "name": "Pantalón de pana marrón chocolate",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 58000,
+      "stock": {
+        "38": 3,
+        "40": 1,
+        "42": 1,
+        "44": 0,
+        "46": 1,
+        "48": 0,
+        "50": 2
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Pantalón de pana marrón chocolate. Pana de canutillo, informal. Color marrón chocolate. Para oficina o salidas de invierno.",
+      "image": "https://images.pexels.com/photos/8525633/pexels-photo-8525633.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4026",
+      "type": "trousers",
+      "name": "Pantalón de pana verde oliva",
+      "color": "#5B6236",
+      "color_name": "verde",
+      "price": 63000,
+      "stock": {
+        "40": 1,
+        "44": 2,
+        "46": 3,
+        "48": 5,
+        "50": 3
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Pantalón de pana verde oliva. Pana de canutillo, informal. Color verde oliva. Para oficina o salidas de invierno.",
+      "image": "https://images.pexels.com/photos/17089178/pexels-photo-17089178.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "office",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4027",
+      "type": "trousers",
+      "name": "Pantalón de smoking con banda de raso negro",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 111000,
+      "stock": {
+        "38": 2,
+        "40": 5,
+        "42": 6,
+        "46": 0,
+        "48": 6,
+        "52": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de smoking con banda de raso negro. Pantalón de smoking con banda lateral de raso. Color negro. Para smoking: lo más formal de noche.",
+      "image": "https://images.pexels.com/photos/769729/pexels-photo-769729.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "PAN-4028",
+      "type": "trousers",
+      "name": "Pantalón de smoking con banda de raso azul noche",
+      "color": "#1F2A44",
+      "color_name": "azul",
+      "price": 116000,
+      "stock": {
+        "38": 6,
+        "40": 5,
+        "42": 6,
+        "44": 4,
+        "46": 5,
+        "48": 4,
+        "52": 3
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de smoking con banda de raso azul noche. Pantalón de smoking con banda lateral de raso. Color azul noche. Para smoking: lo más formal de noche.",
+      "image": "https://images.pexels.com/photos/4421758/pexels-photo-4421758.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal"
+      ]
+    },
+    {
+      "id": "PAN-4029",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría negro slim",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 90000,
+      "stock": {
+        "38": 3,
+        "40": 5,
+        "42": 3,
+        "44": 3,
+        "46": 0,
+        "48": 3,
+        "50": 1,
+        "52": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría negro, slim. Lana fría de caída recta, con raya. Color negro. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/6981885/pexels-photo-6981885.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4030",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría gris carbón slim",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 100000,
+      "stock": {
+        "38": 6,
+        "40": 3,
+        "42": 6,
+        "44": 4,
+        "48": 6,
+        "50": 2,
+        "52": 4
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría gris carbón, slim. Lana fría de caída recta, con raya. Color gris carbón. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/8250140/pexels-photo-8250140.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4031",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría gris medio slim",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 104000,
+      "stock": {
+        "40": 1,
+        "42": 4,
+        "44": 4,
+        "48": 3,
+        "50": 6,
+        "52": 0
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría gris medio, slim. Lana fría de caída recta, con raya. Color gris medio. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/2897528/pexels-photo-2897528.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4032",
+      "type": "trousers",
+      "name": "Pantalón de vestir en lana fría azul marino slim",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 87000,
+      "stock": {
+        "38": 6,
+        "40": 4,
+        "42": 4,
+        "44": 1,
+        "46": 5,
+        "48": 3,
+        "50": 5,
+        "52": 1
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de vestir en lana fría azul marino, slim. Lana fría de caída recta, con raya. Color azul marino. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/19383843/pexels-photo-19383843.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4033",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical negro slim",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 83000,
+      "stock": {
+        "38": 1,
+        "40": 5,
+        "42": 2,
+        "44": 4,
+        "46": 1,
+        "48": 4,
+        "50": 4,
+        "52": 4
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical negro, slim. Lana tropical liviana para el verano. Color negro. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/769729/pexels-photo-769729.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4034",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical gris carbón slim",
+      "color": "#36393F",
+      "color_name": "gris",
+      "price": 99000,
+      "stock": {
+        "38": 1,
+        "40": 5,
+        "42": 0,
+        "44": 2,
+        "46": 2,
+        "48": 1,
+        "50": 5,
+        "52": 4
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical gris carbón, slim. Lana tropical liviana para el verano. Color gris carbón. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/34299170/pexels-photo-34299170.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4035",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical azul marino slim",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 94000,
+      "stock": {
+        "38": 6,
+        "40": 6,
+        "42": 1,
+        "48": 5,
+        "50": 4,
+        "52": 1
+      },
+      "fits_night_wedding": true,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical azul marino, slim. Lana tropical liviana para el verano. Color azul marino. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/18675127/pexels-photo-18675127.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4036",
+      "type": "trousers",
+      "name": "Pantalón de vestir tropical gris perla slim",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 81000,
+      "stock": {
+        "38": 2,
+        "40": 0,
+        "44": 1,
+        "46": 4,
+        "48": 2,
+        "50": 5,
+        "52": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de vestir tropical gris perla, slim. Lana tropical liviana para el verano. Color gris perla. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/35414994/pexels-photo-35414994.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4037",
+      "type": "trousers",
+      "name": "Pantalón de gabardina negro slim",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 76000,
+      "stock": {
+        "38": 1,
+        "40": 6,
+        "42": 2,
+        "44": 3,
+        "46": 0,
+        "48": 4,
+        "50": 4,
+        "52": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de gabardina negro, slim. Gabardina de algodón, versátil. Color negro. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/4421758/pexels-photo-4421758.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4038",
+      "type": "trousers",
+      "name": "Pantalón de gabardina azul marino slim",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 81000,
+      "stock": {
+        "38": 0,
+        "40": 4,
+        "42": 4,
+        "44": 1,
+        "46": 6,
+        "48": 2,
+        "50": 3,
+        "52": 6
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de gabardina azul marino, slim. Gabardina de algodón, versátil. Color azul marino. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/19383843/pexels-photo-19383843.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4039",
+      "type": "trousers",
+      "name": "Pantalón de gabardina beige arena slim",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 80000,
+      "stock": {
+        "38": 4,
+        "40": 6,
+        "42": 2,
+        "46": 5,
+        "50": 0,
+        "52": 0
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Pantalón de gabardina beige arena, slim. Gabardina de algodón, versátil. Color beige arena. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/11000250/pexels-photo-11000250.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4040",
+      "type": "trousers",
+      "name": "Pantalón de gabardina gris medio slim",
+      "color": "#6B7078",
+      "color_name": "gris",
+      "price": 65000,
+      "stock": {
+        "38": 6,
+        "40": 4,
+        "42": 2,
+        "44": 2,
+        "46": 1,
+        "48": 0,
+        "50": 0,
+        "52": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Pantalón de gabardina gris medio, slim. Gabardina de algodón, versátil. Color gris medio. Apto para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/6326214/pexels-photo-6326214.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "PAN-4041",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón beige arena slim",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 64000,
+      "stock": {
+        "38": 4,
+        "42": 6,
+        "44": 0,
+        "46": 5,
+        "48": 5,
+        "50": 0,
+        "52": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón beige arena, slim. Chino de algodón con algo de elastano. Color beige arena. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/7576509/pexels-photo-7576509.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4042",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón camel slim",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 56000,
+      "stock": {
+        "38": 3,
+        "40": 5,
+        "42": 0,
+        "46": 2,
+        "48": 2,
+        "50": 1,
+        "52": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón camel, slim. Chino de algodón con algo de elastano. Color camel. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/12056637/pexels-photo-12056637.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4043",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón azul marino slim",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 54000,
+      "stock": {
+        "38": 1,
+        "42": 3,
+        "44": 5,
+        "46": 3,
+        "48": 5,
+        "50": 6,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón azul marino, slim. Chino de algodón con algo de elastano. Color azul marino. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/18675127/pexels-photo-18675127.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4044",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón verde oliva slim",
+      "color": "#5B6236",
+      "color_name": "verde",
+      "price": 46000,
+      "stock": {
+        "38": 3,
+        "40": 3,
+        "44": 1,
+        "46": 1,
+        "48": 0,
+        "50": 0,
+        "52": 3
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón verde oliva, slim. Chino de algodón con algo de elastano. Color verde oliva. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17089178/pexels-photo-17089178.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4045",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón blanco slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 59000,
+      "stock": {
+        "40": 1,
+        "42": 2,
+        "44": 5,
+        "46": 1,
+        "48": 6,
+        "50": 5,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón blanco, slim. Chino de algodón con algo de elastano. Color blanco. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17901281/pexels-photo-17901281.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4046",
+      "type": "trousers",
+      "name": "Pantalón chino de algodón celeste slim",
+      "color": "#9FC3E3",
+      "color_name": "celeste",
+      "price": 48000,
+      "stock": {
+        "40": 3,
+        "42": 3,
+        "44": 3,
+        "46": 3,
+        "50": 4,
+        "52": 6
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón chino de algodón celeste, slim. Chino de algodón con algo de elastano. Color celeste. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/19383843/pexels-photo-19383843.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4047",
+      "type": "trousers",
+      "name": "Pantalón de lino blanco slim",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 61000,
+      "stock": {
+        "38": 6,
+        "40": 0,
+        "44": 3,
+        "46": 6,
+        "50": 2,
+        "52": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino blanco, slim. Lino fresco, de corte relajado. Color blanco. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/8249228/pexels-photo-8249228.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4048",
+      "type": "trousers",
+      "name": "Pantalón de lino beige arena slim",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 71000,
+      "stock": {
+        "38": 5,
+        "40": 6,
+        "44": 3,
+        "46": 1,
+        "48": 2,
+        "50": 0,
+        "52": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino beige arena, slim. Lino fresco, de corte relajado. Color beige arena. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/12056637/pexels-photo-12056637.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4049",
+      "type": "trousers",
+      "name": "Pantalón de lino blanco roto slim",
+      "color": "#ECE6DA",
+      "color_name": "blanco",
+      "price": 74000,
+      "stock": {
+        "38": 5,
+        "40": 5,
+        "42": 1,
+        "44": 3,
+        "46": 3,
+        "48": 0,
+        "50": 3,
+        "52": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino blanco roto, slim. Lino fresco, de corte relajado. Color blanco roto. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/17901281/pexels-photo-17901281.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "PAN-4050",
+      "type": "trousers",
+      "name": "Pantalón de lino gris perla slim",
+      "color": "#B9BDC2",
+      "color_name": "gris",
+      "price": 54000,
+      "stock": {
+        "38": 3,
+        "40": 5,
+        "44": 3,
+        "46": 3,
+        "48": 6,
+        "50": 2,
+        "52": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Pantalón de lino gris perla, slim. Lino fresco, de corte relajado. Color gris perla. Para casamiento de día o eventos al aire libre.",
+      "image": "https://images.pexels.com/photos/35414994/pexels-photo-35414994.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    }
+  ],
+  "shoes": [
+    {
+      "id": "ZAP-5001",
+      "type": "shoes",
+      "name": "Zapatos Oxford negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 136000,
+      "stock": {
+        "38": 4,
+        "40": 4,
+        "41": 3,
+        "43": 1,
+        "44": 0,
+        "45": 3
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Oxford negros. Oxford de cuero con cordones, el zapato más formal. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5002",
+      "type": "shoes",
+      "name": "Zapatos Oxford marrones",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 137000,
+      "stock": {
+        "38": 2,
+        "39": 4,
+        "40": 5,
+        "41": 6,
+        "42": 2,
+        "43": 4,
+        "44": 1,
+        "45": 2,
+        "46": 4
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Oxford marrones. Oxford de cuero con cordones, el zapato más formal. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/293406/pexels-photo-293406.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5003",
+      "type": "shoes",
+      "name": "Zapatos Oxford bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 127000,
+      "stock": {
+        "38": 4,
+        "39": 6,
+        "40": 5,
+        "41": 4,
+        "42": 1,
+        "43": 3,
+        "44": 6,
+        "45": 5,
+        "46": 1
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Oxford bordó. Oxford de cuero con cordones, el zapato más formal. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/1122605/pexels-photo-1122605.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5004",
+      "type": "shoes",
+      "name": "Zapatos Derby negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 134000,
+      "stock": {
+        "38": 6,
+        "39": 3,
+        "41": 4,
+        "42": 3,
+        "43": 2,
+        "45": 5,
+        "46": 3
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Derby negros. Derby de cuero con cordones, formal y cómodo. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5005",
+      "type": "shoes",
+      "name": "Zapatos Derby marrones",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 135000,
+      "stock": {
+        "38": 4,
+        "39": 1,
+        "40": 6,
+        "41": 3,
+        "42": 5,
+        "44": 6,
+        "45": 4,
+        "46": 1
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Derby marrones. Derby de cuero con cordones, formal y cómodo. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/12031206/pexels-photo-12031206.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5006",
+      "type": "shoes",
+      "name": "Zapatos de charol negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 144000,
+      "stock": {
+        "38": 1,
+        "39": 0,
+        "40": 5,
+        "41": 6,
+        "42": 5,
+        "44": 0,
+        "45": 6,
+        "46": 5
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos de charol negros. Charol brillante, para smoking y etiqueta. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5007",
+      "type": "shoes",
+      "name": "Zapatos Monk de hebilla negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 154000,
+      "stock": {
+        "38": 5,
+        "40": 5,
+        "41": 5,
+        "42": 5,
+        "43": 4,
+        "44": 1,
+        "45": 4,
+        "46": 6
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Monk de hebilla negros. Monk de cuero con hebilla, elegante. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5008",
+      "type": "shoes",
+      "name": "Zapatos Monk de hebilla marrones",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 140000,
+      "stock": {
+        "38": 3,
+        "39": 1,
+        "40": 3,
+        "41": 3,
+        "42": 2,
+        "43": 6,
+        "44": 6,
+        "45": 6,
+        "46": 6
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Monk de hebilla marrones. Monk de cuero con hebilla, elegante. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/5669253/pexels-photo-5669253.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5009",
+      "type": "shoes",
+      "name": "Mocasines de cuero negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 112000,
+      "stock": {
+        "38": 5,
+        "39": 4,
+        "40": 2,
+        "42": 3,
+        "43": 5,
+        "44": 4,
+        "45": 5,
+        "46": 2
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Mocasines de cuero negros. Mocasín sin cordones, para el día o un cóctel. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5010",
+      "type": "shoes",
+      "name": "Mocasines de cuero marrones",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 112000,
+      "stock": {
+        "38": 1,
+        "39": 2,
+        "41": 4,
+        "42": 0,
+        "43": 0,
+        "45": 4,
+        "46": 3
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Mocasines de cuero marrones. Mocasín sin cordones, para el día o un cóctel. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/293406/pexels-photo-293406.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5011",
+      "type": "shoes",
+      "name": "Mocasines de cuero bordó",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 115000,
+      "stock": {
+        "39": 4,
+        "40": 3,
+        "41": 3,
+        "42": 1,
+        "44": 4,
+        "45": 5,
+        "46": 0
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Mocasines de cuero bordó. Mocasín sin cordones, para el día o un cóctel. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/1122605/pexels-photo-1122605.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5012",
+      "type": "shoes",
+      "name": "Mocasines de gamuza camel",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 108000,
+      "stock": {
+        "38": 0,
+        "39": 5,
+        "40": 0,
+        "41": 4,
+        "42": 3,
+        "43": 1,
+        "44": 3,
+        "45": 0,
+        "46": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Mocasines de gamuza camel. Gamuza suave, ideal para casamiento de día. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/5669253/pexels-photo-5669253.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5013",
+      "type": "shoes",
+      "name": "Mocasines de gamuza azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 99000,
+      "stock": {
+        "38": 4,
+        "39": 4,
+        "40": 0,
+        "41": 6,
+        "42": 4,
+        "44": 2,
+        "45": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Mocasines de gamuza azul marino. Gamuza suave, ideal para casamiento de día. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/12031206/pexels-photo-12031206.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5014",
+      "type": "shoes",
+      "name": "Mocasines de gamuza beige arena",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 113000,
+      "stock": {
+        "38": 2,
+        "39": 5,
+        "40": 4,
+        "41": 2,
+        "42": 0,
+        "43": 3,
+        "44": 1,
+        "45": 1,
+        "46": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Mocasines de gamuza beige arena. Gamuza suave, ideal para casamiento de día. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/293406/pexels-photo-293406.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5015",
+      "type": "shoes",
+      "name": "Náuticos marrones",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 87000,
+      "stock": {
+        "38": 0,
+        "39": 0,
+        "40": 2,
+        "41": 3,
+        "42": 2,
+        "43": 1,
+        "44": 5,
+        "45": 2,
+        "46": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Náuticos marrones. Náuticos de cuero, informales y frescos. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/186035/pexels-photo-186035.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5016",
+      "type": "shoes",
+      "name": "Náuticos azul marino",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 99000,
+      "stock": {
+        "38": 5,
+        "39": 4,
+        "40": 3,
+        "42": 5,
+        "43": 2,
+        "44": 4,
+        "46": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Náuticos azul marino. Náuticos de cuero, informales y frescos. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/186035/pexels-photo-186035.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5017",
+      "type": "shoes",
+      "name": "Botas Chelsea negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 147000,
+      "stock": {
+        "38": 1,
+        "39": 6,
+        "40": 2,
+        "41": 1,
+        "43": 6,
+        "44": 4,
+        "45": 5,
+        "46": 3
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Botas Chelsea negros. Bota Chelsea con elásticos, para el invierno. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/11478987/pexels-photo-11478987.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5018",
+      "type": "shoes",
+      "name": "Botas Chelsea marrones",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 142000,
+      "stock": {
+        "38": 0,
+        "39": 6,
+        "40": 1,
+        "41": 0,
+        "42": 1,
+        "43": 3,
+        "44": 0,
+        "45": 4,
+        "46": 5
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Botas Chelsea marrones. Bota Chelsea con elásticos, para el invierno. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/6310116/pexels-photo-6310116.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5019",
+      "type": "shoes",
+      "name": "Botas Chelsea camel",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 134000,
+      "stock": {
+        "38": 3,
+        "39": 6,
+        "40": 1,
+        "42": 1,
+        "43": 3,
+        "44": 3,
+        "45": 3,
+        "46": 2
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Botas Chelsea camel. Bota Chelsea con elásticos, para el invierno. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/4357439/pexels-photo-4357439.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5020",
+      "type": "shoes",
+      "name": "Zapatillas urbanas de cuero blancos",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 111000,
+      "stock": {
+        "38": 0,
+        "39": 5,
+        "40": 2,
+        "42": 2,
+        "43": 3,
+        "44": 1,
+        "45": 5,
+        "46": 0
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatillas urbanas de cuero blancos. Zapatillas de cuero lisas, solo para lo informal. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/10497369/pexels-photo-10497369.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5021",
+      "type": "shoes",
+      "name": "Zapatillas urbanas de cuero negros",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 96000,
+      "stock": {
+        "38": 3,
+        "39": 0,
+        "40": 3,
+        "41": 5,
+        "42": 1,
+        "43": 1,
+        "44": 2,
+        "45": 0,
+        "46": 3
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatillas urbanas de cuero negros. Zapatillas de cuero lisas, solo para lo informal. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/9660927/pexels-photo-9660927.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5022",
+      "type": "shoes",
+      "name": "Zapatos Oxford negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 126000,
+      "stock": {
+        "38": 3,
+        "39": 2,
+        "40": 3,
+        "41": 3,
+        "42": 1,
+        "43": 5,
+        "44": 6,
+        "45": 5,
+        "46": 6
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Oxford negros, horma ancha. Oxford de cuero con cordones, el zapato más formal. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5023",
+      "type": "shoes",
+      "name": "Zapatos Oxford marrones horma ancha",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 138000,
+      "stock": {
+        "38": 5,
+        "39": 5,
+        "42": 6,
+        "43": 6,
+        "44": 0,
+        "45": 2
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Oxford marrones, horma ancha. Oxford de cuero con cordones, el zapato más formal. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/1122605/pexels-photo-1122605.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5024",
+      "type": "shoes",
+      "name": "Zapatos Oxford bordó horma ancha",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 126000,
+      "stock": {
+        "38": 2,
+        "39": 4,
+        "40": 3,
+        "41": 4,
+        "43": 1,
+        "44": 6,
+        "45": 6,
+        "46": 4
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Oxford bordó, horma ancha. Oxford de cuero con cordones, el zapato más formal. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/5669253/pexels-photo-5669253.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5025",
+      "type": "shoes",
+      "name": "Zapatos Derby negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 117000,
+      "stock": {
+        "39": 5,
+        "40": 6,
+        "41": 0,
+        "42": 3,
+        "43": 4,
+        "45": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Derby negros, horma ancha. Derby de cuero con cordones, formal y cómodo. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5026",
+      "type": "shoes",
+      "name": "Zapatos Derby marrones horma ancha",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 105000,
+      "stock": {
+        "38": 5,
+        "39": 2,
+        "40": 2,
+        "41": 0,
+        "42": 3,
+        "43": 4,
+        "44": 2,
+        "45": 5,
+        "46": 3
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Derby marrones, horma ancha. Derby de cuero con cordones, formal y cómodo. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/293406/pexels-photo-293406.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5027",
+      "type": "shoes",
+      "name": "Zapatos de charol negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 145000,
+      "stock": {
+        "39": 6,
+        "41": 0,
+        "43": 2,
+        "44": 0,
+        "45": 1,
+        "46": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos de charol negros, horma ancha. Charol brillante, para smoking y etiqueta. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5028",
+      "type": "shoes",
+      "name": "Zapatos Monk de hebilla negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 157000,
+      "stock": {
+        "39": 3,
+        "40": 4,
+        "41": 3,
+        "42": 2,
+        "43": 1,
+        "44": 6,
+        "45": 1,
+        "46": 5
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Monk de hebilla negros, horma ancha. Monk de cuero con hebilla, elegante. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5029",
+      "type": "shoes",
+      "name": "Zapatos Monk de hebilla marrones horma ancha",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 152000,
+      "stock": {
+        "38": 5,
+        "39": 5,
+        "40": 0,
+        "41": 0,
+        "42": 1,
+        "43": 4,
+        "44": 5,
+        "46": 4
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Monk de hebilla marrones, horma ancha. Monk de cuero con hebilla, elegante. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/12031206/pexels-photo-12031206.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5030",
+      "type": "shoes",
+      "name": "Mocasines de cuero negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 109000,
+      "stock": {
+        "38": 4,
+        "40": 4,
+        "41": 4,
+        "42": 3,
+        "43": 5,
+        "44": 5,
+        "45": 4,
+        "46": 6
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Mocasines de cuero negros, horma ancha. Mocasín sin cordones, para el día o un cóctel. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5031",
+      "type": "shoes",
+      "name": "Mocasines de cuero marrones horma ancha",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 123000,
+      "stock": {
+        "38": 4,
+        "39": 6,
+        "40": 1,
+        "41": 0,
+        "42": 2,
+        "43": 0,
+        "44": 6,
+        "45": 6,
+        "46": 2
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Mocasines de cuero marrones, horma ancha. Mocasín sin cordones, para el día o un cóctel. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/1122605/pexels-photo-1122605.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5032",
+      "type": "shoes",
+      "name": "Mocasines de cuero bordó horma ancha",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 112000,
+      "stock": {
+        "38": 2,
+        "39": 3,
+        "40": 4,
+        "41": 3,
+        "42": 4,
+        "43": 2,
+        "44": 0,
+        "45": 0,
+        "46": 6
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Mocasines de cuero bordó, horma ancha. Mocasín sin cordones, para el día o un cóctel. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/5669253/pexels-photo-5669253.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5033",
+      "type": "shoes",
+      "name": "Mocasines de gamuza camel horma ancha",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 113000,
+      "stock": {
+        "38": 0,
+        "39": 4,
+        "40": 2,
+        "42": 3,
+        "43": 1,
+        "44": 1,
+        "45": 0,
+        "46": 2
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Mocasines de gamuza camel, horma ancha. Gamuza suave, ideal para casamiento de día. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/12031206/pexels-photo-12031206.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5034",
+      "type": "shoes",
+      "name": "Mocasines de gamuza azul marino horma ancha",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 95000,
+      "stock": {
+        "39": 1,
+        "40": 1,
+        "41": 6,
+        "42": 1,
+        "43": 2,
+        "45": 4
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Mocasines de gamuza azul marino, horma ancha. Gamuza suave, ideal para casamiento de día. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/293406/pexels-photo-293406.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5035",
+      "type": "shoes",
+      "name": "Mocasines de gamuza beige arena horma ancha",
+      "color": "#CDB894",
+      "color_name": "beige",
+      "price": 105000,
+      "stock": {
+        "38": 3,
+        "39": 6,
+        "40": 0,
+        "41": 6,
+        "43": 0,
+        "44": 3,
+        "46": 0
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Mocasines de gamuza beige arena, horma ancha. Gamuza suave, ideal para casamiento de día. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/1122605/pexels-photo-1122605.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5036",
+      "type": "shoes",
+      "name": "Náuticos marrones horma ancha",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 103000,
+      "stock": {
+        "38": 6,
+        "39": 0,
+        "40": 3,
+        "41": 6,
+        "42": 1,
+        "43": 4,
+        "44": 0,
+        "45": 1
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Náuticos marrones, horma ancha. Náuticos de cuero, informales y frescos. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/186035/pexels-photo-186035.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5037",
+      "type": "shoes",
+      "name": "Náuticos azul marino horma ancha",
+      "color": "#1C2841",
+      "color_name": "azul",
+      "price": 81000,
+      "stock": {
+        "38": 0,
+        "39": 2,
+        "40": 2,
+        "41": 4,
+        "42": 0,
+        "43": 4,
+        "44": 4,
+        "45": 1,
+        "46": 5
+      },
+      "fits_night_wedding": false,
+      "season": "summer",
+      "description": "Náuticos azul marino, horma ancha. Náuticos de cuero, informales y frescos. Para el día, un cóctel o el aire libre.",
+      "image": "https://images.pexels.com/photos/186035/pexels-photo-186035.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "outdoor",
+        "cocktail",
+        "casual"
+      ]
+    },
+    {
+      "id": "ZAP-5038",
+      "type": "shoes",
+      "name": "Botas Chelsea negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 146000,
+      "stock": {
+        "38": 2,
+        "40": 5,
+        "41": 5,
+        "42": 3,
+        "43": 1,
+        "44": 5,
+        "45": 0,
+        "46": 4
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Botas Chelsea negros, horma ancha. Bota Chelsea con elásticos, para el invierno. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/6310116/pexels-photo-6310116.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5039",
+      "type": "shoes",
+      "name": "Botas Chelsea marrones horma ancha",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 143000,
+      "stock": {
+        "38": 4,
+        "39": 4,
+        "40": 2,
+        "41": 6,
+        "42": 1,
+        "44": 5,
+        "45": 6,
+        "46": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Botas Chelsea marrones, horma ancha. Bota Chelsea con elásticos, para el invierno. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/4357439/pexels-photo-4357439.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5040",
+      "type": "shoes",
+      "name": "Botas Chelsea camel horma ancha",
+      "color": "#B98A55",
+      "color_name": "camel",
+      "price": 140000,
+      "stock": {
+        "38": 2,
+        "39": 5,
+        "40": 3,
+        "41": 3,
+        "42": 0,
+        "43": 4,
+        "44": 3,
+        "45": 2,
+        "46": 1
+      },
+      "fits_night_wedding": false,
+      "season": "winter",
+      "description": "Botas Chelsea camel, horma ancha. Bota Chelsea con elásticos, para el invierno. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/4637874/pexels-photo-4637874.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5041",
+      "type": "shoes",
+      "name": "Zapatillas urbanas de cuero blancos horma ancha",
+      "color": "#F7F7F5",
+      "color_name": "blanco",
+      "price": 107000,
+      "stock": {
+        "38": 4,
+        "39": 2,
+        "40": 4,
+        "41": 3,
+        "43": 1,
+        "44": 1,
+        "45": 4,
+        "46": 1
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatillas urbanas de cuero blancos, horma ancha. Zapatillas de cuero lisas, solo para lo informal. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/9660927/pexels-photo-9660927.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5042",
+      "type": "shoes",
+      "name": "Zapatillas urbanas de cuero negros horma ancha",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 112000,
+      "stock": {
+        "38": 0,
+        "39": 3,
+        "40": 5,
+        "41": 4,
+        "42": 5,
+        "44": 0,
+        "45": 4,
+        "46": 3
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatillas urbanas de cuero negros, horma ancha. Zapatillas de cuero lisas, solo para lo informal. Informales; no para casamientos.",
+      "image": "https://images.pexels.com/photos/7176970/pexels-photo-7176970.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "casual",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5043",
+      "type": "shoes",
+      "name": "Zapatos Oxford negros suela de goma",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 137000,
+      "stock": {
+        "38": 0,
+        "39": 6,
+        "41": 5,
+        "42": 3,
+        "43": 3,
+        "44": 2,
+        "45": 6,
+        "46": 3
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Oxford negros, suela de goma. Oxford de cuero con cordones, el zapato más formal. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5044",
+      "type": "shoes",
+      "name": "Zapatos Oxford marrones suela de goma",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 141000,
+      "stock": {
+        "38": 2,
+        "39": 0,
+        "40": 1,
+        "41": 2,
+        "42": 1,
+        "43": 5,
+        "44": 1,
+        "45": 3,
+        "46": 0
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Oxford marrones, suela de goma. Oxford de cuero con cordones, el zapato más formal. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/5669253/pexels-photo-5669253.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5045",
+      "type": "shoes",
+      "name": "Zapatos Oxford bordó suela de goma",
+      "color": "#5A1A2A",
+      "color_name": "bordó",
+      "price": 121000,
+      "stock": {
+        "38": 2,
+        "39": 4,
+        "40": 2,
+        "41": 3,
+        "42": 1,
+        "43": 4,
+        "44": 1,
+        "45": 3,
+        "46": 1
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Oxford bordó, suela de goma. Oxford de cuero con cordones, el zapato más formal. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/12031206/pexels-photo-12031206.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5046",
+      "type": "shoes",
+      "name": "Zapatos Derby negros suela de goma",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 112000,
+      "stock": {
+        "38": 2,
+        "39": 5,
+        "40": 2,
+        "42": 2,
+        "43": 5,
+        "44": 6,
+        "45": 6,
+        "46": 3
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Derby negros, suela de goma. Derby de cuero con cordones, formal y cómodo. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5047",
+      "type": "shoes",
+      "name": "Zapatos Derby marrones suela de goma",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 119000,
+      "stock": {
+        "38": 5,
+        "39": 1,
+        "42": 1,
+        "43": 0,
+        "44": 0,
+        "46": 2
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Derby marrones, suela de goma. Derby de cuero con cordones, formal y cómodo. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/1122605/pexels-photo-1122605.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    },
+    {
+      "id": "ZAP-5048",
+      "type": "shoes",
+      "name": "Zapatos de charol negros suela de goma",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 140000,
+      "stock": {
+        "38": 3,
+        "39": 4,
+        "40": 4,
+        "42": 4,
+        "43": 2,
+        "44": 5,
+        "45": 6,
+        "46": 2
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos de charol negros, suela de goma. Charol brillante, para smoking y etiqueta. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/999455/pexels-photo-999455.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5049",
+      "type": "shoes",
+      "name": "Zapatos Monk de hebilla negros suela de goma",
+      "color": "#111114",
+      "color_name": "negro",
+      "price": 130000,
+      "stock": {
+        "38": 3,
+        "39": 2,
+        "40": 0,
+        "41": 4,
+        "43": 3,
+        "44": 3,
+        "45": 2,
+        "46": 1
+      },
+      "fits_night_wedding": true,
+      "season": "all",
+      "description": "Zapatos Monk de hebilla negros, suela de goma. Monk de cuero con hebilla, elegante. Aptos para casamiento de noche.",
+      "image": "https://images.pexels.com/photos/292999/pexels-photo-292999.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "night_wedding",
+        "formal",
+        "cocktail",
+        "office"
+      ]
+    },
+    {
+      "id": "ZAP-5050",
+      "type": "shoes",
+      "name": "Zapatos Monk de hebilla marrones suela de goma",
+      "color": "#4A2E1F",
+      "color_name": "marrón",
+      "price": 130000,
+      "stock": {
+        "38": 2,
+        "40": 1,
+        "41": 4,
+        "42": 1,
+        "43": 0,
+        "45": 3,
+        "46": 6
+      },
+      "fits_night_wedding": false,
+      "season": "all",
+      "description": "Zapatos Monk de hebilla marrones, suela de goma. Monk de cuero con hebilla, elegante. Formales de día; de noche mejor en negro.",
+      "image": "https://images.pexels.com/photos/293406/pexels-photo-293406.jpeg?auto=compress&cs=tinysrgb&w=600",
+      "occasions": [
+        "day_wedding",
+        "office",
+        "cocktail"
+      ]
+    }
+  ]
+}

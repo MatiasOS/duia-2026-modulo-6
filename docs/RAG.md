@@ -68,7 +68,8 @@ La firma completa:
 7. **El prompt.** Reglas en inglés (regla 9 de `AGENTS.md`) que piden la respuesta en español rioplatense, usar solo las fuentes, citar con el id entre paréntesis y decir que no alcanza cuando no alcanza. El stock y el precio entran como *datos verificados* (resultado de `check_stock`), no de las fichas.
 8. **Las citas.** Son los ids que la respuesta menciona *y* que se recuperaron: el invariante 8 del contrato rechaza una cita que no se recuperó.
 9. **Sin fuentes, sin LLM.** `answer_with_context` con la lista vacía devuelve la respuesta fija de "sin evidencia" y no llama al modelo, como `ask_llm` de la notebook de Redis.
-10. **El modelo es una configuración.** `GROQ_MODEL`, `GROQ_TEMPERATURE` y `GROQ_MAX_TOKENS` en `.env` (ver `.env.example`). Antes de la primera llamada se comprueba que el modelo exista en `models.list()`, como en Clase 5; si no está, falla con la lista de los disponibles y no cambia de modelo en silencio.
+10. **Guías por faceta (multi-consulta).** Además de las 3 guías de la consulta completa, se busca la guía más cercana a cada faceta del pedido con una pregunta corta: el evento ("casamiento de noche"), la temporada ("qué telas usar en verano") y cada prenda propia ("colores que combinan con pantalón negro de vestir"). Una faceta solo cuenta si su guía supera `FACET_THRESHOLD = 0,5`, y la del evento, solo si hay evidencia. Esas guías (`Retrieval.facet_guides` / `grounding_guides`) son las que el agente le da al LLM y cita. Ver la sección "Guías por faceta".
+11. **El modelo es una configuración.** `AGENT_MODEL` (o `GROQ_MODEL`), `GROQ_TEMPERATURE` y `GROQ_MAX_TOKENS` en `.env` (ver `.env.example`). Antes de la primera llamada se comprueba que el modelo exista en `models.list()`, como en Clase 5; si no está, falla con la lista de los disponibles y no cambia de modelo en silencio.
 
 ## Qué se midió
 
@@ -95,6 +96,22 @@ Como en la notebook de la cátedra, con un corpus de 25 documentos estos número
 
 El umbral de 0,55 separa limpiamente los eventos claros. Falla en los de la zona gris: un evento cubierto que se nombra con pocas palabras ("cóctel") puntúa bajo, y uno parecido a un evento cubierto ("casamiento de día") puntúa alto. Se eligió así porque un falso "con evidencia" (recomendar apoyándose en una guía que no corresponde) es peor que un falso "sin evidencia" (el asistente pregunta cómo es el evento, que es recuperable).
 
+## Guías por faceta
+
+La consulta completa del turno ("saco y camisa para casamiento de noche en verano con pantalón negro de vestir y zapatos oxford negros") trae, entre las guías, GUIA-07 (0,74), GUIA-18 casual de fin de semana (0,63) y GUIA-05 evento de día (0,53). No trae la de pantalón negro (GUIA-12) ni la de telas de verano (GUIA-03), que son las que justifican el conjunto. La hipótesis: el embedding de una consulta larga queda dominado por su parte más larga.
+
+Una pregunta corta por faceta las encuentra:
+
+| Faceta | Pregunta | Guía más cercana | Similitud | Segunda |
+| --- | --- | --- | --- | --- |
+| evento | casamiento de noche | GUIA-07 | 0,70 | GUIA-05 0,35 |
+| temporada | qué telas usar en verano | GUIA-03 | 0,66 | GUIA-18 0,60 |
+| temporada | qué telas usar en invierno | GUIA-09 | 0,80 | GUIA-03 0,69 |
+| prenda propia | colores que combinan con pantalón negro de vestir | GUIA-12 | 0,69 | GUIA-05 0,59 |
+| prenda propia | colores que combinan con zapatos Oxford negros | GUIA-12 | 0,53 | GUIA-09 0,48 |
+
+La forma de la pregunta importa: "verano" a secas trae GUIA-05 (0,44) antes que GUIA-03 (0,38). El test `test_each_facet_finds_its_guide` (`tests/rag/test_real_retrieval.py`) fija estos resultados.
+
 ## Límites conocidos
 
 - **La evidencia mira solo guías.** No comprueba que el catálogo tenga un producto para el pedido: eso lo dicen el stock y el ranking.
@@ -115,4 +132,4 @@ RUN_LIVE_LLM_TESTS=1 python3 -m unittest tests.rag.test_live_groq   # opcional: 
 
 ## Qué no incluye
 
-Entender el pedido (`understand_request`), el perfil, el ranking, la llamada a `check_stock`, la elección de la `decision`, el estado de la conversación y la interfaz son del agente (`AGENTS.md`).
+Entender el pedido (`understand_request`), el perfil, el ranking, la llamada a `check_stock`, la elección de la `decision`, el estado de la conversación y la interfaz son del agente: `docs/AGENT.md`.

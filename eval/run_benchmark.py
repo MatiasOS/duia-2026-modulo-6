@@ -267,6 +267,8 @@ def render_report(summary: dict, results: list[dict]) -> str:
         f"Run `{summary['run_id']}` · {summary['date']} · assistant `{summary['assistant']}` · "
         f"{summary['repetitions']} repetition(s) · Python {summary['python']} · commit `{summary['commit'] or 'n/a'}`",
         "",
+        "Agent: " + (", ".join(f"{k} `{v}`" for k, v in summary["agent_meta"].items()) or "no metadata reported"),
+        "",
         f"**Result: {summary['cases_passed']}/{summary['cases']} cases passed.** "
         "A case passes when every hard check (contract conformance and case checks) passes in every repetition. "
         "Soft checks are reported as DIFFERS and never fail a case.",

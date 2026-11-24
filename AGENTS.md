@@ -11,8 +11,9 @@ tienda, usando RAG y verificando talle/stock/precio contra una base estructurada
 
 ## Quién es dueño de qué
 
-- `src/` — implementación del agente (Jesús + Agustín).
-- `eval/` — evaluación: métricas + benchmark (el tercero).
+- `src/agent/`, `src/api/`, `src/ui/`, `run.py` — el chatbot: agente, API y página (Agustín).
+- `src/rag/`, `src/infra/` — RAG y almacenamiento (Jesús).
+- `eval/` — evaluación: métricas, benchmark y juez (Matías).
 - `data/` — seed determinista compartido (transversal).
 - `docs/` — glosario, ADRs, contrato (transversal).
 
@@ -85,8 +86,11 @@ Un turno corre las etapas que necesita, en este orden, y cada una emite un
 ```bash
 python3 -m unittest discover -s eval/tests -t .
 python3 -m unittest discover -s tests -t .
-python3 eval/run_benchmark.py --assistant src.<module>:<object>
+python3 eval/run_benchmark.py --assistant src.agent:OutfitAssistant
+python3 run.py                                   # storage + API (:8000) + página (:8501)
 ```
+
+El agente usa el LLM si hay `GROQ_API_KEY` (`AGENT_LLM=auto|on|off`). El modelo del agente (`AGENT_MODEL`) y el del juez (`JUDGE_MODEL`) se configuran por separado y tienen que ser de familias distintas.
 
 - `eval/tests/` prueba la evaluación; `tests/` prueba `src/` (misma estructura que `src/`).
 
@@ -100,4 +104,4 @@ python3 eval/run_benchmark.py --assistant src.<module>:<object>
 
 - Corré todo desde la raíz del repo e importá el contrato como
   `from eval.contract import ...`.
-- Python 3.11; dependencias en `requirements.txt` (sin pin; congelar al entregar).
+- Python 3.11 (`.python-version`); dependencias con versión fija en `requirements.txt`.

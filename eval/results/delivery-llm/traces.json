@@ -1,0 +1,3470 @@
+[
+  {
+    "case_id": "typical_case",
+    "repetition": 1,
+    "trace": {
+      "case_id": "typical_case",
+      "turns": [
+        {
+          "turn_id": 1,
+          "user_input": "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.",
+          "retrieved_contexts": [
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.8157
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7717
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.6853
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.6308
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.536
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.5226
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.5172
+            },
+            {
+              "id": "SAC-0705",
+              "kind": "sheet",
+              "text": "Blazer de lino celeste. Fresco y claro, pensado para eventos de día al aire libre; demasiado claro para una ceremonia formal nocturna.",
+              "score": 0.4726
+            },
+            {
+              "id": "SAC-0602",
+              "kind": "sheet",
+              "text": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano.",
+              "score": 0.4616
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.461
+            },
+            {
+              "id": "SAC-0512",
+              "kind": "sheet",
+              "text": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche.",
+              "score": 0.4466
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.4451
+            }
+          ],
+          "tool_calls": [],
+          "response": "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?",
+          "recommendation": null,
+          "rankings": null,
+          "decision": "clarify",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 1016.3752919761464,
+              "start_ms": 1.8522910540923476
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 5927.86379205063,
+              "start_ms": 1018.9115409739316
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 0.006541959010064602,
+              "start_ms": 6947.507958044298
+            }
+          ],
+          "total_duration_ms": 6947.514500003308,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {},
+            "budget": null,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "missing": [
+            "sizes",
+            "budget"
+          ],
+          "citations": [],
+          "retrieval_query": "saco para casamiento de noche en verano con pantalón negro de vestir",
+          "candidates": [],
+          "usage": {
+            "llm_calls": 1
+          },
+          "measured_duration_ms": 6947.94412504416
+        },
+        {
+          "turn_id": 2,
+          "user_input": "Talle 50. Hasta $280.000, y si alcanza una camisa M.",
+          "retrieved_contexts": [
+            {
+              "id": "CAM-1102",
+              "kind": "sheet",
+              "text": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+              "score": 0.8234
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.801
+            },
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.7973
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.6853
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.6813
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.6379
+            },
+            {
+              "id": "CAM-1240",
+              "kind": "sheet",
+              "text": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir.",
+              "score": 0.6022
+            },
+            {
+              "id": "CAM-1210",
+              "kind": "sheet",
+              "text": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal.",
+              "score": 0.5835
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.577
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.549
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.5363
+            },
+            {
+              "id": "CAM-1225",
+              "kind": "sheet",
+              "text": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno.",
+              "score": 0.535
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.5246
+            },
+            {
+              "id": "SAC-0512",
+              "kind": "sheet",
+              "text": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche.",
+              "score": 0.5171
+            },
+            {
+              "id": "CAM-1150",
+              "kind": "sheet",
+              "text": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+              "score": 0.5063
+            },
+            {
+              "id": "SAC-0602",
+              "kind": "sheet",
+              "text": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano.",
+              "score": 0.4888
+            },
+            {
+              "id": "SAC-0187",
+              "kind": "sheet",
+              "text": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+              "score": 0.4762
+            }
+          ],
+          "tool_calls": [
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0417",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 219900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0390",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0233",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 134000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0388",
+                "size": 50
+              },
+              "result": {
+                "stock": 3,
+                "price": 198500
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0451",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0512",
+                "size": 50
+              },
+              "result": {
+                "stock": 4,
+                "price": 109900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0602",
+                "size": 50
+              },
+              "result": {
+                "stock": 1,
+                "price": 259000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0187",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 112000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1102",
+                "size": "M"
+              },
+              "result": {
+                "stock": 12,
+                "price": 54900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1240",
+                "size": "M"
+              },
+              "result": {
+                "stock": 4,
+                "price": 35900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1210",
+                "size": "M"
+              },
+              "result": {
+                "stock": 6,
+                "price": 46900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1225",
+                "size": "M"
+              },
+              "result": {
+                "stock": 5,
+                "price": 42900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1150",
+                "size": "M"
+              },
+              "result": {
+                "stock": 7,
+                "price": 38900
+              }
+            }
+          ],
+          "response": "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Para un casamiento de noche en verano, el saco tropical azul marino es ideal por ser una tela liviana y de color oscuro formal (GUIA-03, SAC-0388). Esta prenda crea un contraste perfecto con tu pantalón negro, una combinación recomendada para la noche (GUIA-12, SAC-0388). Además, la camisa blanca de lino-algodón es clara y liviana, cumpliendo con la guía de vestir camisa clara con saco oscuro en esta estación (GUIA-07, CAM-1102).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0388",
+                "size": 50,
+                "stock": 3,
+                "price": 198500
+              },
+              {
+                "id": "CAM-1102",
+                "size": "M",
+                "stock": 12,
+                "price": 54900
+              }
+            ],
+            "own_garments": [
+              "trousers"
+            ],
+            "total": 253400,
+            "viable": true,
+            "blocked_by": null
+          },
+          "rankings": {
+            "semantic": [
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0388",
+              "SAC-0451",
+              "SAC-0512",
+              "SAC-0602",
+              "SAC-0187"
+            ],
+            "context": [
+              "SAC-0388",
+              "SAC-0451",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0602",
+              "SAC-0187"
+            ],
+            "hybrid": [
+              "SAC-0388",
+              "SAC-0451",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0187",
+              "SAC-0602"
+            ]
+          },
+          "decision": "recommend",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 1261.9239579653367,
+              "start_ms": 0.32179197296500206
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 53.19320794660598,
+              "start_ms": 1262.9515839507803
+            },
+            {
+              "name": "profile",
+              "duration_ms": 0.001834006980061531,
+              "start_ms": 1316.4929999038577
+            },
+            {
+              "name": "stock",
+              "duration_ms": 0.2606670605018735,
+              "start_ms": 1316.6376668959856
+            },
+            {
+              "name": "ranking",
+              "duration_ms": 0.10149995796382427,
+              "start_ms": 1317.0262089697644
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 762.3991250293329,
+              "start_ms": 1317.2288339119405
+            }
+          ],
+          "total_duration_ms": 2079.6279589412734,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 50,
+              "shirt": "M"
+            },
+            "budget": 280000,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "SAC-0388",
+            "CAM-1102"
+          ],
+          "retrieval_query": "saco y camisa para casamiento de noche en verano con pantalón negro de vestir",
+          "candidates": [
+            {
+              "id": "SAC-0417",
+              "viable": false,
+              "violations": [
+                "size"
+              ],
+              "semantic_score": 0.801,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7
+            },
+            {
+              "id": "SAC-0390",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.6379,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.68
+            },
+            {
+              "id": "SAC-0233",
+              "viable": false,
+              "violations": [
+                "size"
+              ],
+              "semantic_score": 0.549,
+              "context_score": 0.8,
+              "profile_score": 1.0,
+              "hybrid_score": 0.7933
+            },
+            {
+              "id": "SAC-0388",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.5363,
+              "context_score": 1.0,
+              "profile_score": 1.0,
+              "hybrid_score": 0.9333
+            },
+            {
+              "id": "SAC-0451",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.5246,
+              "context_score": 1.0,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7667
+            },
+            {
+              "id": "SAC-0512",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5171,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7067
+            },
+            {
+              "id": "SAC-0602",
+              "viable": false,
+              "violations": [
+                "season"
+              ],
+              "semantic_score": 0.4888,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.52
+            },
+            {
+              "id": "SAC-0187",
+              "viable": false,
+              "violations": [
+                "size",
+                "season"
+              ],
+              "semantic_score": 0.4762,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6533
+            },
+            {
+              "id": "CAM-1102",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.8234,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.72
+            },
+            {
+              "id": "CAM-1240",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.6022,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5933
+            },
+            {
+              "id": "CAM-1210",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5835,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5467
+            },
+            {
+              "id": "CAM-1225",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.535,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.4067
+            },
+            {
+              "id": "CAM-1150",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.5063,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.76
+            }
+          ],
+          "usage": {
+            "llm_calls": 2,
+            "input_tokens": 562,
+            "output_tokens": 123,
+            "retries": 0
+          },
+          "measured_duration_ms": 2080.8813750045374
+        },
+        {
+          "turn_id": 3,
+          "user_input": "Estos son los zapatos (Oxford negros, formales).",
+          "retrieved_contexts": [
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.7784
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7723
+            },
+            {
+              "id": "CAM-1102",
+              "kind": "sheet",
+              "text": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+              "score": 0.7237
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.6853
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.5946
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.5642
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.551
+            },
+            {
+              "id": "CAM-1240",
+              "kind": "sheet",
+              "text": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir.",
+              "score": 0.5259
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.515
+            },
+            {
+              "id": "CAM-1225",
+              "kind": "sheet",
+              "text": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno.",
+              "score": 0.4869
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.4763
+            },
+            {
+              "id": "CAM-1210",
+              "kind": "sheet",
+              "text": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal.",
+              "score": 0.4722
+            },
+            {
+              "id": "SAC-0512",
+              "kind": "sheet",
+              "text": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche.",
+              "score": 0.4599
+            },
+            {
+              "id": "SAC-0187",
+              "kind": "sheet",
+              "text": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+              "score": 0.4503
+            },
+            {
+              "id": "SAC-0733",
+              "kind": "sheet",
+              "text": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno.",
+              "score": 0.4497
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.4487
+            },
+            {
+              "id": "CAM-1150",
+              "kind": "sheet",
+              "text": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+              "score": 0.4239
+            }
+          ],
+          "tool_calls": [
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0417",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 219900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0390",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0233",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 134000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0388",
+                "size": 50
+              },
+              "result": {
+                "stock": 3,
+                "price": 198500
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0512",
+                "size": 50
+              },
+              "result": {
+                "stock": 4,
+                "price": 109900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0187",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 112000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0733",
+                "size": 50
+              },
+              "result": {
+                "stock": 1,
+                "price": 174000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0451",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1102",
+                "size": "M"
+              },
+              "result": {
+                "stock": 12,
+                "price": 54900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1240",
+                "size": "M"
+              },
+              "result": {
+                "stock": 4,
+                "price": 35900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1225",
+                "size": "M"
+              },
+              "result": {
+                "stock": 5,
+                "price": 42900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1210",
+                "size": "M"
+              },
+              "result": {
+                "stock": 6,
+                "price": 46900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1150",
+                "size": "M"
+              },
+              "result": {
+                "stock": 7,
+                "price": 38900
+              }
+            }
+          ],
+          "response": "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, Oxford negros, formales\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** El saco tropical azul marino es ideal para el verano por su tela liviana y funciona perfectamente con tu pantalón negro de noche (SAC-0388, GUIA-03, GUIA-12). La camisa blanca de lino-algodón aporta el contraste claro necesario para un casamiento de noche, cumpliendo con la guía de vestir oscuro con clara (CAM-1102, GUIA-07). Tus Oxford negros formales completan el look sin necesidad de corbata, ya que es opcional en esta estación (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, GUIA-05, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0388",
+                "size": 50,
+                "stock": 3,
+                "price": 198500
+              },
+              {
+                "id": "CAM-1102",
+                "size": "M",
+                "stock": 12,
+                "price": 54900
+              }
+            ],
+            "own_garments": [
+              "trousers",
+              "shoes"
+            ],
+            "total": 253400,
+            "viable": true,
+            "blocked_by": null
+          },
+          "rankings": {
+            "semantic": [
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0388",
+              "SAC-0512",
+              "SAC-0187",
+              "SAC-0733",
+              "SAC-0451"
+            ],
+            "context": [
+              "SAC-0388",
+              "SAC-0451",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0187",
+              "SAC-0733"
+            ],
+            "hybrid": [
+              "SAC-0388",
+              "SAC-0451",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0187",
+              "SAC-0733"
+            ]
+          },
+          "decision": "recommend",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 612.3677080031484,
+              "start_ms": 0.7857499876990914
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 61.837792047299445,
+              "start_ms": 613.875332986936
+            },
+            {
+              "name": "profile",
+              "duration_ms": 0.0017499551177024841,
+              "start_ms": 675.990957999602
+            },
+            {
+              "name": "stock",
+              "duration_ms": 0.17254101112484932,
+              "start_ms": 676.0920420056209
+            },
+            {
+              "name": "ranking",
+              "duration_ms": 0.07479207124561071,
+              "start_ms": 676.3608329929411
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 651.1237499071285,
+              "start_ms": 676.5275420621037
+            }
+          ],
+          "total_duration_ms": 1327.6512919692323,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 50,
+              "shirt": "M"
+            },
+            "budget": 280000,
+            "color": null,
+            "own_garments": [
+              "trousers",
+              "shoes"
+            ]
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "GUIA-05",
+            "SAC-0388",
+            "CAM-1102"
+          ],
+          "retrieval_query": "saco y camisa para casamiento de noche en verano con pantalón negro de vestir y Oxford negros, formales",
+          "candidates": [
+            {
+              "id": "SAC-0417",
+              "viable": false,
+              "violations": [
+                "size"
+              ],
+              "semantic_score": 0.7723,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7
+            },
+            {
+              "id": "SAC-0390",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5946,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.68
+            },
+            {
+              "id": "SAC-0233",
+              "viable": false,
+              "violations": [
+                "size"
+              ],
+              "semantic_score": 0.515,
+              "context_score": 0.8,
+              "profile_score": 1.0,
+              "hybrid_score": 0.7933
+            },
+            {
+              "id": "SAC-0388",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.4763,
+              "context_score": 1.0,
+              "profile_score": 1.0,
+              "hybrid_score": 0.9333
+            },
+            {
+              "id": "SAC-0512",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.4599,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7067
+            },
+            {
+              "id": "SAC-0187",
+              "viable": false,
+              "violations": [
+                "size",
+                "season"
+              ],
+              "semantic_score": 0.4503,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6533
+            },
+            {
+              "id": "SAC-0733",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4497,
+              "context_score": 0.6,
+              "profile_score": 0.5,
+              "hybrid_score": 0.5133
+            },
+            {
+              "id": "SAC-0451",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.4487,
+              "context_score": 1.0,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7667
+            },
+            {
+              "id": "CAM-1102",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.7237,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.72
+            },
+            {
+              "id": "CAM-1240",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5259,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5933
+            },
+            {
+              "id": "CAM-1225",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4869,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.4067
+            },
+            {
+              "id": "CAM-1210",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.4722,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5467
+            },
+            {
+              "id": "CAM-1150",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.4239,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.76
+            }
+          ],
+          "usage": {
+            "llm_calls": 2,
+            "input_tokens": 597,
+            "output_tokens": 125,
+            "retries": 0
+          },
+          "measured_duration_ms": 1328.9192919619381
+        }
+      ],
+      "meta": {
+        "llm": "groq",
+        "llm_mode": "on",
+        "agent_model": "qwen/qwen3.8-27b",
+        "temperature": 0.05,
+        "max_tokens": 1024,
+        "prompt_version": "rag-v1",
+        "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "admin_overrides": [
+          "llm",
+          "assistant",
+          "prompts"
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "case_id": "missing_data",
+    "repetition": 1,
+    "trace": {
+      "case_id": "missing_data",
+      "turns": [
+        {
+          "turn_id": 1,
+          "user_input": "Necesito un saco para un casamiento de noche en verano. Tengo pantalón negro.",
+          "retrieved_contexts": [
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.818
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7657
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.6971
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.6407
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.5478
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.5389
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.5238
+            },
+            {
+              "id": "SAC-0705",
+              "kind": "sheet",
+              "text": "Blazer de lino celeste. Fresco y claro, pensado para eventos de día al aire libre; demasiado claro para una ceremonia formal nocturna.",
+              "score": 0.4874
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.4733
+            },
+            {
+              "id": "SAC-0602",
+              "kind": "sheet",
+              "text": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano.",
+              "score": 0.4725
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.4519
+            },
+            {
+              "id": "SAC-0512",
+              "kind": "sheet",
+              "text": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche.",
+              "score": 0.4518
+            }
+          ],
+          "tool_calls": [],
+          "response": "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?",
+          "recommendation": null,
+          "rankings": null,
+          "decision": "clarify",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 716.7825000360608,
+              "start_ms": 0.9562920313328505
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 48.522249911911786,
+              "start_ms": 718.56191707775
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 0.0071249669417738914,
+              "start_ms": 767.3694170080125
+            }
+          ],
+          "total_duration_ms": 767.3765419749543,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {},
+            "budget": null,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "missing": [
+            "sizes",
+            "budget"
+          ],
+          "citations": [],
+          "retrieval_query": "saco para casamiento de noche en verano con pantalón negro",
+          "candidates": [],
+          "usage": {
+            "llm_calls": 1
+          },
+          "measured_duration_ms": 767.8141669603065
+        }
+      ],
+      "meta": {
+        "llm": "groq",
+        "llm_mode": "on",
+        "agent_model": "qwen/qwen3.8-27b",
+        "temperature": 0.05,
+        "max_tokens": 1024,
+        "prompt_version": "rag-v1",
+        "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "admin_overrides": [
+          "llm",
+          "assistant",
+          "prompts"
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "case_id": "insufficient_evidence",
+    "repetition": 1,
+    "trace": {
+      "case_id": "insufficient_evidence",
+      "turns": [
+        {
+          "turn_id": 1,
+          "user_input": "Buscá un saco talle 50, hasta $250.000, que combine con mi pantalón negro para una gala de disfraces espacial en la playa.",
+          "retrieved_contexts": [
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.5171
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.4877
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.4806
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.4766
+            },
+            {
+              "id": "SAC-0733",
+              "kind": "sheet",
+              "text": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno.",
+              "score": 0.4728
+            },
+            {
+              "id": "SAC-0705",
+              "kind": "sheet",
+              "text": "Blazer de lino celeste. Fresco y claro, pensado para eventos de día al aire libre; demasiado claro para una ceremonia formal nocturna.",
+              "score": 0.4626
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.4219
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.3774
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.3743
+            },
+            {
+              "id": "SAC-0187",
+              "kind": "sheet",
+              "text": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+              "score": 0.3592
+            },
+            {
+              "id": "SAC-0602",
+              "kind": "sheet",
+              "text": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano.",
+              "score": 0.3559
+            }
+          ],
+          "tool_calls": [],
+          "response": "No encontré guías de estilo que cubran ese evento «gala de disfraces espacial en la playa», así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece (por ejemplo, un casamiento de noche)?",
+          "recommendation": null,
+          "rankings": null,
+          "decision": "no_evidence",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 2918.9599169185385,
+              "start_ms": 0.29083306435495615
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 41.73658404033631,
+              "start_ms": 2920.1131659792736
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 0.004500034265220165,
+              "start_ms": 2962.1421250049025
+            }
+          ],
+          "total_duration_ms": 2962.1466250391677,
+          "context": {
+            "event": "other",
+            "season": null,
+            "sizes": {
+              "jacket": 50
+            },
+            "budget": 250000,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "missing": [],
+          "citations": [],
+          "retrieval_query": "saco para gala de disfraces espacial en la playa con pantalón negro",
+          "candidates": [],
+          "usage": {
+            "llm_calls": 1
+          },
+          "measured_duration_ms": 2962.5703330384567
+        }
+      ],
+      "meta": {
+        "llm": "groq",
+        "llm_mode": "on",
+        "agent_model": "qwen/qwen3.8-27b",
+        "temperature": 0.05,
+        "max_tokens": 1024,
+        "prompt_version": "rag-v1",
+        "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "admin_overrides": [
+          "llm",
+          "assistant",
+          "prompts"
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "case_id": "unmet_constraint",
+    "repetition": 1,
+    "trace": {
+      "case_id": "unmet_constraint",
+      "turns": [
+        {
+          "turn_id": 1,
+          "user_input": "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo.",
+          "retrieved_contexts": [
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.818
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7657
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.6971
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.6407
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.5478
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.5389
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.5238
+            },
+            {
+              "id": "SAC-0705",
+              "kind": "sheet",
+              "text": "Blazer de lino celeste. Fresco y claro, pensado para eventos de día al aire libre; demasiado claro para una ceremonia formal nocturna.",
+              "score": 0.4874
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.4733
+            },
+            {
+              "id": "SAC-0602",
+              "kind": "sheet",
+              "text": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano.",
+              "score": 0.4725
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.4519
+            },
+            {
+              "id": "SAC-0512",
+              "kind": "sheet",
+              "text": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche.",
+              "score": 0.4518
+            }
+          ],
+          "tool_calls": [
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0417",
+                "size": 56
+              },
+              "result": {
+                "stock": 0,
+                "price": 219900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0390",
+                "size": 56
+              },
+              "result": {
+                "stock": 0,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0388",
+                "size": 56
+              },
+              "result": {
+                "stock": 1,
+                "price": 198500
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0705",
+                "size": 56
+              },
+              "result": {
+                "stock": 0,
+                "price": 149900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0233",
+                "size": 56
+              },
+              "result": {
+                "stock": 1,
+                "price": 134000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0602",
+                "size": 56
+              },
+              "result": {
+                "stock": 0,
+                "price": 259000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0451",
+                "size": 56
+              },
+              "result": {
+                "stock": 0,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0512",
+                "size": 56
+              },
+              "result": {
+                "stock": 0,
+                "price": 109900
+              }
+            }
+          ],
+          "response": "Revisé el stock de 8 productos y no hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto. Las más económicas que cumplen lo demás: SAC-0233 = $134.000; SAC-0388 = $198.500. ¿Podés subir el presupuesto o preferís sacar algo?",
+          "recommendation": {
+            "products": [],
+            "own_garments": [
+              "trousers"
+            ],
+            "total": 0,
+            "viable": false,
+            "blocked_by": "budget"
+          },
+          "rankings": {
+            "semantic": [
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0388",
+              "SAC-0705",
+              "SAC-0233",
+              "SAC-0602",
+              "SAC-0451",
+              "SAC-0512"
+            ],
+            "context": [
+              "SAC-0388",
+              "SAC-0233",
+              "SAC-0417",
+              "SAC-0451",
+              "SAC-0512",
+              "SAC-0390",
+              "SAC-0705",
+              "SAC-0602"
+            ],
+            "hybrid": [
+              "SAC-0388",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0417",
+              "SAC-0451",
+              "SAC-0390",
+              "SAC-0705",
+              "SAC-0602"
+            ]
+          },
+          "decision": "ask_change",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 11361.609791056253,
+              "start_ms": 0.3075420390814543
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 47.78316698502749,
+              "start_ms": 11362.59933304973
+            },
+            {
+              "name": "profile",
+              "duration_ms": 0.00100000761449337,
+              "start_ms": 11410.661833011545
+            },
+            {
+              "name": "stock",
+              "duration_ms": 0.1255410024896264,
+              "start_ms": 11410.764667089097
+            },
+            {
+              "name": "ranking",
+              "duration_ms": 0.060999998822808266,
+              "start_ms": 11410.994000034407
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 0.03800005652010441,
+              "start_ms": 11411.152792046778
+            }
+          ],
+          "total_duration_ms": 11411.190792103298,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 56
+            },
+            "budget": 120000,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "missing": [],
+          "citations": [],
+          "retrieval_query": "saco para casamiento de noche en verano con pantalón negro",
+          "candidates": [
+            {
+              "id": "SAC-0417",
+              "viable": false,
+              "violations": [
+                "size",
+                "budget"
+              ],
+              "semantic_score": 0.7657,
+              "context_score": 0.6,
+              "profile_score": null,
+              "hybrid_score": 0.6062
+            },
+            {
+              "id": "SAC-0390",
+              "viable": false,
+              "violations": [
+                "size",
+                "budget",
+                "occasion"
+              ],
+              "semantic_score": 0.6407,
+              "context_score": 0.4,
+              "profile_score": null,
+              "hybrid_score": 0.425
+            },
+            {
+              "id": "SAC-0388",
+              "viable": false,
+              "violations": [
+                "budget"
+              ],
+              "semantic_score": 0.5238,
+              "context_score": 0.8,
+              "profile_score": null,
+              "hybrid_score": 0.7458
+            },
+            {
+              "id": "SAC-0705",
+              "viable": false,
+              "violations": [
+                "size",
+                "budget",
+                "occasion"
+              ],
+              "semantic_score": 0.4874,
+              "context_score": 0.4,
+              "profile_score": null,
+              "hybrid_score": 0.3938
+            },
+            {
+              "id": "SAC-0233",
+              "viable": false,
+              "violations": [
+                "budget"
+              ],
+              "semantic_score": 0.4733,
+              "context_score": 0.8,
+              "profile_score": null,
+              "hybrid_score": 0.7146
+            },
+            {
+              "id": "SAC-0602",
+              "viable": false,
+              "violations": [
+                "size",
+                "budget",
+                "season"
+              ],
+              "semantic_score": 0.4725,
+              "context_score": 0.4,
+              "profile_score": null,
+              "hybrid_score": 0.3625
+            },
+            {
+              "id": "SAC-0451",
+              "viable": false,
+              "violations": [
+                "size",
+                "budget"
+              ],
+              "semantic_score": 0.4519,
+              "context_score": 0.6,
+              "profile_score": null,
+              "hybrid_score": 0.5229
+            },
+            {
+              "id": "SAC-0512",
+              "viable": false,
+              "violations": [
+                "size",
+                "occasion"
+              ],
+              "semantic_score": 0.4518,
+              "context_score": 0.6,
+              "profile_score": null,
+              "hybrid_score": 0.6167
+            }
+          ],
+          "usage": {
+            "llm_calls": 1
+          },
+          "measured_duration_ms": 11411.578750004992
+        }
+      ],
+      "meta": {
+        "llm": "groq",
+        "llm_mode": "on",
+        "agent_model": "qwen/qwen3.8-27b",
+        "temperature": 0.05,
+        "max_tokens": 1024,
+        "prompt_version": "rag-v1",
+        "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "admin_overrides": [
+          "llm",
+          "assistant",
+          "prompts"
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "case_id": "preference_change",
+    "repetition": 1,
+    "trace": {
+      "case_id": "preference_change",
+      "turns": [
+        {
+          "turn_id": 1,
+          "user_input": "Tengo un casamiento a la noche en enero. Busco un saco talle 50 y una camisa M que combinen con mi pantalón negro y mis zapatos Oxford negros. Hasta $280.000.",
+          "retrieved_contexts": [
+            {
+              "id": "CAM-1102",
+              "kind": "sheet",
+              "text": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+              "score": 0.7611
+            },
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.7482
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7465
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.6439
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.5995
+            },
+            {
+              "id": "CAM-1240",
+              "kind": "sheet",
+              "text": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir.",
+              "score": 0.5537
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.5296
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.5273
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.5238
+            },
+            {
+              "id": "CAM-1225",
+              "kind": "sheet",
+              "text": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno.",
+              "score": 0.5196
+            },
+            {
+              "id": "SAC-0733",
+              "kind": "sheet",
+              "text": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno.",
+              "score": 0.4841
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.4797
+            },
+            {
+              "id": "SAC-0187",
+              "kind": "sheet",
+              "text": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+              "score": 0.4786
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.4763
+            },
+            {
+              "id": "CAM-1210",
+              "kind": "sheet",
+              "text": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal.",
+              "score": 0.4755
+            },
+            {
+              "id": "SAC-0512",
+              "kind": "sheet",
+              "text": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche.",
+              "score": 0.4643
+            },
+            {
+              "id": "CAM-1150",
+              "kind": "sheet",
+              "text": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+              "score": 0.4549
+            }
+          ],
+          "tool_calls": [
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0417",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 219900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0390",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0233",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 134000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0733",
+                "size": 50
+              },
+              "result": {
+                "stock": 1,
+                "price": 174000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0451",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0187",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 112000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0388",
+                "size": 50
+              },
+              "result": {
+                "stock": 3,
+                "price": 198500
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0512",
+                "size": 50
+              },
+              "result": {
+                "stock": 4,
+                "price": 109900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1102",
+                "size": "M"
+              },
+              "result": {
+                "stock": 12,
+                "price": 54900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1240",
+                "size": "M"
+              },
+              "result": {
+                "stock": 4,
+                "price": 35900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1225",
+                "size": "M"
+              },
+              "result": {
+                "stock": 5,
+                "price": 42900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1210",
+                "size": "M"
+              },
+              "result": {
+                "stock": 6,
+                "price": 46900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1150",
+                "size": "M"
+              },
+              "result": {
+                "stock": 7,
+                "price": 38900
+              }
+            }
+          ],
+          "response": "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): zapatos Oxford negros, pantalón negro\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Para tu casamiento de noche en verano, el saco tropical azul marino es ideal porque combina con tu pantalón negro y es una tela liviana apta para la estación (GUIA-03, GUIA-12). La camisa blanca de lino-algodón es clara y fresca, cumpliendo con la recomendación de usar camisa clara con saco oscuro en eventos nocturnos de verano (GUIA-07, CAM-1102). Este conjunto se adapta perfectamente a tus zapatos Oxford negros y respeta el código de vestimenta evitando el blanco total (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0388",
+                "size": 50,
+                "stock": 3,
+                "price": 198500
+              },
+              {
+                "id": "CAM-1102",
+                "size": "M",
+                "stock": 12,
+                "price": 54900
+              }
+            ],
+            "own_garments": [
+              "shoes",
+              "trousers"
+            ],
+            "total": 253400,
+            "viable": true,
+            "blocked_by": null
+          },
+          "rankings": {
+            "semantic": [
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0733",
+              "SAC-0451",
+              "SAC-0187",
+              "SAC-0388",
+              "SAC-0512"
+            ],
+            "context": [
+              "SAC-0451",
+              "SAC-0388",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0733",
+              "SAC-0187"
+            ],
+            "hybrid": [
+              "SAC-0388",
+              "SAC-0451",
+              "SAC-0233",
+              "SAC-0512",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0187",
+              "SAC-0733"
+            ]
+          },
+          "decision": "recommend",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 12104.029041016474,
+              "start_ms": 0.28337491676211357
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 57.95608297921717,
+              "start_ms": 12104.81124999933
+            },
+            {
+              "name": "profile",
+              "duration_ms": 0.0017909333109855652,
+              "start_ms": 12163.027749978937
+            },
+            {
+              "name": "stock",
+              "duration_ms": 0.16912503633648157,
+              "start_ms": 12163.12483290676
+            },
+            {
+              "name": "ranking",
+              "duration_ms": 0.07091695442795753,
+              "start_ms": 12163.388165994547
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 6076.223707990721,
+              "start_ms": 12163.549957913347
+            }
+          ],
+          "total_duration_ms": 18239.773665904067,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 50,
+              "shirt": "M"
+            },
+            "budget": 280000,
+            "color": null,
+            "own_garments": [
+              "shoes",
+              "trousers"
+            ]
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "SAC-0388",
+            "CAM-1102"
+          ],
+          "retrieval_query": "saco y camisa para casamiento de noche en verano con zapatos Oxford negros y pantalón negro",
+          "candidates": [
+            {
+              "id": "SAC-0417",
+              "viable": false,
+              "violations": [
+                "size"
+              ],
+              "semantic_score": 0.7465,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7
+            },
+            {
+              "id": "SAC-0390",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5995,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.68
+            },
+            {
+              "id": "SAC-0233",
+              "viable": false,
+              "violations": [
+                "size"
+              ],
+              "semantic_score": 0.5273,
+              "context_score": 0.8,
+              "profile_score": 1.0,
+              "hybrid_score": 0.7933
+            },
+            {
+              "id": "SAC-0733",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4841,
+              "context_score": 0.6,
+              "profile_score": 0.5,
+              "hybrid_score": 0.5133
+            },
+            {
+              "id": "SAC-0451",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.4797,
+              "context_score": 1.0,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7667
+            },
+            {
+              "id": "SAC-0187",
+              "viable": false,
+              "violations": [
+                "size",
+                "season"
+              ],
+              "semantic_score": 0.4786,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6533
+            },
+            {
+              "id": "SAC-0388",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.4763,
+              "context_score": 1.0,
+              "profile_score": 1.0,
+              "hybrid_score": 0.9333
+            },
+            {
+              "id": "SAC-0512",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.4643,
+              "context_score": 0.8,
+              "profile_score": 0.5,
+              "hybrid_score": 0.7067
+            },
+            {
+              "id": "CAM-1102",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.7611,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.72
+            },
+            {
+              "id": "CAM-1240",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5537,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5933
+            },
+            {
+              "id": "CAM-1225",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.5196,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.4067
+            },
+            {
+              "id": "CAM-1210",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.4755,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5467
+            },
+            {
+              "id": "CAM-1150",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.4549,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.76
+            }
+          ],
+          "usage": {
+            "llm_calls": 2,
+            "input_tokens": 590,
+            "output_tokens": 127,
+            "retries": 1
+          },
+          "measured_duration_ms": 18240.519583923742
+        },
+        {
+          "turn_id": 2,
+          "user_input": "Prefiero que el saco no sea azul. ¿Hay algo en verde oscuro?",
+          "retrieved_contexts": [
+            {
+              "id": "CAM-1102",
+              "kind": "sheet",
+              "text": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+              "score": 0.7545
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7449
+            },
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.7447
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.6483
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.5932
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.5785
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.5445
+            },
+            {
+              "id": "CAM-1240",
+              "kind": "sheet",
+              "text": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir.",
+              "score": 0.5324
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.5296
+            },
+            {
+              "id": "CAM-1225",
+              "kind": "sheet",
+              "text": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno.",
+              "score": 0.5209
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.5189
+            },
+            {
+              "id": "SAC-0733",
+              "kind": "sheet",
+              "text": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno.",
+              "score": 0.4911
+            },
+            {
+              "id": "SAC-0187",
+              "kind": "sheet",
+              "text": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+              "score": 0.4792
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.4763
+            },
+            {
+              "id": "CAM-1210",
+              "kind": "sheet",
+              "text": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal.",
+              "score": 0.4687
+            },
+            {
+              "id": "SAC-0761",
+              "kind": "sheet",
+              "text": "Saco de pana verde oliva. Abrigado e informal, para fines de semana de invierno.",
+              "score": 0.4684
+            },
+            {
+              "id": "CAM-1150",
+              "kind": "sheet",
+              "text": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+              "score": 0.454
+            }
+          ],
+          "tool_calls": [
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0417",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 219900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0390",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0451",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0233",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 134000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0733",
+                "size": 50
+              },
+              "result": {
+                "stock": 1,
+                "price": 174000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0187",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 112000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0388",
+                "size": 50
+              },
+              "result": {
+                "stock": 3,
+                "price": 198500
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0761",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 158000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1102",
+                "size": "M"
+              },
+              "result": {
+                "stock": 12,
+                "price": 54900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1240",
+                "size": "M"
+              },
+              "result": {
+                "stock": 4,
+                "price": 35900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1225",
+                "size": "M"
+              },
+              "result": {
+                "stock": 5,
+                "price": 42900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1210",
+                "size": "M"
+              },
+              "result": {
+                "stock": 6,
+                "price": 46900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1150",
+                "size": "M"
+              },
+              "result": {
+                "stock": 7,
+                "price": 38900
+              }
+            }
+          ],
+          "response": "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): zapatos Oxford negros, pantalón negro\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Sí, tenés el saco verde botella (SAC-0451), que es liviano y perfecto para el verano (GUIA-03). Este tono combina idealmente con tu pantalón negro para la noche (GUIA-12) y, junto a la camisa blanca (CAM-1102), cumple con el código de etiqueta para un casamiento nocturno (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0451",
+                "size": 50,
+                "stock": 2,
+                "price": 189000
+              },
+              {
+                "id": "CAM-1102",
+                "size": "M",
+                "stock": 12,
+                "price": 54900
+              }
+            ],
+            "own_garments": [
+              "shoes",
+              "trousers"
+            ],
+            "total": 243900,
+            "viable": true,
+            "blocked_by": null
+          },
+          "rankings": {
+            "semantic": [
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0451",
+              "SAC-0233",
+              "SAC-0733",
+              "SAC-0187",
+              "SAC-0388",
+              "SAC-0761"
+            ],
+            "context": [
+              "SAC-0451",
+              "SAC-0388",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0761",
+              "SAC-0733",
+              "SAC-0187"
+            ],
+            "hybrid": [
+              "SAC-0451",
+              "SAC-0388",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0761",
+              "SAC-0187",
+              "SAC-0733",
+              "SAC-0417"
+            ]
+          },
+          "decision": "recommend",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 14848.000290920027,
+              "start_ms": 0.5942920688539743
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 61.1566670704633,
+              "start_ms": 14849.760374985635
+            },
+            {
+              "name": "profile",
+              "duration_ms": 0.003750086762011051,
+              "start_ms": 14911.190874991007
+            },
+            {
+              "name": "stock",
+              "duration_ms": 0.18720794469118118,
+              "start_ms": 14911.292875069194
+            },
+            {
+              "name": "ranking",
+              "duration_ms": 0.08483300916850567,
+              "start_ms": 14911.572125041857
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 4339.031666051596,
+              "start_ms": 14911.746166995727
+            }
+          ],
+          "total_duration_ms": 19250.777833047323,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 50,
+              "shirt": "M"
+            },
+            "budget": 280000,
+            "color": "verde",
+            "own_garments": [
+              "shoes",
+              "trousers"
+            ]
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "SAC-0451",
+            "CAM-1102"
+          ],
+          "retrieval_query": "saco y camisa para casamiento de noche en verano con zapatos Oxford negros y pantalón negro color verde",
+          "candidates": [
+            {
+              "id": "SAC-0417",
+              "viable": false,
+              "violations": [
+                "size",
+                "color"
+              ],
+              "semantic_score": 0.7449,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.46
+            },
+            {
+              "id": "SAC-0390",
+              "viable": false,
+              "violations": [
+                "color",
+                "occasion"
+              ],
+              "semantic_score": 0.5932,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.68
+            },
+            {
+              "id": "SAC-0451",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.5785,
+              "context_score": 1.0,
+              "profile_score": 1.0,
+              "hybrid_score": 0.8867
+            },
+            {
+              "id": "SAC-0233",
+              "viable": false,
+              "violations": [
+                "size",
+                "color"
+              ],
+              "semantic_score": 0.5189,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6733
+            },
+            {
+              "id": "SAC-0733",
+              "viable": false,
+              "violations": [
+                "color",
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4911,
+              "context_score": 0.4,
+              "profile_score": 1.0,
+              "hybrid_score": 0.5133
+            },
+            {
+              "id": "SAC-0187",
+              "viable": false,
+              "violations": [
+                "size",
+                "color",
+                "season"
+              ],
+              "semantic_score": 0.4792,
+              "context_score": 0.4,
+              "profile_score": 1.0,
+              "hybrid_score": 0.5333
+            },
+            {
+              "id": "SAC-0388",
+              "viable": false,
+              "violations": [
+                "color"
+              ],
+              "semantic_score": 0.4763,
+              "context_score": 0.8,
+              "profile_score": 1.0,
+              "hybrid_score": 0.8133
+            },
+            {
+              "id": "SAC-0761",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4684,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6267
+            },
+            {
+              "id": "CAM-1102",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.7545,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.72
+            },
+            {
+              "id": "CAM-1240",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5324,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5933
+            },
+            {
+              "id": "CAM-1225",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.5209,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.4067
+            },
+            {
+              "id": "CAM-1210",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.4687,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5467
+            },
+            {
+              "id": "CAM-1150",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.454,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.76
+            }
+          ],
+          "usage": {
+            "llm_calls": 2,
+            "input_tokens": 567,
+            "output_tokens": 90,
+            "retries": 1
+          },
+          "measured_duration_ms": 19252.13083298877
+        },
+        {
+          "turn_id": 3,
+          "user_input": "¿Y si bajo el presupuesto a $230.000?",
+          "retrieved_contexts": [
+            {
+              "id": "CAM-1102",
+              "kind": "sheet",
+              "text": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano.",
+              "score": 0.7545
+            },
+            {
+              "id": "SAC-0417",
+              "kind": "sheet",
+              "text": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara.",
+              "score": 0.7449
+            },
+            {
+              "id": "GUIA-07",
+              "kind": "guide",
+              "text": "Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado.",
+              "score": 0.7447
+            },
+            {
+              "id": "GUIA-03",
+              "kind": "guide",
+              "text": "En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno.",
+              "score": 0.6573
+            },
+            {
+              "id": "GUIA-18",
+              "kind": "guide",
+              "text": "Casual de fin de semana: camisa de franela o de lino estampado, sin saco; zapatillas o náuticos.",
+              "score": 0.6483
+            },
+            {
+              "id": "SAC-0390",
+              "kind": "sheet",
+              "text": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche.",
+              "score": 0.5932
+            },
+            {
+              "id": "SAC-0451",
+              "kind": "sheet",
+              "text": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche.",
+              "score": 0.5785
+            },
+            {
+              "id": "GUIA-05",
+              "kind": "guide",
+              "text": "Evento de día al aire libre: colores claros como beige, celeste y blanco; telas livianas y sin corbata.",
+              "score": 0.5445
+            },
+            {
+              "id": "CAM-1240",
+              "kind": "sheet",
+              "text": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir.",
+              "score": 0.5324
+            },
+            {
+              "id": "GUIA-12",
+              "kind": "guide",
+              "text": "Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche.",
+              "score": 0.5296
+            },
+            {
+              "id": "CAM-1225",
+              "kind": "sheet",
+              "text": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno.",
+              "score": 0.5209
+            },
+            {
+              "id": "SAC-0233",
+              "kind": "sheet",
+              "text": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche.",
+              "score": 0.5189
+            },
+            {
+              "id": "SAC-0733",
+              "kind": "sheet",
+              "text": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno.",
+              "score": 0.4911
+            },
+            {
+              "id": "SAC-0187",
+              "kind": "sheet",
+              "text": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano.",
+              "score": 0.4792
+            },
+            {
+              "id": "SAC-0388",
+              "kind": "sheet",
+              "text": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche.",
+              "score": 0.4763
+            },
+            {
+              "id": "CAM-1210",
+              "kind": "sheet",
+              "text": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal.",
+              "score": 0.4687
+            },
+            {
+              "id": "SAC-0761",
+              "kind": "sheet",
+              "text": "Saco de pana verde oliva. Abrigado e informal, para fines de semana de invierno.",
+              "score": 0.4684
+            },
+            {
+              "id": "CAM-1150",
+              "kind": "sheet",
+              "text": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro.",
+              "score": 0.454
+            }
+          ],
+          "tool_calls": [
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0417",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 219900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0390",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0451",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 189000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0233",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 134000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0733",
+                "size": 50
+              },
+              "result": {
+                "stock": 1,
+                "price": 174000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0187",
+                "size": 50
+              },
+              "result": {
+                "stock": 0,
+                "price": 112000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0388",
+                "size": 50
+              },
+              "result": {
+                "stock": 3,
+                "price": 198500
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "SAC-0761",
+                "size": 50
+              },
+              "result": {
+                "stock": 2,
+                "price": 158000
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1102",
+                "size": "M"
+              },
+              "result": {
+                "stock": 12,
+                "price": 54900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1240",
+                "size": "M"
+              },
+              "result": {
+                "stock": 4,
+                "price": 35900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1225",
+                "size": "M"
+              },
+              "result": {
+                "stock": 5,
+                "price": 42900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1210",
+                "size": "M"
+              },
+              "result": {
+                "stock": 6,
+                "price": 46900
+              }
+            },
+            {
+              "name": "check_stock",
+              "arguments": {
+                "sku": "CAM-1150",
+                "size": "M"
+              },
+              "result": {
+                "stock": 7,
+                "price": 38900
+              }
+            }
+          ],
+          "response": "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): zapatos Oxford negros, pantalón negro\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Con ese presupuesto, el conjunto sigue siendo ideal porque el saco verde botella de lino es liviano y perfecto para el verano (GUIA-03, SAC-0451). Además, los verdes profundos combinan muy bien con tu pantalón negro para un casamiento de noche (GUIA-12, SAC-0451). La camisa blanca clara es apta para acompañar el saco oscuro en esta ocasión (GUIA-07, CAM-1150).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150",
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0451",
+                "size": 50,
+                "stock": 2,
+                "price": 189000
+              },
+              {
+                "id": "CAM-1150",
+                "size": "M",
+                "stock": 7,
+                "price": 38900
+              }
+            ],
+            "own_garments": [
+              "shoes",
+              "trousers"
+            ],
+            "total": 227900,
+            "viable": true,
+            "blocked_by": null
+          },
+          "rankings": {
+            "semantic": [
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0451",
+              "SAC-0233",
+              "SAC-0733",
+              "SAC-0187",
+              "SAC-0388",
+              "SAC-0761"
+            ],
+            "context": [
+              "SAC-0451",
+              "SAC-0388",
+              "SAC-0417",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0761",
+              "SAC-0733",
+              "SAC-0187"
+            ],
+            "hybrid": [
+              "SAC-0451",
+              "SAC-0388",
+              "SAC-0390",
+              "SAC-0233",
+              "SAC-0761",
+              "SAC-0187",
+              "SAC-0733",
+              "SAC-0417"
+            ]
+          },
+          "decision": "recommend",
+          "stages": [
+            {
+              "name": "understand_request",
+              "duration_ms": 15371.154416003264,
+              "start_ms": 0.8472920162603259
+            },
+            {
+              "name": "retrieval",
+              "duration_ms": 55.13558303937316,
+              "start_ms": 15372.913750004955
+            },
+            {
+              "name": "profile",
+              "duration_ms": 0.001959037035703659,
+              "start_ms": 15428.315832978114
+            },
+            {
+              "name": "stock",
+              "duration_ms": 0.1717499690130353,
+              "start_ms": 15428.41287504416
+            },
+            {
+              "name": "ranking",
+              "duration_ms": 0.07324991747736931,
+              "start_ms": 15428.67787508294
+            },
+            {
+              "name": "generate_response",
+              "duration_ms": 4169.999042060226,
+              "start_ms": 15428.826207993552
+            }
+          ],
+          "total_duration_ms": 19598.82525005378,
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 50,
+              "shirt": "M"
+            },
+            "budget": 230000,
+            "color": "verde",
+            "own_garments": [
+              "shoes",
+              "trousers"
+            ]
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "SAC-0451",
+            "CAM-1150"
+          ],
+          "retrieval_query": "saco y camisa para casamiento de noche en verano con zapatos Oxford negros y pantalón negro color verde",
+          "candidates": [
+            {
+              "id": "SAC-0417",
+              "viable": false,
+              "violations": [
+                "size",
+                "color"
+              ],
+              "semantic_score": 0.7449,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.46
+            },
+            {
+              "id": "SAC-0390",
+              "viable": false,
+              "violations": [
+                "color",
+                "occasion"
+              ],
+              "semantic_score": 0.5932,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.68
+            },
+            {
+              "id": "SAC-0451",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.5785,
+              "context_score": 1.0,
+              "profile_score": 1.0,
+              "hybrid_score": 0.8867
+            },
+            {
+              "id": "SAC-0233",
+              "viable": false,
+              "violations": [
+                "size",
+                "color"
+              ],
+              "semantic_score": 0.5189,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6733
+            },
+            {
+              "id": "SAC-0733",
+              "viable": false,
+              "violations": [
+                "color",
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4911,
+              "context_score": 0.4,
+              "profile_score": 1.0,
+              "hybrid_score": 0.5133
+            },
+            {
+              "id": "SAC-0187",
+              "viable": false,
+              "violations": [
+                "size",
+                "color",
+                "season"
+              ],
+              "semantic_score": 0.4792,
+              "context_score": 0.4,
+              "profile_score": 1.0,
+              "hybrid_score": 0.5333
+            },
+            {
+              "id": "SAC-0388",
+              "viable": false,
+              "violations": [
+                "color"
+              ],
+              "semantic_score": 0.4763,
+              "context_score": 0.8,
+              "profile_score": 1.0,
+              "hybrid_score": 0.8133
+            },
+            {
+              "id": "SAC-0761",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.4684,
+              "context_score": 0.6,
+              "profile_score": 1.0,
+              "hybrid_score": 0.6267
+            },
+            {
+              "id": "CAM-1102",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.7545,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.72
+            },
+            {
+              "id": "CAM-1240",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.5324,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5933
+            },
+            {
+              "id": "CAM-1225",
+              "viable": false,
+              "violations": [
+                "occasion",
+                "season"
+              ],
+              "semantic_score": 0.5209,
+              "context_score": 0.6,
+              "profile_score": 0.0,
+              "hybrid_score": 0.4067
+            },
+            {
+              "id": "CAM-1210",
+              "viable": false,
+              "violations": [
+                "occasion"
+              ],
+              "semantic_score": 0.4687,
+              "context_score": 0.8,
+              "profile_score": 0.0,
+              "hybrid_score": 0.5467
+            },
+            {
+              "id": "CAM-1150",
+              "viable": true,
+              "violations": [],
+              "semantic_score": 0.454,
+              "context_score": 1.0,
+              "profile_score": 0.0,
+              "hybrid_score": 0.76
+            }
+          ],
+          "usage": {
+            "llm_calls": 2,
+            "input_tokens": 548,
+            "output_tokens": 106,
+            "retries": 1
+          },
+          "measured_duration_ms": 19602.549041970633
+        }
+      ],
+      "meta": {
+        "llm": "groq",
+        "llm_mode": "on",
+        "agent_model": "qwen/qwen3.8-27b",
+        "temperature": 0.05,
+        "max_tokens": 1024,
+        "prompt_version": "rag-v1",
+        "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "admin_overrides": [
+          "llm",
+          "assistant",
+          "prompts"
+        ]
+      }
+    },
+    "error": null
+  }
+]

@@ -1,0 +1,129 @@
+"""The admin backend: settings with code defaults, and catalog edits that keep data/ valid."""
+import base64
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from src.admin import settings as admin_settings
+from src.admin.catalog import Catalog, CatalogError, parse_stock
+from src.admin.settings import SettingsError, SettingsStore
+from src.agent import ranking, replies, rules
+from src.infra.config import ROOT
+from src.rag import prompt
+
+
+class SettingsTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.store = SettingsStore(Path(self._tmp.name) / "admin_settings.json")
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())  # leave the modules as the code wrote them
+        self._tmp.cleanup()
+
+    def test_without_changes_the_code_values_apply(self):
+        effective = self.store.effective()
+        self.assertEqual(effective["prompts"]["answer_system"], prompt.SYSTEM_PROMPT)
+        self.assertEqual(effective["ranking"]["negotiability"], list(ranking.NEGOTIABILITY_DEFAULT))
+        self.assertEqual(self.store.changed_sections(), [])
+
+    def test_a_change_is_saved_applied_and_reset(self):
+        self.store.update("llm", {"temperature": 0.4})
+        self.store.update("replies", {"wedding_time": "¿De día o de noche?"})
+        effective = self.store.effective()
+        self.assertEqual(effective["llm"]["temperature"], 0.4)
+        self.assertEqual(admin_settings.llm_settings(effective).temperature, 0.4)
+        admin_settings.apply(effective)
+        self.assertEqual(replies.clarify(["event"], wedding_pending=True), "¿De día o de noche?")
+        self.assertEqual(sorted(self.store.changed_sections()), ["llm", "replies"])
+        admin_settings.apply(self.store.reset("replies"))
+        self.assertEqual(replies.clarify(["event"], wedding_pending=True), replies.WEDDING_TIME_QUESTION)
+        self.assertEqual(self.store.changed_sections(), ["llm"])
+
+    def test_invalid_values_are_refused_and_nothing_is_written(self):
+        for section, values in (
+            ("llm", {"mode": "maybe"}),
+            ("llm", {"temperature": 3}),
+            ("retrieval", {"evidence_threshold": 2}),
+            ("ranking", {"negotiability": ["budget"]}),
+            ("prompts", {"extraction": "use {unknown}"}),
+            ("replies", {"no_evidence": "sin marcador"}),
+        ):
+            with self.subTest(section=section, values=values), self.assertRaises(SettingsError):
+                self.store.update(section, values)
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_rules_learn_catalog_colors_and_admin_words(self):
+        vocabulary = self.store.effective()["rules"]
+        vocabulary["color_words"]["bordeaux"] = "bordó"
+        rules.configure(vocabulary, catalog_colors=["terracota"])
+        self.assertEqual(rules.read("algo en terracota").color, "terracota")
+        self.assertEqual(rules.read("un saco bordeaux").color, "bordó")
+
+
+class CatalogTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.data = Path(self._tmp.name) / "data"
+        shutil.copytree(ROOT / "data", self.data)
+        self.catalog = Catalog(self.data, Path(self._tmp.name) / "storage")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def new_jacket(self, **changes):
+        jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
+                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "fits_night_wedding": True,
+                  "season": "summer", "description": "Saco de lino negro, liviano y formal, para casamiento de noche."}
+        jacket.update(changes)
+        return jacket
+
+    def test_a_valid_product_is_saved_with_a_backup(self):
+        self.catalog.upsert_product(self.new_jacket(image="https://example.com/saco.jpg"))
+        saved = next(p for p in self.catalog.products() if p["id"] == "SAC-0999")
+        self.assertEqual(saved["image"], "https://example.com/saco.jpg")
+        self.assertTrue(any((Path(self._tmp.name) / "storage" / "backups").iterdir()))
+
+    def test_an_invalid_change_writes_nothing(self):
+        before = (self.data / "catalog.json").read_text(encoding="utf-8")
+        with self.assertRaises(CatalogError) as raised:
+            self.catalog.upsert_product(self.new_jacket(price=-5, season="verano", image="ftp://x"))
+        self.assertTrue(any("price" in e for e in raised.exception.errors))
+        self.assertEqual((self.data / "catalog.json").read_text(encoding="utf-8"), before)
+
+    def test_csv_round_trip_and_upsert(self):
+        exported = self.catalog.export_csv()
+        count, _ = self.catalog.import_csv(exported, mode="replace")
+        self.assertEqual(count, 17)
+        self.assertEqual(len(self.catalog.products()), 17)
+        line = ("SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,true,summer,"
+                "\"Saco de lino negro, liviano y formal.\",\n")
+        self.catalog.import_csv(exported.splitlines()[0] + "\n" + line, mode="upsert")
+        new = next(p for p in self.catalog.products() if p["id"] == "SAC-0999")
+        self.assertEqual((new["stock"], new["fits_night_wedding"]), ({"48": 1, "50": 2}, True))
+        self.assertEqual(len(self.catalog.products()), 18)
+
+    def test_an_uploaded_image_is_stored_and_linked(self):
+        png = (ROOT / "docs" / "img" / "logo-unicen.png").read_bytes()
+        path = self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(png).decode())
+        self.assertEqual(path, "/images/SAC-0388.png")
+        self.assertTrue((Path(self._tmp.name) / "storage" / "images" / "SAC-0388.png").is_file())
+        with self.assertRaises(CatalogError):
+            self.catalog.save_image("SAC-0388", "application/pdf", "AAAA")
+
+    def test_guides_are_validated(self):
+        guides = self.catalog.guides() + [{"id": "GUIA-20", "text": "Gala: smoking negro."}]
+        self.catalog.save_guides(guides)
+        self.assertEqual(len(self.catalog.guides()), 9)
+        with self.assertRaises(CatalogError):
+            self.catalog.save_guides(guides + [{"id": "mal", "text": ""}])
+
+    def test_stock_text(self):
+        self.assertEqual(parse_stock("48:1; 50:3"), {"48": 1, "50": 3})
+        self.assertEqual(json.dumps(parse_stock("m:2")), '{"M": 2}')
+
+
+if __name__ == "__main__":
+    unittest.main()

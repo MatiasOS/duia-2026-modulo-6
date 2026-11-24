@@ -79,17 +79,45 @@ def build_llm(settings: LLMSettings) -> Any:
 
     check_model_available(Groq(api_key=api_key), settings.model)
     # max_retries=0: the retries on a 429 are made by Generator, which waits long enough.
+    options = {}
+    if settings.model.startswith("qwen/"):
+        # Qwen3 reasons before answering; "hidden" keeps the reasoning out of the answer text
+        # (and out of the structured output), as the Codex version of the agent did.
+        options["reasoning_format"] = "hidden"
     return ChatGroq(
         model=settings.model,
         temperature=settings.temperature,
         max_tokens=settings.max_tokens,
         api_key=api_key,
         max_retries=0,
+        **options,
     )
 
 
 def _is_rate_limit(error: Exception) -> bool:
     return getattr(error, "status_code", None) == 429 or type(error).__name__ == "RateLimitError"
+
+
+def retry_after(error: Exception, default: float) -> float:
+    """The wait Groq asks for in a 429 ("Please try again in 1.55s"), capped; ``default`` if it says none."""
+    found = re.search(r"try again in ([\d.]+)(ms|s)", str(error))
+    if not found:
+        return default
+    seconds = float(found.group(1)) / (1000 if found.group(2) == "ms" else 1)
+    return min(seconds + 0.5, 30.0)
+
+
+def invoke_with_retries(call: Callable[[], Any], retries: int = 3, default_wait: float = 20.0,
+                        sleep: Callable[[float], None] = time.sleep) -> tuple[Any, int]:
+    """Run ``call``; on a 429 wait what Groq asks (or ``default_wait`` x attempt) and try again."""
+    for attempt in range(retries + 1):
+        try:
+            return call(), attempt
+        except Exception as error:
+            if not _is_rate_limit(error) or attempt == retries:
+                raise
+            sleep(retry_after(error, default_wait * (attempt + 1)))
+    raise AssertionError("unreachable")
 
 
 class Generator:
@@ -118,15 +146,10 @@ class Generator:
         """Build the model now, so a missing key or model fails at startup and not in the first turn."""
         _ = self.llm
 
-    def _invoke(self, messages: list) -> tuple[Any, int]:
-        for attempt in range(self.retries + 1):
-            try:
-                return self.llm.invoke(messages), attempt
-            except Exception as error:
-                if not _is_rate_limit(error) or attempt == self.retries:
-                    raise
-                self._sleep(self.wait_seconds * (attempt + 1))
-        raise AssertionError("unreachable")  # the loop always returns or raises
+    def invoke(self, messages: list, **options) -> tuple[Any, int]:
+        """Call the model with the 429 retries; ``options`` go to the provider (e.g. ``response_format``)."""
+        return invoke_with_retries(lambda: self.llm.invoke(messages, **options), self.retries,
+                                   self.wait_seconds, self._sleep)
 
     def answer_with_context(self, question: str, contexts: Sequence[Context], facts: Sequence[str] = ()) -> Answer:
         """Answer ``question`` using only ``contexts`` and the verified ``facts``.
@@ -143,7 +166,7 @@ class Generator:
             usage = {"input_tokens": 0, "output_tokens": 0, "retries": 0}
             return Answer(NO_EVIDENCE_REPLY, [], self.settings.model, self.settings.temperature, usage=usage)
 
-        response, retries = self._invoke(build_messages(question, contexts, facts))
+        response, retries = self.invoke(build_messages(question, contexts, facts))
         text = (response.content or "").strip()
         if not text:
             raise EmptyAnswerError(

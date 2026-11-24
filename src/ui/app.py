@@ -1,0 +1,387 @@
+"""Streamlit page for the course staff: chat with the assistant and inspect every decision.
+
+    streamlit run src/ui/app.py          (or ``python run.py``, which also starts the API)
+
+The page is a client of the API (``API_URL``, default http://localhost:8000): it
+never imports the agent, so what the page shows is exactly what the API returns.
+Labels are Spanish (the reader is the user); identifiers stay English.
+"""
+from __future__ import annotations
+
+import os
+import time
+
+import requests
+import streamlit as st
+
+API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
+DECISION_LABEL = {
+    "recommend": ("✅ Recomendación", "green"),
+    "ask_change": ("⚠️ Pide un cambio", "orange"),
+    "clarify": ("❓ Pide un dato", "blue"),
+    "no_evidence": ("🚫 Sin evidencia", "red"),
+}
+SLOT_LABEL = {
+    "event": "Evento", "season": "Temporada", "sizes": "Talles", "budget": "Presupuesto",
+    "color": "Color", "own_garments": "Prendas propias",
+}
+NEW_USER = "Cliente nuevo (sin compras)"
+PROFILE_HELP = (
+    "Simula qué cliente de la tienda está conversando, como si hubiera iniciado sesión. "
+    "Un cliente con historial (U-2041, U-3187) tiene colores habituales y un rango de precios de compras "
+    "anteriores, y eso pesa en el orden de las recomendaciones. Un cliente nuevo no tiene historial: se usa "
+    "lo más vendido de la tienda. Cada conversación queda asociada a un cliente; cambiarlo abre una "
+    "conversación nueva."
+)
+
+
+def table(labels: list, rows: list) -> list:
+    """Rows for st.dataframe from column labels (Spanish, for the reader) and value tuples."""
+    return [dict(zip(labels, values)) for values in rows]
+
+
+def image_url(path) -> str:
+    """Uploaded images are served by the API (/images/...); public URLs are used as they are."""
+    return f"{API_URL}{path}" if str(path).startswith("/images/") else str(path)
+
+
+def money(amount) -> str:
+    return "$" + f"{int(amount):,}".replace(",", ".") if amount is not None else "—"
+
+
+# --- API --------------------------------------------------------------------------
+
+def api(method: str, path: str, **kwargs):
+    response = requests.request(method, f"{API_URL}{path}", timeout=180, **kwargs)
+    response.raise_for_status()
+    return response.json() if response.content else None
+
+
+@st.cache_data(ttl=10, show_spinner=False)
+def server_info() -> dict:
+    return api("GET", "/health")
+
+
+@st.cache_data(show_spinner=False)
+def scenarios() -> list:
+    return api("GET", "/scenarios")
+
+
+@st.cache_data(show_spinner=False)
+def users() -> list:
+    return api("GET", "/users")
+
+
+def wait_for_api(seconds: int = 120) -> bool:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        try:
+            server_info()
+            return True
+        except requests.RequestException:
+            time.sleep(2)
+    return False
+
+
+def start_session(user_id) -> None:
+    session = api("POST", "/sessions", json={"user_id": user_id})
+    st.session_state.session_id = session["session_id"]
+    st.session_state.user_id = user_id
+    st.session_state.history = []
+    st.query_params["chat"] = session["session_id"]  # the address restores the conversation
+
+
+def restore_session(session_id: str) -> bool:
+    """Bring back a saved conversation (after a reload or a restart of run.py)."""
+    try:
+        saved = api("GET", f"/sessions/{session_id}")
+    except requests.RequestException:
+        return False
+    st.session_state.session_id = session_id
+    st.session_state.user_id = saved["user_id"]
+    st.session_state.history = saved["turns"]
+    st.session_state.profile = saved["user_id"] or NEW_USER
+    st.query_params["chat"] = session_id
+    return True
+
+
+def conversations() -> list:
+    try:
+        return api("GET", "/sessions")
+    except requests.RequestException:
+        return []
+
+
+def ago(timestamp: float) -> str:
+    minutes = int((time.time() - timestamp) // 60)
+    if minutes < 1:
+        return "recién"
+    if minutes < 60:
+        return f"hace {minutes} min"
+    if minutes < 60 * 24:
+        return f"hace {minutes // 60} h"
+    return f"hace {minutes // (60 * 24)} d"
+
+
+def send(message: str) -> None:
+    record = api("POST", f"/sessions/{st.session_state.session_id}/messages", json={"message": message})
+    st.session_state.history.append(record)
+
+
+# --- rendering --------------------------------------------------------------------
+
+def render_context(context: dict) -> None:
+    rows = []
+    for slot, label in SLOT_LABEL.items():
+        value = context.get(slot)
+        if slot == "budget":
+            value = money(value) if value else None
+        elif slot == "sizes":
+            value = ", ".join(f"{g}: {s}" for g, s in (value or {}).items()) or None
+        elif slot == "own_garments":
+            value = ", ".join(value or []) or None
+        rows.append((label, value if value not in (None, "") else "—"))
+    st.table(table(["Dato", "Valor"], rows))
+
+
+def render_turn(record: dict) -> None:
+    turn, details = record["turn"], record["details"]
+    label, color = DECISION_LABEL.get(turn["decision"], (turn["decision"], "gray"))
+    st.markdown(f":{color}-badge[{label}]  ·  turno {turn['turn_id']}  ·  {turn['total_duration_ms']:.0f} ms")
+    st.markdown(turn["response"])
+
+    rec = turn.get("recommendation")
+    if rec and rec["products"]:
+        names = details.get("products", {})
+        pictures = [(names.get(p["id"], {}).get("image"), p) for p in rec["products"]]
+        pictures = [(image, p) for image, p in pictures if image]
+        if pictures:
+            columns = st.columns(min(len(pictures), 4))
+            for column, (image, p) in zip(columns, pictures):
+                with column:
+                    st.image(image_url(image), width=220,
+                             caption=f"{p['id']} · {names[p['id']].get('name', '')} · {money(p['price'])}")
+        others = details.get("options", [])[1:]
+        if others:
+            st.markdown("**Otras opciones**")
+            for number, combo in enumerate(others, start=2):
+                columns = st.columns(max(len(combo), 1) + 1)
+                with columns[0]:
+                    st.markdown(f"Opción {number}<br>**{money(sum(p['price'] for p in combo))}**",
+                                unsafe_allow_html=True)
+                for column, p in zip(columns[1:], combo):
+                    with column:
+                        if p.get("image"):
+                            st.image(image_url(p["image"]), width=140)
+                        st.caption(f"{p['id']} · {p['name']} · talle {p['size']} · {money(p['price'])}")
+        st.dataframe(
+            table(["ID", "Producto", "Talle", "Stock", "Precio"], [
+                (p["id"], names.get(p["id"], {}).get("name", ""), str(p["size"]), p["stock"], money(p["price"]))
+                for p in rec["products"]
+            ]),
+            hide_index=True, width="stretch",
+        )
+        st.caption(f"Total {money(rec['total'])} · prendas propias incluidas: {', '.join(rec['own_garments']) or '—'}")
+    elif rec and rec.get("blocked_by"):
+        st.warning(f"Restricción que bloquea: **{rec['blocked_by']}**")
+
+    with st.expander("¿Cómo llegó a esta respuesta?"):
+        tabs = st.tabs(["Contexto", "Fuentes (RAG)", "Stock", "Ranking", "Etapas"])
+        with tabs[0]:
+            render_context(turn.get("context") or {})
+            if turn.get("missing"):
+                st.write("Pide:", ", ".join(turn["missing"]))
+            if details.get("excluded_colors"):
+                st.write("Colores descartados:", ", ".join(details["excluded_colors"]))
+            if details.get("optional_shirt"):
+                st.write("La camisa es opcional (se deja afuera si no entra en el presupuesto).")
+            if details.get("understood_from"):
+                st.caption("Quién leyó cada dato en este turno: " + ", ".join(
+                    f"{slot} ← {who}" for slot, who in details["understood_from"].items()))
+            if details.get("llm_error"):
+                st.caption(f"El LLM falló y respondieron las reglas: {details['llm_error']}")
+        with tabs[1]:
+            if turn.get("retrieval_query"):
+                st.write("Consulta:", f"`{turn['retrieval_query']}`")
+            if details.get("event_score") is not None:
+                st.write(f"Similitud del evento con su guía más cercana: **{details['event_score']:.2f}** (umbral 0,55)")
+            if details.get("facet_guides"):
+                st.write("Guía por faceta:", details["facet_guides"])
+            cited = set(turn.get("citations", []))
+            st.dataframe(
+                table(["Citada", "ID", "Tipo", "Score", "Texto"], [
+                    ("✔" if c["id"] in cited else "", c["id"], c["kind"], round(c["score"] or 0, 3), c["text"])
+                    for c in turn.get("retrieved_contexts", [])
+                ]),
+                hide_index=True, width="stretch",
+            )
+        with tabs[2]:
+            calls = turn.get("tool_calls", [])
+            if calls:
+                st.dataframe(
+                    table(["Herramienta", "SKU", "Talle", "Stock", "Precio"], [
+                        (c["name"], c["arguments"].get("sku"), str(c["arguments"].get("size")),
+                         c["result"].get("stock"), money(c["result"].get("price")))
+                        for c in calls
+                    ]),
+                    hide_index=True, width="stretch",
+                )
+            else:
+                st.write("En este turno no se consultó el stock.")
+        with tabs[3]:
+            rankings = turn.get("rankings")
+            if rankings:
+                st.write("Tres órdenes del mismo conjunto de sacos:")
+                st.dataframe(
+                    table(["#", "Semántico", "Contexto", "Híbrido"], [
+                        (i + 1, s, c, h)
+                        for i, (s, c, h) in enumerate(zip(rankings["semantic"], rankings["context"], rankings["hybrid"]))
+                    ]),
+                    hide_index=True, width="stretch",
+                )
+                st.dataframe(
+                    table(["ID", "Viable", "Incumple", "Semántico", "Contexto", "Perfil", "Híbrido"], [
+                        (c["id"], "✔" if c["viable"] else "✘", ", ".join(c["violations"]), c["semantic_score"],
+                         c["context_score"], c["profile_score"], c["hybrid_score"])
+                        for c in turn.get("candidates", [])
+                    ]),
+                    hide_index=True, width="stretch",
+                )
+            else:
+                st.write("En este turno no se rankeó.")
+        with tabs[4]:
+            st.dataframe(
+                table(["Etapa", "Inicio (ms)", "Duración (ms)"], [
+                    (s["name"], round(s["start_ms"], 1), round(s["duration_ms"], 1)) for s in turn.get("stages", [])
+                ]),
+                hide_index=True, width="stretch",
+            )
+            if turn.get("usage"):
+                st.caption("Uso del LLM: " + ", ".join(f"{k}={v}" for k, v in turn["usage"].items()))
+
+
+# --- page -------------------------------------------------------------------------
+
+st.set_page_config(page_title="Asistente de vestuario", page_icon="🤵", layout="wide",
+                   menu_items={"Get Help": None, "Report a bug": None, "About": None})
+if not wait_for_api(5):
+    with st.spinner(f"Esperando la API en {API_URL} (la primera carga del modelo de embeddings tarda)…"):
+        if not wait_for_api(120):
+            st.error(f"No responde la API en {API_URL}. Iniciala con `python run.py`.")
+            st.stop()
+
+texts = server_info().get("assistant", {})
+st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
+st.caption(texts.get("description", ""))
+
+info = server_info()
+profiles = {u["id"]: u for u in users()}
+
+options = [NEW_USER] + list(profiles)
+if "session_id" not in st.session_state and st.query_params.get("chat"):
+    if not restore_session(st.query_params["chat"]):
+        st.query_params.pop("chat", None)
+        st.warning("No encontré esa conversación guardada; empezá una nueva.")
+if "profile" not in st.session_state:
+    st.session_state.profile = "U-2041" if "U-2041" in profiles else NEW_USER
+
+# Opening a saved conversation also runs before the widgets exist (it sets the profile selector).
+to_open = st.session_state.pop("open_session", None)
+if to_open is not None and not restore_session(to_open):
+    st.warning("No pude abrir esa conversación.")
+
+# A prepared conversation runs before the widgets exist, so it can set the profile selector.
+pending = st.session_state.pop("pending_scenario", None)
+if pending is not None:
+    st.session_state.profile = pending["user_id"] or NEW_USER
+    start_session(pending["user_id"])
+    with st.spinner("Corriendo la conversación…"):
+        for message in pending["messages"]:
+            send(message)
+
+def profile_label(option: str) -> str:
+    if option == NEW_USER:
+        return option
+    profile = profiles[option]
+    return f"{option} · {profile['purchases']} compras"
+
+
+with st.sidebar:
+    if st.button("➕ Nueva conversación", width="stretch", type="primary"):
+        start_session(None if st.session_state.profile == NEW_USER else st.session_state.profile)
+        st.rerun()
+
+    choice = st.selectbox("Cliente que conversa", options, key="profile", format_func=profile_label,
+                          help=PROFILE_HELP)
+    user_id = None if choice == NEW_USER else choice
+    if user_id:
+        profile = profiles[user_id]
+        st.caption(f"Historial: suele comprar {', '.join(profile['colors'])}, entre {money(profile['price_range'][0])} "
+                   f"y {money(profile['price_range'][1])}. Pesa en el orden de las recomendaciones.")
+    else:
+        st.caption("Sin historial: las recomendaciones se ordenan por lo más vendido.")
+    if "session_id" not in st.session_state or st.session_state.get("user_id") != user_id:
+        start_session(user_id)
+
+    st.subheader("Conversaciones")
+    saved = conversations()
+    if not saved:
+        st.caption("Todavía no hay conversaciones guardadas.")
+    for item in saved[:30]:
+        title = item["title"] if len(item["title"]) <= 48 else item["title"][:47] + "…"
+        who = item["user_id"] or "nuevo"
+        current = item["session_id"] == st.session_state.get("session_id")
+        if st.button(f"{title}\n\n{who} · {item['turns']} mensajes · {ago(item['updated_at'])}",
+                     key=f"open-{item['session_id']}", width="stretch",
+                     type="secondary", disabled=current, help="Conversación abierta" if current else "Retomar"):
+            st.session_state.open_session = item["session_id"]
+            st.rerun()
+    st.caption("Se guardan solas: también podés recargar la página o reiniciar `run.py` sin perderlas.")
+
+    st.divider()
+    st.subheader("Entradas preparadas")
+    st.caption("Corre la conversación completa, mensaje por mensaje, con su perfil.")
+    for scenario in scenarios():
+        if st.button(scenario["title"], key=f"scenario-{scenario['id']}", width="stretch"):
+            st.session_state.pending_scenario = scenario
+            st.rerun()
+
+    st.divider()
+    llm = info.get("llm")
+    if llm == "groq":
+        st.success(f"LLM: Groq · `{info.get('agent_model')}`")
+    else:
+        st.info("LLM: modo offline (reglas + plantillas). Configurá GROQ_API_KEY para usar el modelo.")
+    st.caption(f"Embeddings: `{info.get('embedding_model')}` · API: {API_URL}")
+
+if st.session_state.get("user_id") is not None:
+    st.caption(f"Cliente: **{st.session_state.user_id}**")
+else:
+    st.caption("Cliente: **nuevo, sin historial**")
+
+for index, record in enumerate(st.session_state.history):
+    with st.chat_message("user"):
+        st.markdown(record["turn"]["user_input"])
+    with st.chat_message("assistant", avatar="🤵"):
+        render_turn(record)
+        if index == len(st.session_state.history) - 1:
+            details = record.get("details", {})
+            product_options = {item["id"]: item for combo in details.get("options", []) for item in combo}
+            locked = set(details.get("locked_products", {}).values())
+            remaining = [item for sku, item in product_options.items() if sku not in locked]
+            if remaining:
+                choice = st.selectbox("Prenda para mantener en el conjunto", remaining,
+                                      format_func=lambda item: f"{item['id']} · {item['name']}",
+                                      key=f"keep-product-{index}")
+                if st.button("Mantener esta prenda", key=f"keep-{index}"):
+                    send(f"Me quedo con {choice['id']}")
+                    st.rerun()
+
+if not st.session_state.history:
+    st.info(texts.get("welcome") or "Escribí tu pedido o probá una entrada preparada del panel izquierdo.")
+
+prompt = st.chat_input("Ej.: Tengo un casamiento a la noche en enero, talle 50, hasta $280.000…")
+if prompt:
+    with st.spinner("Pensando…"):
+        send(prompt)
+    st.rerun()

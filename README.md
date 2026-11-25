@@ -169,6 +169,7 @@ docs/COMPARACION.md      Claude vs. Codex y qué tomó la versión unificada
 docs/RAG.md, INFRA.md    el RAG y el almacenamiento
 docs/CONTRACT.md         contrato agente ↔ evaluación
 docs/TRAZABILIDAD.md     requisito del enunciado → verificación → evidencia → estado
+docs/MCP_Y_SKILLS.md     MCP y skills de Claude Code para este stack, y cómo instalarlos
 docs/adr/                decisiones de arquitectura
 ```
 

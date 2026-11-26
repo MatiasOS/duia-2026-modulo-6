@@ -13,7 +13,6 @@ from __future__ import annotations
 from eval.contract import CaseTrace
 from eval.judge import judge
 
-# metric name -> backends that can compute it
 METRIC_BACKENDS: dict[str, list[str]] = {
     "faithfulness": ["ragas", "deepeval", "custom"],
     "answer_relevancy": ["ragas", "deepeval", "custom"],
@@ -24,6 +23,7 @@ METRIC_BACKENDS: dict[str, list[str]] = {
     "tool_correctness": ["deepeval", "custom"],
     "task_completion": ["deepeval", "custom"],
 }
+"""Metric name -> backends that can compute it."""
 
 BACKENDS = ["ragas", "deepeval", "custom"]
 

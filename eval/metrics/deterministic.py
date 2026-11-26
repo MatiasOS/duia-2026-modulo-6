@@ -23,8 +23,6 @@ def _unique(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-# --- ranking metrics -------------------------------------------------------
-
 def dcg(relevances: list[float], k: int) -> float:
     """Discounted cumulative gain over the first k positions."""
     return sum(rel / math.log2(i + 2) for i, rel in enumerate(relevances[:k]))
@@ -90,8 +88,6 @@ def first_viable_rate(results: list[tuple[list[str], set[str]]]) -> Optional[flo
     return sum(1 for ranking, viable in with_viable if ranking and ranking[0] in viable) / len(with_viable)
 
 
-# --- fairness by group -----------------------------------------------------
-
 def fairness_by_group(rows: list[tuple[str, bool, Optional[float]]]) -> dict[str, dict]:
     """Aggregate (group, has_viable, first_price) into coverage and avg price.
 
@@ -110,8 +106,6 @@ def fairness_by_group(rows: list[tuple[str, bool, Optional[float]]]) -> dict[str
         }
     return out
 
-
-# --- per-case metrics over the final turn -----------------------------------
 
 def retrieval_metrics(case: dict, trace: CaseTrace) -> Optional[dict]:
     """Recall, precision and MRR of the final turn's retrieval. None without labels."""
@@ -154,8 +148,6 @@ def ranking_metrics(case: dict, trace: CaseTrace, seed: Seed, k: int = 5) -> Opt
         }
     return out
 
-
-# --- per-case deterministic checks ----------------------------------------
 
 def _slot(slot: str, context) -> object:
     """A slot value in comparable form, from a reference dict or a RequestContext."""

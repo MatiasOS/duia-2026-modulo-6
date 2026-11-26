@@ -39,19 +39,21 @@ from eval.seed import Seed, load
 
 K_SHEETS_PER_TYPE = 8
 
-# Hybrid score weights (ADR-0005). Popularity stands in for "similar users":
-# the seed has no co-purchase data.
 WEIGHTS_WITH_HISTORY = {"context": 0.6, "profile": 0.24, "popularity": 0.16}
+"""Hybrid score weights for a user with history (ADR-0005). Popularity stands in for
+"similar users": the seed has no co-purchase data.
+"""
 WEIGHTS_NEW_USER = {"context": 0.75, "profile": 0.0, "popularity": 0.25}
+"""Hybrid score weights for a new user (ADR-0005)."""
 
-# Which blocking constraint to name first: the most negotiable one (ADR-0005).
 NEGOTIABILITY = ("budget", "color", "season", "size", "occasion")
+"""Which blocking constraint to name first: the most negotiable one (ADR-0005)."""
 
-# --- Spanish: how users write and how the corpus is worded ------------------
 EVENT_TEXT = {"night_wedding": "casamiento de noche"}
 OTHER_EVENT = r"\b(gala|fiesta|disfraces|cumpleaños|cóctel|coctel)\b"
 SEASON_WORD = {"summer": "verano", "winter": "invierno"}
-SEASON_MONTHS = {"summer": ("diciembre", "enero", "febrero"), "winter": ("junio", "julio", "agosto")}  # southern hemisphere
+SEASON_MONTHS = {"summer": ("diciembre", "enero", "febrero"), "winter": ("junio", "julio", "agosto")}
+"""Months of each season in the southern hemisphere."""
 GARMENT_WORD = {"jacket": "saco", "shirt": "camisa"}
 REQUESTED_COLOR = r"\ben\s+(azul|verde|gris|blanco|beige|bordó|celeste|marrón|negro)\b"
 GARMENT_COLOR = r"\b(negros?|azul(?:es)?|gris(?:es)?|marr[oó]n(?:es)?|blancos?|beige)\b"
@@ -119,18 +121,26 @@ class MockAssistant:
         }
         self._max_units_sold = max(self.seed.popularity.values())
 
-    # --- interface ---------------------------------------------------------
-
     def new_state(self, user_id: Optional[str] = None) -> dict:
+        """A fresh conversation state.
+
+        ``own_descriptions`` maps a garment type to how the user described it, and
+        ``event_text`` keeps the user's words for events the catalog does not model.
+        """
         return {
             "user_id": user_id,
             "context": RequestContext(),
-            "own_descriptions": {},  # garment type -> how the user described it
-            "event_text": "",        # the user's words, for events the catalog does not model
+            "own_descriptions": {},
+            "event_text": "",
             "turn": 0,
         }
 
     def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        """Run one conversational turn.
+
+        The decision follows the precedence of ADR-0005: ``no_evidence`` > ``clarify`` >
+        ``ask_change`` > ``recommend``.
+        """
         state = copy.deepcopy(state)
         state["turn"] += 1
         ctx: RequestContext = state["context"]
@@ -149,7 +159,6 @@ class MockAssistant:
             sheets, guides, semantic = self._retrieve(state, turn.retrieval_query)
             turn.retrieved_contexts = sorted(sheets + guides, key=lambda c: -(c.score or 0.0))
 
-        # Precedence (ADR-0005): no_evidence > clarify > ask_change > recommend.
         event_covered = ctx.event in EVENT_TEXT and any(
             _tokens(EVENT_TEXT[ctx.event]) <= self._tokens_of[g.id] for g in guides
         )
@@ -191,8 +200,6 @@ class MockAssistant:
                 decision = "ask_change"
 
         return self._close(state, turn, clock, decision, reply)
-
-    # --- stages ------------------------------------------------------------
 
     def _understand(self, state: dict, message: str) -> None:
         """Update the context with whatever slots the message states."""
@@ -282,6 +289,11 @@ class MockAssistant:
         return ToolCall(name=STOCK_TOOL, arguments={"sku": sku, "size": size}, result=result)
 
     def _score(self, product: dict, ctx: dict, user: Optional[dict], semantic: float) -> Candidate:
+        """Score a product as a ``Candidate``.
+
+        The profile color counts only when the request names no color: what the user says in
+        the chat overrides the profile color.
+        """
         violations = oracle.violated_constraints(product, ctx)
         context = 1 - len(violations) / len(CONSTRAINTS)
         popularity = self.seed.popularity.get(product["id"], 0) / self._max_units_sold
@@ -290,7 +302,7 @@ class MockAssistant:
         if user is not None:
             lowest, highest = user["price_range"]
             parts = [1.0 if lowest <= product["price"] <= highest else 0.0]
-            if not ctx.get("color"):  # what the user says in the chat overrides the profile color
+            if not ctx.get("color"):
                 parts.append(1.0 if product["color_name"] in user["colors"] else 0.0)
             profile = sum(parts) / len(parts)
 
@@ -335,8 +347,6 @@ class MockAssistant:
             if budget is None or sum(p["price"] for p in combo) <= budget:
                 return list(combo)
         return []
-
-    # --- replies (Spanish: they are addressed to the user) -------------------
 
     def _recommendation_text(self, state: dict, turn: Turn, chosen: list[dict], guides: list[Context]) -> str:
         ctx: RequestContext = state["context"]

@@ -19,8 +19,8 @@ from eval.seed import Seed
 
 SEARCHED_GARMENT = "jacket"
 
-# Events the catalog can vouch for, and the product flag that does it.
 FLAG_BY_EVENT = {"night_wedding": "fits_night_wedding"}
+"""Events the catalog can vouch for, and the product flag that does it."""
 
 NOTHING_IGNORED: frozenset[str] = frozenset()
 
@@ -31,7 +31,11 @@ def requested_types(ctx: dict) -> list[str]:
 
 
 def violated_constraints(product: dict, ctx: dict, ignore: frozenset[str] = NOTHING_IGNORED) -> list[str]:
-    """Constraints (CONSTRAINTS order) the product violates under ``ctx``."""
+    """Constraints (CONSTRAINTS order) the product violates under ``ctx``.
+
+    An event the catalog has no flag for cannot be vouched for, so every product violates
+    ``occasion`` there.
+    """
     violated = set()
 
     size = (ctx.get("sizes") or {}).get(product["type"])
@@ -48,7 +52,6 @@ def violated_constraints(product: dict, ctx: dict, ignore: frozenset[str] = NOTH
 
     event = ctx.get("event")
     if event is not None:
-        # An event the catalog has no flag for cannot be vouched for.
         flag = FLAG_BY_EVENT.get(event)
         if flag is None or not product.get(flag, False):
             violated.add("occasion")
@@ -91,7 +94,10 @@ def blocking_constraints(seed: Seed, ctx: dict) -> list[str]:
 
 
 def combination_problems(seed: Seed, ctx: dict, products: list[tuple[str, object]]) -> list[str]:
-    """Why a recommended combination ``[(id, size), …]`` is not viable. Empty if it is."""
+    """Why a recommended combination ``[(id, size), …]`` is not viable. Empty if it is.
+
+    The budget is judged on the combination's total, not per product.
+    """
     requested = ctx.get("sizes") or {}
     problems: list[str] = []
     by_type: dict[str, str] = {}
@@ -114,7 +120,7 @@ def combination_problems(seed: Seed, ctx: dict, products: list[tuple[str, object
         else:
             if str(size) != str(requested[garment]):
                 problems.append(f"{product_id}: size {size} differs from the requested {requested[garment]}")
-            not_judged = {"budget"}  # the budget is judged on the total
+            not_judged = {"budget"}
         for constraint in violated_constraints(product, ctx, frozenset(not_judged)):
             problems.append(f"{product_id}: violates {constraint}")
 

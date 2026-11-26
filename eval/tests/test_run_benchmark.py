@@ -20,6 +20,7 @@ def run(*arguments: str) -> tuple[int, Path, str]:
 
 class Benchmark(unittest.TestCase):
     def test_the_mock_passes_and_leaves_the_evidence(self):
+        """Each case records the four things the assignment asks to record per case."""
         code, output, console = run()
         self.assertEqual(code, 0)
         self.assertIn("RESULT: 5/5 cases passed", console)
@@ -27,7 +28,6 @@ class Benchmark(unittest.TestCase):
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(results["summary"]["cases_passed"], 5)
         for case in results["cases"]:
-            # the four things the assignment asks to record per case
             self.assertTrue(case["input"]["messages"])
             self.assertTrue(case["expected"])
             self.assertTrue(case["observed"]["responses"][-1])

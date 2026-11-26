@@ -127,9 +127,9 @@ class Conformance(unittest.TestCase):
         self.assertEqual(self.breaking("typical_case", lambda tr: tr.turns.pop(0)), {"turns"})
 
     def test_decision_outside_the_vocabulary(self):
+        """``shape`` fails too: ``missing`` is only allowed when the decision is ``"clarify"``."""
         def mutate(tr):
             tr.turns[0].decision = "greet"
-        # "shape" fails too: missing is only allowed when the decision is "clarify"
         self.assertEqual(self.breaking("missing_data", mutate), {"decision", "shape"})
 
     def test_non_canonical_stage(self):
@@ -225,8 +225,9 @@ class TheProfileChangesTheChoice(unittest.TestCase):
         return trace.turns[-1].recommendation.products[0].id
 
     def test_each_user_gets_the_jacket_in_their_color(self):
-        self.assertEqual(self.chosen("U-2041"), "SAC-0388")  # prefers blue
-        self.assertEqual(self.chosen("U-3187"), "SAC-0451")  # prefers green
+        """U-2041 prefers blue and U-3187 prefers green."""
+        self.assertEqual(self.chosen("U-2041"), "SAC-0388")
+        self.assertEqual(self.chosen("U-3187"), "SAC-0451")
 
 
 if __name__ == "__main__":

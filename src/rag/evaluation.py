@@ -16,8 +16,8 @@ from typing import Callable, Sequence
 
 from eval.contract import Context
 
-# (query, k) -> sources, closest first
 Search = Callable[[str, int], Sequence[Context]]
+"""(query, k) -> sources, closest first."""
 
 
 def evaluate_retrieval(search: Search, queries: Sequence[str], gold_ids: Sequence[str], k: int = 3) -> dict:

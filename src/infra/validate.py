@@ -23,8 +23,10 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GARMENT_TYPES = ("jacket", "shirt", "trousers", "shoes")  # eval.contract.GARMENTS
-SEASONS = ("summer", "winter", "all")                      # eval.contract.SEASONS, plus all-year footwear
+GARMENT_TYPES = ("jacket", "shirt", "trousers", "shoes")
+"""The same as ``eval.contract.GARMENTS``."""
+SEASONS = ("summer", "winter", "all")
+"""``eval.contract.SEASONS``, plus ``"all"`` for all-year footwear."""
 ID_PREFIX = {"jacket": "SAC-", "shirt": "CAM-", "trousers": "PAN-", "shoes": "ZAP-"}
 GUIDE_ID = re.compile(r"^GUIA-\d+$")
 PRODUCT_ID = re.compile(r"^[A-Z]{3}-\d{3,}$")

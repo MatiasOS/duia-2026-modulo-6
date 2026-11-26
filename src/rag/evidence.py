@@ -15,9 +15,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-# Cosine similarity of the event against its closest guide. Calibrated with the
-# queries in ``src/rag/sample_queries.py``; see docs/RAG.md for the measurements.
 EVIDENCE_THRESHOLD = 0.55
+"""Cosine similarity of the event against its closest guide.
+
+Calibrated with the queries in ``src/rag/sample_queries.py``; see docs/RAG.md for the
+measurements.
+"""
 
 
 def has_evidence(event_score: Optional[float], threshold: float = EVIDENCE_THRESHOLD) -> bool:

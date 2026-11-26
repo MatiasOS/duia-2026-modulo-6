@@ -21,8 +21,8 @@ from typing import Callable, Optional
 
 COLLECTION_NAME = "corpus"
 
-# texts -> one embedding per text
 Embedder = Callable[[list[str]], list[list[float]]]
+"""Texts -> one embedding per text."""
 
 
 class EmbeddingModelMismatchError(RuntimeError):
@@ -31,10 +31,13 @@ class EmbeddingModelMismatchError(RuntimeError):
 
 @dataclass(frozen=True)
 class SourceDocument:
-    id: str         # source id: SAC-0417, CAM-1102, GUIA-07
-    kind: str       # "sheet" (product sheet) or "guide" (style guide)
+    id: str
+    """Source id: SAC-0417, CAM-1102, GUIA-07."""
+    kind: str
+    """``"sheet"`` (product sheet) or ``"guide"`` (style guide)."""
     text: str
-    metadata: dict  # only str / int / float / bool values (Chroma rejects None)
+    metadata: dict
+    """Only str / int / float / bool values (Chroma rejects None)."""
 
 
 @dataclass(frozen=True)
@@ -42,7 +45,8 @@ class SearchHit:
     id: str
     kind: str
     text: str
-    score: float    # cosine similarity (1 - distance); higher is closer
+    score: float
+    """Cosine similarity (1 - distance); higher is closer."""
 
 
 def documents_from_seed(products: list[dict], guides: list[dict]) -> list[SourceDocument]:
@@ -110,10 +114,13 @@ class CorpusIndex:
         return collection
 
     def rebuild(self, documents: list[SourceDocument]) -> int:
-        """Drop the collection and index ``documents`` again. Returns how many were indexed."""
+        """Drop the collection and index ``documents`` again. Returns how many were indexed.
+
+        On the first build there is no collection to drop, which is not an error.
+        """
         try:
             self._client.delete_collection(COLLECTION_NAME)
-        except Exception:  # first build: there is nothing to drop
+        except Exception:
             pass
         collection = self._open()
         if documents:

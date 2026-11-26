@@ -100,14 +100,17 @@ class StockDB:
     """Read-only access to the stock base."""
 
     def __init__(self, db_path: Path) -> None:
+        """Open the base read-only, shared across threads.
+
+        The API serves turns from a thread pool (``check_same_thread=False``); the connection is
+        read-only, so sharing it across threads is safe.
+        """
         db_path = Path(db_path).resolve()
         if not db_path.is_file():
             raise FileNotFoundError(f"stock base not found: {db_path} (build it with `python3 -m src.infra.build`)")
         if not schema_is_current(db_path):
             raise RuntimeError(f"stock base {db_path} was built by an older version: "
                                "rebuild it with `python -m src.infra.build` (or `python run.py --rebuild`)")
-        # check_same_thread=False: the API serves turns from a thread pool. The
-        # connection is read-only, so sharing it across threads is safe.
         self._connection = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True, check_same_thread=False)
 
     def check_stock(self, sku: str, size: Any) -> dict[str, int]:

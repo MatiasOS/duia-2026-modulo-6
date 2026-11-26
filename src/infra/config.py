@@ -12,15 +12,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The multilingual model used in Class 2 (RAG_Chroma_Colab): 384 dimensions.
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+"""The multilingual model used in Class 2 (RAG_Chroma_Colab): 384 dimensions."""
 
 
 @dataclass(frozen=True)
 class Settings:
-    data_dir: Path         # the shared seed (catalog.json, guides.json, ...)
-    storage_dir: Path      # generated files: the SQLite base and the Chroma store
-    embedding_model: str   # sentence-transformers model name
+    data_dir: Path
+    """The shared seed (catalog.json, guides.json, ...)."""
+    storage_dir: Path
+    """Generated files: the SQLite base and the Chroma store."""
+    embedding_model: str
+    """sentence-transformers model name."""
 
     @property
     def stock_db_path(self) -> Path:
@@ -32,9 +35,10 @@ class Settings:
 
 
 def _load_dotenv() -> None:
+    """Load ``.env`` when python-dotenv is installed; plain environment variables still work."""
     try:
         from dotenv import load_dotenv
-    except ImportError:  # python-dotenv is optional: plain environment variables still work
+    except ImportError:
         return
     load_dotenv()
 

@@ -13,11 +13,16 @@ from typing import Callable, Optional
 
 from src.infra.config import ROOT
 
-# The agent model. A preview model of the Qwen family, chosen so the judge of the
-# evaluation (openai/gpt-oss-20b) is from a different family.
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
-DEFAULT_TEMPERATURE = 0.0   # as in the course notebooks: the most deterministic answer
-DEFAULT_MAX_TOKENS = 1024   # as in rag_langchain_redis: an explicit cap on the output
+"""The agent model.
+
+A preview model of the Qwen family, chosen so the judge of the evaluation (openai/gpt-oss-20b)
+is from a different family.
+"""
+DEFAULT_TEMPERATURE = 0.0
+"""As in the course notebooks: the most deterministic answer."""
+DEFAULT_MAX_TOKENS = 1024
+"""As in rag_langchain_redis: an explicit cap on the output."""
 
 
 @dataclass(frozen=True)
@@ -28,9 +33,10 @@ class LLMSettings:
 
 
 def _load_dotenv() -> None:
+    """Load ``.env`` when python-dotenv is installed; plain environment variables still work."""
     try:
         from dotenv import load_dotenv
-    except ImportError:  # python-dotenv is optional: plain environment variables still work
+    except ImportError:
         return
     load_dotenv(ROOT / ".env")
 

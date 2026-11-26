@@ -105,6 +105,8 @@ Checked in skills-template on 2026-11-19 with Claude Code 2.1.293.
 
 Pstack's orchestration (`/poteto-mode`, its playbooks and agents) is left out on purpose.
 
+Re-checked in this repository on 2026-11-26 with Claude Code 2.1.293. The marketplace still pins both plugins at the commits above. The 24 principles are byte-identical to `cursor/plugins@b7b93c3`: Pstack is at 0.15.48 there, but no principle changed after 0.15.44.
+
 Updates: the official marketplace keeps both plugins updated by default. The Pstack copy updates by hand, following `.claude/skills/engineering-principles/PSTACK-PROVENANCE.md`; to pick up changes from skills-template, diff it against this repository.
 
 ## Known limitations

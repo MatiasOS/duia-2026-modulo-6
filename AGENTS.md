@@ -52,13 +52,24 @@ tienda, usando RAG y verificando talle/stock/precio contra una base estructurada
    desalineados.
 8. Los secretos (`.env`, API keys) viven fuera del repo.
 9. **El código se escribe en inglés**: identificadores, nombres de archivos de
-   código y de datos, claves y valores de vocabulario de los JSON, comentarios,
+   código y de datos, claves y valores de vocabulario de los JSON,
    docstrings, prompts y todo texto que emite el código (errores, consola,
    reporte). En español va solo el contenido para quien lee: la documentación
    (`*.md`), las respuestas del asistente y los datos de dominio (nombres de
    productos, textos de guías, mensajes de los casos).
    `eval/tests/test_code_language.py` falla ante un identificador en español.
    Excepción: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` queda como está.
+10. **Solo docstrings.** Lo que el código necesita explicar va en un docstring:
+    de módulo, de clase, de función o de atributo (un string en la línea
+    siguiente a la constante o al campo). Antes de explicar, probá con un nombre
+    más claro. Un `#` se usa solo en directivas para herramientas (`# noqa: …`,
+    `# pragma: no cover`, `# type: …`, `# pyright: …`) y en el shebang.
+    `ruff check .` marca el código comentado; la revisión controla el resto.
+    Dos cuidados: el docstring de clase de un modelo Pydantic que va a
+    `with_structured_output` es parte del prompt del LLM; y en las páginas de
+    Streamlit (`src/ui/app.py`, `src/ui/pages/`) un string suelto que no es el
+    primero de un módulo o de una función se muestra en pantalla, así que ahí lo
+    explicado va al docstring del módulo o de la función.
 
 ## Cómo ejecutar las acciones (pipeline)
 
@@ -86,6 +97,7 @@ Un turno corre las etapas que necesita, en este orden, y cada una emite un
 ```bash
 python3 -m unittest discover -s eval/tests -t .
 python3 -m unittest discover -s tests -t .
+ruff check .                                     # pip install -r requirements-dev.txt
 python3 eval/run_benchmark.py --assistant src.agent:OutfitAssistant
 python3 run.py                                   # storage + API (:8000) + página (:8501)
 ```

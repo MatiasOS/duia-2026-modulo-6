@@ -13,7 +13,8 @@
    `eval/metricas-ragas`).
 3. Implementá en tu parte (`src/` o `eval/`) sin tocar la del otro salvo coordinación.
 4. Verificá desde la raíz: `python3 -m unittest discover -s eval/tests -t .`,
-   `python3 -m unittest discover -s tests -t .` (si tocaste `src/`) y
+   `python3 -m unittest discover -s tests -t .` (si tocaste `src/`),
+   `ruff check .` (con `pip install -r requirements-dev.txt`) y
    `python3 eval/run_benchmark.py` (con `--assistant` para el agente real).
 5. Abrí un **PR**. Describí qué hiciste y qué verificaste.
 6. Revisión cruzada: la evaluación revisa que el agente cumpla el contrato; la
@@ -24,6 +25,8 @@
 - Código contra el contrato (`docs/CONTRACT.md` / `eval/contract.py`).
 - Los tests de `eval/tests/` y de `tests/` pasan y el benchmark termina con exit code 0.
 - Si cambió `data/` o `eval/fixtures/cases.json`, los esperados están actualizados.
+- Lo que el código explica está en docstrings, sin comentarios `#` salvo
+  directivas (`AGENTS.md`, regla 10), y `ruff check .` pasa.
 - Sin secretos ni archivos temporales commiteados.
 
 ## Cómo agregar un caso de evaluación
@@ -49,3 +52,4 @@
 - No leas `eval/fixtures/` desde `src/` (anti-fuga de ground truth).
 - No reinventes el contrato; si algo no encaja, abrí un Issue y coordinalo.
 - No commitees `.env`, claves, ni archivos generados.
+- No escribas comentarios `#` ni dejes código comentado: lo que explica va en un docstring.

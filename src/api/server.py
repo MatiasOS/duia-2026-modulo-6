@@ -28,12 +28,15 @@ _store: Optional[SessionStore] = None
 
 
 def get_assistant():
+    """The assistant, built once.
+
+    The embedding model is loaded right away: the first query would otherwise take ~30 s.
+    """
     global _assistant
     if _assistant is None:
         from src.agent import OutfitAssistant
 
         _assistant = OutfitAssistant()
-        # Load the embedding model now: the first query would otherwise take ~30 s.
         _assistant.retriever.search("casamiento de noche", 1, kind="guide")
     return _assistant
 
@@ -67,8 +70,8 @@ app = FastAPI(
 
 
 app.include_router(build_router(lambda: get_assistant()))
-# Uploaded product images (admin page), served at /images/<file>.
 _images = load_settings().storage_dir / "images"
+"""Uploaded product images (admin page), served at /images/<file>."""
 _images.mkdir(parents=True, exist_ok=True)
 app.mount("/images", StaticFiles(directory=_images), name="images")
 

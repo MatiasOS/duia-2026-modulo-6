@@ -33,24 +33,32 @@ from src.rag.generator import extract_citations
 from src.rag.prompt import describe_product
 
 
-# A reasoning model (Qwen3) may return its reasoning between these tags: it is not the answer.
 THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
+"""A reasoning model (Qwen3) may return its reasoning between these tags: it is not the answer."""
 
 
 class TurnState(TypedDict, total=False):
     message: str
-    conversation: dict     # the contract state of the conversation (accumulated across turns)
-    turn: Turn             # the trace being built
-    started: float         # perf_counter at the start of the turn
+    conversation: dict
+    """The contract state of the conversation, accumulated across turns."""
+    turn: Turn
+    """The trace being built."""
+    started: float
+    """``perf_counter`` at the start of the turn."""
     decision: Optional[str]
     missing: list
-    understanding: Any     # understanding.Understanding
-    retrieval: Any         # rag.retriever.Retrieval
+    understanding: Any
+    """An ``understanding.Understanding``."""
+    retrieval: Any
+    """A ``rag.retriever.Retrieval``."""
     user: Optional[dict]
-    items: list            # ranking.Item
-    ranked: Any            # ranking.RankingResult
+    items: list
+    """A list of ``ranking.Item``."""
+    ranked: Any
+    """A ``ranking.RankingResult``."""
     usage: dict
-    details: dict          # extra information for the UI (not part of the contract)
+    details: dict
+    """Extra information for the UI (not part of the contract)."""
 
 
 def timed(name: str, node: Callable[[TurnState], dict]) -> Callable[[TurnState], dict]:
@@ -103,8 +111,6 @@ class TurnGraph:
         }
         return self.compiled.invoke(state)
 
-    # --- decisions (conditional edges) --------------------------------------------
-
     @staticmethod
     def after_understanding(state: TurnState) -> str:
         return "generate_response" if state["decision"] == "clarify" else "retrieval"
@@ -112,8 +118,6 @@ class TurnGraph:
     @staticmethod
     def after_retrieval(state: TurnState) -> str:
         return "generate_response" if state["decision"] in ("no_evidence", "clarify") else "profile"
-
-    # --- nodes --------------------------------------------------------------------
 
     def understand_request(self, state: TurnState) -> dict:
         conversation = state["conversation"]
@@ -230,6 +234,12 @@ class TurnGraph:
         return asks
 
     def retrieval(self, state: TurnState) -> dict:
+        """The sheets and guides for the request, and whether they are evidence for its event.
+
+        When the embeddings miss an occasion that was recognized exactly (they place "cóctel"
+        far from its own guide), a guide that names it is evidence: a lexical backup.
+        ``no_evidence`` takes precedence over ``clarify`` (ADR-0005).
+        """
         understanding = state["understanding"]
         context = understanding.context
         own = [understanding.own_descriptions[g] for g in context.own_garments if g in understanding.own_descriptions]
@@ -244,8 +254,6 @@ class TurnGraph:
                 retrieval.sheets.extend(sheet for sheet in matching if sheet.id == sku)
         occasion = rules.occasion_of(understanding.event_text) if context.event == "other" else None
         if not retrieval.has_evidence and occasion in rules.OCCASION_PHRASE:
-            # Lexical backup: the embeddings place "cóctel" far from its own guide, but the
-            # occasion was recognized exactly; a guide that names it is evidence.
             pattern = dict(rules.OCCASION_PATTERNS)[occasion]
             named = [g for g in self.a.retriever.search(event_text, 50, kind="guide")
                      if re.search(pattern, rules.plain(g.text))]
@@ -264,7 +272,6 @@ class TurnGraph:
             "facet_guides": {facet: g.id for facet, g in retrieval.facet_guides.items()},
         }
         update: dict = {"retrieval": retrieval, "details": details}
-        # Precedence (ADR-0005): no_evidence before clarify.
         if not retrieval.has_evidence:
             update["decision"] = "no_evidence"
         else:
@@ -374,7 +381,8 @@ class TurnGraph:
         """Concrete ways out of an ``ask_change``: other sizes in stock, or what fits the budget.
 
         Returns the text to offer and the question left pending, so a short reply
-        ("M", "52", "250 mil") is read as its answer in the next turn.
+        ("M", "52", "250 mil") is read as its answer in the next turn. Other sizes are offered
+        only for a garment the user's size blocks.
         """
         ranked, items = state["ranked"], state["items"]
         context = state["understanding"].context
@@ -391,7 +399,7 @@ class TurnGraph:
                            and i.id == locked.get(garment, i.id)
                            and violations(i, context, frozenset({"size", "budget"}), excluded, scoped_colors) == []]
                 if not fitting or any(i.stock > 0 for i in fitting):
-                    continue  # the user's size is not what blocks this garment
+                    continue
                 offers = []
                 for item in sorted(fitting, key=lambda i: i.price):
                     available = sorted(self.a.stock_db.sizes(item.id), key=lambda s: (len(s), s))
@@ -427,7 +435,13 @@ class TurnGraph:
         return " ".join(parts), pending
 
     def recommend(self, state: TurnState, usage: dict, details: dict) -> tuple[str, list]:
-        """The verifiable reply: products from the base, explanation from the LLM (or a template)."""
+        """The verifiable reply: products from the base, explanation from the LLM (or a template).
+
+        A failed LLM call never breaks the turn: the template still answers. The citations are
+        the sources that back the answer: the guides of the request's facets, the sheets of the
+        products offered and whatever else the explanation cites. A product mentioned only
+        because it was excluded is not a source of the answer.
+        """
         understanding = state["understanding"]
         context = understanding.context
         retrieval = state["retrieval"]
@@ -447,7 +461,7 @@ class TurnGraph:
                 usage["llm_calls"] = usage.get("llm_calls", 0) + 1
                 for key in ("input_tokens", "output_tokens", "retries"):
                     usage[key] = usage.get(key, 0) + answer.usage.get(key, 0)
-            except Exception as exc:  # the template still answers: a failed LLM call never breaks the turn
+            except Exception as exc:
                 usage["llm_errors"] = usage.get("llm_errors", 0) + 1
                 details["llm_error"] = f"{type(exc).__name__}: {exc}"[:300]
         if not explanation:
@@ -468,9 +482,6 @@ class TurnGraph:
         more = replies.other_options(ranked.options[1:], context)
         if more:
             response += "\n\n" + more
-        # The sources that back the answer: the guides of the request's facets, the sheets of
-        # the products offered and whatever else the explanation cites. A product mentioned
-        # only because it was excluded is not a source of the answer.
         cited = [c.id for c in sources]
         cited += [c for c in extract_citations(explanation, retrieval.contexts) if c not in cited]
         return response, cited

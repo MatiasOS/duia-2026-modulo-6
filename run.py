@@ -59,6 +59,11 @@ def stop(processes: list[subprocess.Popen]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Start the storage, the API and the page; return the exit code.
+
+    The full installation catalog (data/full/) is the default, each dataset with its own
+    generated storage; ``--seed`` uses the benchmark seed (data/).
+    """
     parser = argparse.ArgumentParser(description="Start the outfit assistant: API (agent + RAG) and page.")
     parser.add_argument("--api-port", type=int, default=int(os.environ.get("API_PORT", 8000)))
     parser.add_argument("--ui-port", type=int, default=int(os.environ.get("UI_PORT", 8501)))
@@ -69,7 +74,6 @@ def main(argv: list[str] | None = None) -> int:
                         help="use the 17-product benchmark seed (data/) instead of the full catalog (data/full/)")
     args = parser.parse_args(argv)
 
-    # The full installation catalog by default, each dataset with its own generated storage.
     if args.seed:
         os.environ.setdefault("DATA_DIR", "data")
         os.environ.setdefault("STORAGE_DIR", "storage")

@@ -42,14 +42,16 @@ def api(method: str, path: str, **kwargs):
 
 
 def run(action, success: str) -> None:
-    """Call the API, then show the result (errors from the validator, one per line)."""
+    """Call the API, then show the result (errors from the validator, one per line).
+
+    The message is kept across the rerun that refreshes every tab with the saved data.
+    """
     try:
         with st.spinner("Guardando y aplicando…"):
             result = action()
     except ValueError as e:
         st.error("No se guardó nada. Corregí esto:\n\n" + "\n".join(f"- {x}" for x in e.args[0]))
         return
-    # Keep the message across the rerun that refreshes every tab with the saved data.
     st.session_state.flash = (success, (result or {}).get("warnings", []))
     st.rerun()
 
@@ -61,8 +63,6 @@ def image_url(path: str) -> str:
 def stock_text(stock: dict) -> str:
     return ";".join(f"{size}:{units}" for size, units in stock.items())
 
-
-# --- access -----------------------------------------------------------------------
 
 st.title("🛠️ Administración")
 st.caption(f"Catálogo, guías de estilo, imágenes y configuración del asistente. API: {API_URL}")
@@ -92,8 +92,6 @@ st.info(f"El asistente corre con **{running['llm']}** · modelo `{running['agent
 tabs = st.tabs(["Catálogo", "Imágenes", "Guías de estilo", "Importar / exportar", "Configuración", "Reglas"])
 data = api("GET", "/admin/catalog")
 products = data["products"]
-
-# --- catalog ----------------------------------------------------------------------
 
 with tabs[0]:
     st.subheader("Productos")
@@ -134,8 +132,6 @@ with tabs[0]:
         run(lambda: api("PUT", "/admin/catalog/products", json={"products": rows}),
             f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.")
 
-# --- images -----------------------------------------------------------------------
-
 with tabs[1]:
     st.subheader("Imágenes de productos")
     st.caption("Subí un archivo (PNG, JPG o WebP, hasta 5 MB) o pegá la URL pública de una imagen. "
@@ -169,8 +165,6 @@ with tabs[1]:
                 with columns[i % 6]:
                     st.image(image_url(p["image"]), caption=p["id"], width="stretch")
 
-# --- guides -----------------------------------------------------------------------
-
 with tabs[2]:
     st.subheader("Guías de estilo")
     st.caption("Reglas cortas de una o dos oraciones. Son la evidencia del RAG: si el evento del usuario no se "
@@ -185,8 +179,6 @@ with tabs[2]:
         rows = edited_guides.fillna("").to_dict("records")
         run(lambda: api("PUT", "/admin/catalog/guides", json={"guides": rows}),
             f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.")
-
-# --- import / export ----------------------------------------------------------------
 
 with tabs[3]:
     st.subheader("Importar catálogo desde CSV")
@@ -206,8 +198,6 @@ with tabs[3]:
     st.subheader("Exportar")
     st.download_button("⬇️ Descargar catálogo actual (CSV)", api("GET", "/admin/catalog/export"),
                        file_name="catalogo.csv", mime="text/csv")
-
-# --- settings -----------------------------------------------------------------------
 
 effective, default_values, changed = info["effective"], info["defaults"], set(info["changed"])
 
@@ -319,8 +309,6 @@ with tabs[4]:
         if st.form_submit_button("Guardar"):
             save("ranking", {**weights, "negotiability": [x.strip() for x in order.split(",") if x.strip()]})
     reset_button("ranking")
-
-# --- rules ---------------------------------------------------------------------------
 
 with tabs[5]:
     section_header("rules")

@@ -100,8 +100,8 @@ def merge(base: dict, override: dict) -> dict:
     return out
 
 
-# Vocabularies are replaced as a whole: deleting a word in the admin must delete it.
 _REPLACED_WHOLE = {"color_words", "size_words", "season_months", "questions", "change_questions"}
+"""Vocabularies are replaced as a whole: deleting a word in the admin must delete it."""
 
 
 class SettingsError(ValueError):

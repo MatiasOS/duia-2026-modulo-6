@@ -5,3 +5,7 @@
 # Pyright (with Node bundled as a wheel) backs the pyright-venv Claude Code plugin in
 # tools/claude-marketplace/, which runs .venv/bin/pyright-langserver. See docs/MCP_Y_SKILLS.md.
 pyright[nodejs]==1.1.414
+
+# Ruff flags commented-out code (ERA001, see ruff.toml): run `ruff check .` from the repo root.
+# Code carries no # comments, only docstrings (AGENTS.md, hard rule 10).
+ruff==0.17.6

@@ -44,10 +44,12 @@ CANONICAL_STAGES = [
     "generate_response",   # LLM: produce the final answer
 ]
 
-# The one tool the contract names. Signature:
-#   arguments = {"sku": str, "size": str | int}
-#   result    = {"stock": int, "price": int}
 STOCK_TOOL = "check_stock"
+"""The one tool the contract names.
+
+Its arguments are ``{"sku": str, "size": str | int}`` and its result is
+``{"stock": int, "price": int}``.
+"""
 
 
 # --- trace -----------------------------------------------------------------

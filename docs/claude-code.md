@@ -10,7 +10,7 @@ This repository pairs three skill systems, one owner per stage:
 
 Agents read [CLAUDE.md](../CLAUDE.md) (always loaded; it imports [AGENTS.md](../AGENTS.md)) and [workflow.md](workflow.md) (detailed rules). This page is the overview for people.
 
-Source: copied from [MatiasOS/skills-template](https://github.com/MatiasOS/skills-template) at `e73b027`. The skills, `.claude/settings.json`, `docs/agents/*` and `scripts/bootstrap-github-labels.sh` are verbatim; CLAUDE.md, workflow.md and this page are adapted to this repository.
+Source: copied from [MatiasOS/skills-template](https://github.com/MatiasOS/skills-template) at `e73b027`. The skills, `docs/agents/*` and `scripts/bootstrap-github-labels.sh` are verbatim; CLAUDE.md, workflow.md and this page are adapted to this repository. `.claude/settings.json` is the template's with two additions: the five project-stack plugins from [MCP_Y_SKILLS.md](MCP_Y_SKILLS.md), and eight skills.sh copies the template's `skillOverrides` missed (`git-guardrails-claude-code`, `loop-me`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`, `writing-beats`, `writing-fragments`, `writing-shape`).
 
 ## Workflow
 

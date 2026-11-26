@@ -230,3 +230,10 @@ eval/results/*
 
 # Generated storage (SQLite stock base and Chroma index)
 storage/
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
+
+# Streamlit agent skills: symlinks into .venv, created per clone with `streamlit skills --yes`
+/.agents/skills/developing-with-streamlit
+/.claude/skills/developing-with-streamlit

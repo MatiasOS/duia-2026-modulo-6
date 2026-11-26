@@ -1,9 +1,9 @@
 """Retriever checks with the real embedding model, over our own labeled queries.
 
 Slower than the rest: the first run downloads the model (later runs use the local
-cache). Skipped when the libraries are missing or the model cannot be loaded. The
-queries are in ``src/rag/sample_queries.py``: written for this check, not the
-benchmark cases.
+cache). Skipped when the libraries are missing or the model cannot be loaded
+(offline on the first run, or with a broken cache). The queries are in
+``src/rag/sample_queries.py``: written for this check, not the benchmark cases.
 
 The bounds are looser than what was measured (docs/RAG.md) so a small change in
 the library versions does not break them, but tight enough to catch a retriever that
@@ -37,7 +37,7 @@ class RealRetrievalTest(unittest.TestCase):
         embedder = SentenceTransformerEmbedder(DEFAULT_EMBEDDING_MODEL)
         try:
             embedder(["probe"])
-        except Exception as error:  # offline on the first run, or a broken cache
+        except Exception as error:
             raise unittest.SkipTest(f"embedding model not available: {error}")
         cls._tmp = tempfile.TemporaryDirectory()
         data_dir = ROOT / "data"
@@ -89,8 +89,11 @@ class RealRetrievalTest(unittest.TestCase):
         self.assertTrue({c.id[:3] for c in retrieval.sheets} <= {"SAC", "CAM"})
 
     def test_each_facet_finds_its_guide(self):
-        # The whole request as one query misses the season and black-trousers guides;
-        # one question per facet finds them (docs/RAG.md, "Guías por faceta").
+        """Each facet finds its guide.
+
+        The whole request as one query misses the season and black-trousers guides; one question
+        per facet finds them (docs/RAG.md, "Guías por faceta").
+        """
         context = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50},
                                  own_garments=["trousers"])
         retrieval = self.retriever.retrieve(context, own_descriptions=["pantalón negro de vestir"])

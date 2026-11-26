@@ -3,6 +3,12 @@
     pip install playwright && python -m playwright install chromium
     python tests/e2e/browser_check.py /tmp/shots docs/img/logo-unicen.png
 
+It runs three phases in one browser. Chat: the success case, another option, a bare "m" answering
+the shirt-size question, a size without stock, and resuming the first conversation from the sidebar
+list. Admin: temperature 0.0 -> 0.4 with the keyboard in the settings, an image upload for SAC-0388
+and a CSV import of a new product, SAC-0999. Chat again: a recommendation shows the uploaded image,
+and another one picks the imported product.
+
 It CHANGES the data through the admin (uploads an image, imports SAC-0999, sets temperature 0.4).
 Restore afterwards: git checkout data/ && rm -rf storage/admin_settings.json storage/images storage/backups
 && python run.py --rebuild. Not part of the unittest suites (its name does not start with test_).
@@ -71,7 +77,6 @@ with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 1400, "height": 1000})
 
-    # ------------------------------------------------------------------ chat
     page.goto(UI)
     page.get_by_role("heading", name="Asistente de vestuario").first.wait_for(timeout=120_000)
     idle(page)
@@ -105,21 +110,18 @@ with sync_playwright() as p:
     check("talle sin stock ofrece talles disponibles", "sí hay" in reply, reply[:160])
     shot(page, "05-chat-talle-sin-stock")
 
-    # resume the first conversation from the sidebar list
     sidebar = page.locator('[data-testid="stSidebar"]')
     sidebar.get_by_role("button", name="Tengo un casamiento a la noche en enero").first.click()
     wait_messages(page, 8)
     check("retoma conversación anterior con un clic", messages(page).count() == 8, f"{messages(page).count()} mensajes")
     shot(page, "06-chat-retomar")
 
-    # ------------------------------------------------------------------ admin
     page.goto(UI + "/admin")
     page.get_by_role("heading", name="Administración").first.wait_for(timeout=120_000)
     idle(page)
     shot(page, "07-admin-catalogo")
     check("admin carga catálogo", page.locator('[data-testid="stDataFrame"], [data-testid="stDataFrameResizable"]').count() > 0)
 
-    # settings: temperature 0.0 -> 0.4 with the keyboard
     page.get_by_role("tab", name="Configuración").click()
     page.wait_for_timeout(500)
     slider = page.locator('[data-testid="stSlider"]').filter(has_text="Temperatura").get_by_role("slider")
@@ -133,7 +135,6 @@ with sync_playwright() as p:
     check("temperatura guardada desde el admin", abs(temp - 0.4) < 1e-6, f"health temperature={temp}")
     shot(page, "08-admin-config")
 
-    # image upload for SAC-0388
     page.get_by_role("tab", name="Imágenes").click()
     page.wait_for_timeout(500)
     panel = page.locator('[role="tabpanel"]:visible')
@@ -155,7 +156,6 @@ with sync_playwright() as p:
     check("la vista previa del admin muestra la imagen subida", preview)
     shot(page, "09-admin-imagen")
 
-    # CSV import of a new product
     page.get_by_role("tab", name="Importar / exportar").click()
     page.wait_for_timeout(800)
     csv_path = OUT / "nuevo.csv"
@@ -173,7 +173,6 @@ with sync_playwright() as p:
     check("importación CSV aplicada", True)
     shot(page, "10-admin-import")
 
-    # ------------------------------------------------------------------ chat with image + new product
     page.goto(UI)
     page.get_by_role("heading", name="Asistente de vestuario").first.wait_for(timeout=120_000)
     idle(page)

@@ -59,8 +59,11 @@ class QueryTest(unittest.TestCase):
         self.assertIn("con pantalón y zapatos", query)
 
     def test_the_query_is_standalone(self):
-        # The context is accumulated by the agent: a later turn that only changes the color
-        # still names the event, the season and the garments.
+        """The query is standalone.
+
+        The context is accumulated by the agent: a later turn that only changes the color still
+        names the event, the season and the garments.
+        """
         query = build_query(night_wedding(color="verde"))
         for fragment in ("saco", "camisa", "casamiento de noche", "verano", "color verde"):
             self.assertIn(fragment, query)
@@ -138,8 +141,11 @@ class RetrieveTest(unittest.TestCase):
         self.assertEqual(retrieval.event_score, closest_to_event.score)
 
     def test_constraints_do_not_filter_the_candidates(self):
-        # The rankings must order the same candidates: size, budget, color and season are
-        # applied later, in the ranking stage.
+        """Constraints do not filter the candidates.
+
+        The rankings must order the same candidates: size, budget, color and season are applied
+        later, in the ranking stage.
+        """
         everything = self.retriever(sheets_per_garment=100)
         for context in (
             night_wedding(),

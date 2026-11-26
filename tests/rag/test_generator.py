@@ -145,8 +145,12 @@ class ModelCheckTest(unittest.TestCase):
                 Generator(settings=SETTINGS).check()
 
     def test_an_injected_model_is_never_rebuilt(self):
+        """An injected model is never rebuilt.
+
+        ``check()`` does not raise: there is nothing to build.
+        """
         llm = FakeLLM()
-        Generator(llm=llm, settings=SETTINGS).check()  # does not raise: nothing to build
+        Generator(llm=llm, settings=SETTINGS).check()
         self.assertEqual(llm.calls, [])
 
 

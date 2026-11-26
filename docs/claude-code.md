@@ -63,7 +63,7 @@ Superpowers also loads `using-superpowers` at the start of every session, so imp
 
 ## Setting up a clone
 
-1. Install the two plugins once per clone. `.claude/settings.json` declares them, but declaring does not download them:
+1. Install the two workflow plugins once per clone. `.claude/settings.json` declares them, but declaring does not download them. The other five plugins it declares serve the project stack; [MCP_Y_SKILLS.md](MCP_Y_SKILLS.md) covers them:
 
    ```bash
    claude plugin install superpowers@claude-plugins-official --scope project

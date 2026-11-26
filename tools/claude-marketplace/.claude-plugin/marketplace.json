@@ -1,0 +1,16 @@
+{
+  "name": "duia-local",
+  "owner": {
+    "name": "duia-2026-modulo-6"
+  },
+  "metadata": {
+    "description": "Claude Code plugins that live in this repository"
+  },
+  "plugins": [
+    {
+      "name": "pyright-venv",
+      "source": "./pyright-venv",
+      "description": "Pyright language server run from the repository's .venv"
+    }
+  ]
+}

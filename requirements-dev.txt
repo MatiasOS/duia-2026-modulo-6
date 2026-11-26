@@ -1,0 +1,7 @@
+# Development tools, not needed to run the assistant or the benchmark.
+#
+#   pip install -r requirements-dev.txt
+#
+# Pyright (with Node bundled as a wheel) backs the pyright-venv Claude Code plugin in
+# tools/claude-marketplace/, which runs .venv/bin/pyright-langserver. See docs/MCP_Y_SKILLS.md.
+pyright[nodejs]==1.1.414

@@ -1,18 +1,24 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "langchain-skills@langchain-skills": true,
+    "context7@claude-plugins-official": true,
+    "playwright@claude-plugins-official": true,
+    "deepeval@claude-plugins-official": true,
+    "pyright-venv@duia-local": true
+  },
   "extraKnownMarketplaces": {
     "langchain-skills": {
       "source": {
         "source": "github",
         "repo": "langchain-ai/langchain-skills"
       }
+    },
+    "duia-local": {
+      "source": {
+        "source": "directory",
+        "path": "./tools/claude-marketplace"
+      }
     }
-  },
-  "enabledPlugins": {
-    "langchain-skills@langchain-skills": true,
-    "context7@claude-plugins-official": true,
-    "playwright@claude-plugins-official": true,
-    "pyright-lsp@claude-plugins-official": true,
-    "deepeval@claude-plugins-official": true
   }
 }

@@ -58,13 +58,14 @@ def describe_violation(constraint: str, item: Item, ctx: RequestContext) -> str:
     return constraint
 
 
-# Editable from the admin page (src/admin/settings.py); these are the defaults.
 WEDDING_TIME_QUESTION = "¿El casamiento es de día o de noche? Con eso busco las prendas adecuadas."
+"""The default; editable from the admin page (src/admin/settings.py)."""
 NO_EVIDENCE_TEMPLATE = (
     "No encontré guías de estilo que cubran ese evento{event}, así que no tengo evidencia "
     "suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad "
     "tiene o a qué evento se parece (por ejemplo, un casamiento de noche)?"
 )
+"""The default; editable from the admin page (src/admin/settings.py)."""
 
 
 def clarify(missing: Sequence[str], wedding_pending: bool = False) -> str:
@@ -124,9 +125,12 @@ def recommendation(
     repeated: bool = False,
     alternative: bool = False,
 ) -> str:
+    """The reply for a recommendation, in Markdown.
+
+    The product list is one block; every other line is its own paragraph, so nothing after the
+    list is read as a continuation of its last item.
+    """
     total = sum(i.price for i in chosen)
-    # Markdown: the product list is one block; every other line is its own paragraph, so
-    # nothing after the list is read as a continuation of its last item.
     blocks = []
     if repeated:
         blocks.append("No encontré otra combinación que cumpla todo; esta sigue siendo la opción disponible.")

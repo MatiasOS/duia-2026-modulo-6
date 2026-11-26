@@ -27,12 +27,12 @@ Rules:
 4. Be brief: three or four sentences.
 """
 
-# The reply when there is nothing to ground on. It is an assistant reply, so it is Spanish.
 NO_EVIDENCE_REPLY = (
     "No encontré guías de estilo que cubran ese evento, así que no tengo evidencia "
     "suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad "
     "tiene o a qué evento se parece?"
 )
+"""The reply when there is nothing to ground on. It is an assistant reply, so it is Spanish."""
 
 
 def money(amount: int) -> str:

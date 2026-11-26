@@ -67,7 +67,14 @@ class OutfitAssistant:
         self.graph = TurnGraph(self)
 
     def load(self) -> None:
-        """(Re)read the data and the admin settings. Called at start and after an admin change."""
+        """(Re)read the data and the admin settings. Called at start and after an admin change.
+
+        Unless the admin page changed the retrieval settings, a larger catalog gets more sheets
+        per garment, about a fifth of the catalog: 8 candidates were tuned for the 12-jacket seed,
+        and the ranking needs more of them to find viable combinations. The LLM mode comes from
+        an explicit argument, then ``AGENT_LLM`` (``run.py --offline`` sets it), then the admin
+        page. The LLM client is kept while the model and its parameters stay the same.
+        """
         from src.admin import settings as admin_settings
         from src.agent import rules
 
@@ -83,15 +90,12 @@ class OutfitAssistant:
         self.retriever.facet_threshold = float(r["facet_threshold"])
         self.retriever.sheets_per_garment = int(r["sheets_per_garment"])
         if "retrieval" not in self.admin.changed_sections():
-            # 8 candidates were tuned for the 12-jacket seed; a larger catalog needs more of them
-            # for the ranking to find viable combinations (about a fifth of the catalog).
             products = self.stock_db.describe()["products"]
             self.retriever.sheets_per_garment = max(self.retriever.sheets_per_garment, -(-products // 5))
         self.retriever.guides_per_query = int(r["guides_per_query"])
         self.profiles = {u["id"]: u for u in _read_json(self.settings.data_dir / "profiles.json")["users"]}
         self.popularity = _read_json(self.settings.data_dir / "popularity.json")["units_sold"]
 
-        # The mode: an explicit argument, then AGENT_LLM (run.py --offline sets it), then the admin page.
         self.mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
         if self.mode not in LLM_MODES:
             raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {self.mode!r}")
@@ -100,7 +104,7 @@ class OutfitAssistant:
         key = (self.mode, self.llm_settings)
         if llm is None and self.mode != "off" and (self.mode == "on" or read_api_key()):
             if self._llm_key == key and self.llm is not None:
-                llm = self.llm  # same model and parameters: keep the client
+                llm = self.llm
             else:
                 try:
                     llm = build_llm(self.llm_settings)
@@ -142,31 +146,48 @@ class OutfitAssistant:
             "admin_overrides": self.admin.changed_sections(),
         }
 
-    # --- the contract -----------------------------------------------------------
-
     def new_state(self, user_id: Optional[str] = None) -> dict:
+        """The opaque state of a new conversation for ``user_id``.
+
+        Besides the contract's ``context``, it keeps:
+
+        * ``own_descriptions``: garment -> how the user described it;
+        * ``event_text``: the user's words for an event the catalog does not model;
+        * ``wedding_pending``: a wedding was named without its time of day;
+        * ``excluded_colors``: jacket colors the user rejected;
+        * ``optional_shirt``: "si alcanza una camisa";
+        * ``shown``: combinations already offered (lists of ids), for "otra opción";
+        * ``wants_shirt``: the user wants to buy a shirt too;
+        * ``wanted``: trousers/shoes the user wants to buy;
+        * ``pending``: what the last turn asked for, so a short reply ("M") answers it;
+        * ``details``: extras of the last turn for the UI (not part of the contract).
+        """
         return {
             "user_id": user_id,
             "context": RequestContext(),
-            "own_descriptions": {},   # garment -> how the user described it
-            "event_text": "",         # the user's words for an event the catalog does not model
-            "wedding_pending": False,  # a wedding was named without its time of day
-            "excluded_colors": [],    # jacket colors the user rejected
-            "optional_shirt": False,  # "si alcanza una camisa"
-            "shown": [],              # combinations already offered (lists of ids), for "otra opción"
-            "wants_shirt": False,     # the user wants to buy a shirt too
-            "wanted": {},             # trousers/shoes the user wants to buy
-            "pending": [],            # what the last turn asked for: a short reply ("M") answers it
+            "own_descriptions": {},
+            "event_text": "",
+            "wedding_pending": False,
+            "excluded_colors": [],
+            "optional_shirt": False,
+            "shown": [],
+            "wants_shirt": False,
+            "wanted": {},
+            "pending": [],
             "turn": 0,
             "last_reply": "",
-            "details": {},            # extras of the last turn for the UI (not part of the contract)
+            "details": {},
         }
 
     def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        """Run one turn of the graph on a copy of ``state``; return the new state and the trace.
+
+        Turns run one at a time: the vector store and the embedder are shared.
+        """
         state = copy.deepcopy(state)
         state["turn"] += 1
         turn = Turn(turn_id=state["turn"], user_input=message)
-        with self._lock:  # the vector store and the embedder are shared: one turn at a time
+        with self._lock:
             result = self.graph.run(state, message, turn)
         turn.total_duration_ms = sum(s.duration_ms for s in turn.stages)
         if turn.stages:

@@ -25,8 +25,12 @@ GUIDE = Context(
 class LiveGroqTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Build the generator and check its model.
+
+        The check fails with the available models if the configured one is gone.
+        """
         cls.generator = Generator()
-        cls.generator.check()  # fails with the available models if the configured one is gone
+        cls.generator.check()
 
     def test_the_answer_is_grounded_and_cites_the_guide(self):
         answer = self.generator.answer_with_context("¿Qué me pongo para un casamiento de noche en verano?", [GUIDE])
@@ -35,8 +39,11 @@ class LiveGroqTest(unittest.TestCase):
         self.assertGreater(answer.usage["output_tokens"], 0)
 
     def test_two_runs_at_temperature_zero_cite_the_same_sources(self):
-        # The wording is NOT guaranteed to repeat, even at temperature 0 (observed on Groq:
-        # same prompt, two different texts). What must hold is what the answer rests on.
+        """Two runs at temperature 0 cite the same sources.
+
+        The wording is NOT guaranteed to repeat, even at temperature 0 (observed on Groq: same
+        prompt, two different texts). What must hold is what the answer rests on.
+        """
         question = "¿Qué me pongo para un casamiento de noche en verano?"
         first = self.generator.answer_with_context(question, [GUIDE])
         second = self.generator.answer_with_context(question, [GUIDE])

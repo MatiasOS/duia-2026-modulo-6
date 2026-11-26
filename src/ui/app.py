@@ -5,6 +5,9 @@
 The page is a client of the API (``API_URL``, default http://localhost:8000): it
 never imports the agent, so what the page shows is exactly what the API returns.
 Labels are Spanish (the reader is the user); identifiers stay English.
+
+Opening a saved conversation and running a prepared one happen before the widgets
+exist, so they can set the profile selector.
 """
 from __future__ import annotations
 
@@ -49,8 +52,6 @@ def money(amount) -> str:
     return "$" + f"{int(amount):,}".replace(",", ".") if amount is not None else "—"
 
 
-# --- API --------------------------------------------------------------------------
-
 def api(method: str, path: str, **kwargs):
     response = requests.request(method, f"{API_URL}{path}", timeout=180, **kwargs)
     response.raise_for_status()
@@ -84,11 +85,12 @@ def wait_for_api(seconds: int = 120) -> bool:
 
 
 def start_session(user_id) -> None:
+    """Start a conversation for ``user_id``; the address (``?chat=``) restores it after a reload."""
     session = api("POST", "/sessions", json={"user_id": user_id})
     st.session_state.session_id = session["session_id"]
     st.session_state.user_id = user_id
     st.session_state.history = []
-    st.query_params["chat"] = session["session_id"]  # the address restores the conversation
+    st.query_params["chat"] = session["session_id"]
 
 
 def restore_session(session_id: str) -> bool:
@@ -127,8 +129,6 @@ def send(message: str) -> None:
     record = api("POST", f"/sessions/{st.session_state.session_id}/messages", json={"message": message})
     st.session_state.history.append(record)
 
-
-# --- rendering --------------------------------------------------------------------
 
 def render_context(context: dict) -> None:
     rows = []
@@ -260,8 +260,6 @@ def render_turn(record: dict) -> None:
                 st.caption("Uso del LLM: " + ", ".join(f"{k}={v}" for k, v in turn["usage"].items()))
 
 
-# --- page -------------------------------------------------------------------------
-
 st.set_page_config(page_title="Asistente de vestuario", page_icon="🤵", layout="wide",
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 if not wait_for_api(5):
@@ -285,12 +283,10 @@ if "session_id" not in st.session_state and st.query_params.get("chat"):
 if "profile" not in st.session_state:
     st.session_state.profile = "U-2041" if "U-2041" in profiles else NEW_USER
 
-# Opening a saved conversation also runs before the widgets exist (it sets the profile selector).
 to_open = st.session_state.pop("open_session", None)
 if to_open is not None and not restore_session(to_open):
     st.warning("No pude abrir esa conversación.")
 
-# A prepared conversation runs before the widgets exist, so it can set the profile selector.
 pending = st.session_state.pop("pending_scenario", None)
 if pending is not None:
     st.session_state.profile = pending["user_id"] or NEW_USER

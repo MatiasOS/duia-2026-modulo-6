@@ -22,7 +22,10 @@ CTX = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50
 
 class RankingTest(unittest.TestCase):
     def test_a_sold_out_first_candidate_gives_way_to_an_alternative(self):
-        # The example of the assignment: the closest jacket is sold out in the user's size.
+        """A sold-out first candidate gives way to an alternative.
+
+        This is the example of the assignment: the closest jacket is sold out in the user's size.
+        """
         items = [jacket("A", 200000, stock=0, semantic=0.9), jacket("B", 190000, semantic=0.6)]
         result = rank(items, CTX, None, {"A": 10, "B": 1})
         self.assertEqual(result.rankings.semantic[0], "A")
@@ -47,11 +50,15 @@ class RankingTest(unittest.TestCase):
         self.assertEqual(rank(items, CTX, user, {}).chosen[0].id, "BLUE")
 
     def test_the_most_negotiable_blocking_constraint_is_named(self):
+        """The most negotiable blocking constraint is named.
+
+        Relaxing the season would also work, but the budget is more negotiable, so it is the one named.
+        """
         ctx = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 56}, budget=120000)
         items = [jacket("SUMMER", 134000), jacket("WINTER", 112000, season="winter")]
         blocked_by, options, partners = blocking_constraint(items, ["SUMMER", "WINTER"], ctx)
         self.assertEqual(partners, [])
-        self.assertEqual(blocked_by, "budget")  # relaxing the season would also work; budget is more negotiable
+        self.assertEqual(blocked_by, "budget")
         self.assertEqual([[i.id for i in combo] for combo in options], [["SUMMER"]])
 
     def test_without_a_single_relaxation_the_most_broken_constraint_is_named(self):

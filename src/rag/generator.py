@@ -25,8 +25,8 @@ from eval.contract import Context
 from src.rag.config import LLMSettings, load_llm_settings, read_api_key
 from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION, build_messages
 
-# Source ids look like SAC-0388, CAM-1102 and GUIA-07.
 SOURCE_ID = re.compile(r"\b[A-Z]{2,}-\d+\b")
+"""Source ids look like SAC-0388, CAM-1102 and GUIA-07."""
 
 
 class LLMConfigurationError(RuntimeError):
@@ -44,8 +44,8 @@ class Answer:
     model: str
     temperature: float
     prompt_version: str = PROMPT_VERSION
-    # Same keys as Turn.usage (input_tokens, output_tokens) plus the retries made.
     usage: dict = field(default_factory=dict)
+    """Same keys as ``Turn.usage`` (input_tokens, output_tokens) plus the retries made."""
 
     def meta(self) -> dict:
         """What to record in ``CaseTrace.meta``: the model, the temperature and the prompt version."""
@@ -70,7 +70,13 @@ def check_model_available(client: Any, model: str) -> None:
 
 
 def build_llm(settings: LLMSettings) -> Any:
-    """A ``ChatGroq`` for ``settings``. Needs ``GROQ_API_KEY`` and a model Groq still serves."""
+    """A ``ChatGroq`` for ``settings``. Needs ``GROQ_API_KEY`` and a model Groq still serves.
+
+    The client does not retry (``max_retries=0``): the retries on a 429 are made by
+    ``Generator``, which waits long enough. Qwen3 reasons before answering; ``"hidden"``
+    keeps the reasoning out of the answer text (and out of the structured output), as the
+    Codex version of the agent did.
+    """
     api_key = read_api_key()
     if not api_key:
         raise LLMConfigurationError("GROQ_API_KEY is not set: put it in .env (see .env.example) or in the environment")
@@ -78,11 +84,8 @@ def build_llm(settings: LLMSettings) -> Any:
     from langchain_groq import ChatGroq
 
     check_model_available(Groq(api_key=api_key), settings.model)
-    # max_retries=0: the retries on a 429 are made by Generator, which waits long enough.
     options = {}
     if settings.model.startswith("qwen/"):
-        # Qwen3 reasons before answering; "hidden" keeps the reasoning out of the answer text
-        # (and out of the structured output), as the Codex version of the agent did.
         options["reasoning_format"] = "hidden"
     return ChatGroq(
         model=settings.model,

@@ -1,9 +1,10 @@
 """The assistant end to end: storage built in a temp dir with the real embedding model.
 
-Skipped when the libraries or the model are missing. The conversations are the
-demo scenarios (``src/api/scenarios.py``), checked against the contract
-invariants; the benchmark itself (``eval/run_benchmark.py``) checks them against
-the evaluator's ground truth, which ``src/`` never reads.
+Skipped when the libraries are missing or the model cannot be loaded (for
+example, offline on the first run). The conversations are the demo scenarios
+(``src/api/scenarios.py``), checked against the contract invariants; the
+benchmark itself (``eval/run_benchmark.py``) checks them against the evaluator's
+ground truth, which ``src/`` never reads.
 """
 import tempfile
 import unittest
@@ -79,7 +80,7 @@ class AssistantTest(unittest.TestCase):
         index = CorpusIndex(settings.chroma_dir, settings.embedding_model)
         try:
             index.rebuild(documents_from_seed(seed_data.load_products(data_dir), seed_data.load_guides(data_dir)))
-        except Exception as error:  # offline on the first run
+        except Exception as error:
             raise unittest.SkipTest(f"embedding model not available: {error}")
         index.close()
         cls.settings = settings
@@ -120,17 +121,27 @@ class AssistantTest(unittest.TestCase):
         self.assertIn("Lo que ya tenés", final.response)
 
     def test_a_recommendation_offers_several_options_with_different_jackets(self):
+        """A recommendation offers several options with different jackets.
+
+        The other options are listed in the response; the contract's ``recommendation`` keeps the
+        first one, SAC-0388.
+        """
         _, turns = self.converse(self.offline, SCENARIOS[0])
         final = turns[-1]
         self.assertIn("**Otras opciones**", final.response)
         self.assertIn("Opción 2", final.response)
-        self.assertEqual(final.recommendation.products[0].id, "SAC-0388")  # the contract keeps the first
+        self.assertEqual(final.recommendation.products[0].id, "SAC-0388")
 
     def test_another_option_changes_the_jacket_and_a_rejected_color_is_avoided(self):
+        """Another option changes the jacket and a rejected color is avoided.
+
+        It sets ``ranking.OPTIONS_COUNT`` to 1: one option per turn, as before the replies offered
+        several.
+        """
         from src.agent import ranking
 
         scenario = next(s for s in SCENARIOS if s["id"] == "alternative")
-        previous, ranking.OPTIONS_COUNT = ranking.OPTIONS_COUNT, 1  # one option per turn, as before
+        previous, ranking.OPTIONS_COUNT = ranking.OPTIONS_COUNT, 1
         try:
             _, turns = self.converse(self.offline, scenario)
         finally:

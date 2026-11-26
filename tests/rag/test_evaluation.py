@@ -11,7 +11,10 @@ def ranking(*ids):
 
 class EvaluateRetrievalTest(unittest.TestCase):
     def test_recall_and_mrr_over_known_positions(self):
-        # query a: correct source first; b: second; c: absent from the top 3
+        """Recall@k and MRR over known positions.
+
+        Query a has its correct source first, b second, and c not in the top 3.
+        """
         rankings = {"a": ranking("G1", "G2", "G3"), "b": ranking("G9", "G2", "G3"), "c": ranking("G5", "G6", "G7")}
         metrics = evaluate_retrieval(lambda q, k: rankings[q][:k], ["a", "b", "c"], ["G1", "G2", "G4"], k=3)
         self.assertAlmostEqual(metrics["recall@k"], 2 / 3)

@@ -13,7 +13,11 @@ from eval.contract import Assistant, CaseTrace
 
 
 def run_case(assistant: Assistant, case: dict) -> CaseTrace:
-    """Feed ``case["input"]`` to the assistant and collect one Turn per message."""
+    """Feed ``case["input"]`` to the assistant and collect one Turn per message.
+
+    The trace's ``meta`` carries the run metadata (model, temperature, prompt version)
+    when the assistant reports it through ``describe()``.
+    """
     case_input = case["input"]
     state = assistant.new_state(case_input.get("user_id"))
     turns = []
@@ -22,7 +26,6 @@ def run_case(assistant: Assistant, case: dict) -> CaseTrace:
         state, turn = assistant.run_turn(state, message)
         turn.measured_duration_ms = (time.perf_counter() - start) * 1000
         turns.append(turn)
-    # Run metadata (model, temperature, prompt version) when the assistant reports it.
     describe = getattr(assistant, "describe", None)
     meta = dict(describe()) if callable(describe) else {}
     return CaseTrace(case_id=case["id"], turns=turns, meta=meta)

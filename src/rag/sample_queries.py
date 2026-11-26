@@ -9,7 +9,6 @@ magnitude, not a distribution (the Chroma notebook says the same of its Recall@3
 """
 from __future__ import annotations
 
-# (query, id of the correct guide). The guides are searched with kind="guide".
 GUIDE_QUERIES = [
     ("¿Qué me pongo para un casamiento de noche?", "GUIA-07"),
     ("Voy de invitado a una boda nocturna, ¿saco claro u oscuro?", "GUIA-07"),
@@ -24,9 +23,8 @@ GUIDE_QUERIES = [
     ("Cóctel después de la oficina: ¿saco con o sin corbata?", "GUIA-15"),
     ("Quiero ir cómodo un sábado, ¿qué camisa uso?", "GUIA-18"),
 ]
+"""(query, id of the correct guide). The guides are searched with ``kind="guide"``."""
 
-# (query, id of the correct sheet, garment type). The sheets are searched with kind="sheet"
-# and the garment as a filter, which is how the retriever searches them.
 SHEET_QUERIES = [
     ("saco de terciopelo para invierno", "SAC-0602", "jacket"),
     ("saco de lana gris oscuro abrigado", "SAC-0187", "jacket"),
@@ -39,9 +37,12 @@ SHEET_QUERIES = [
     ("camisa con estampa tropical para la playa", "CAM-1210", "shirt"),
     ("camisa de manga corta para la oficina en verano", "CAM-1240", "shirt"),
 ]
+"""(query, id of the correct sheet, garment type).
 
-# Events the guides clearly cover and events they clearly do not, to place the evidence
-# threshold (the event alone is searched among the guides: see evidence.py).
+The sheets are searched with ``kind="sheet"`` and the garment as a filter, which is how the
+retriever searches them.
+"""
+
 COVERED_EVENTS = [
     "casamiento de noche",
     "boda de noche",
@@ -49,6 +50,10 @@ COVERED_EVENTS = [
     "evento de día al aire libre",
     "salida casual de fin de semana",
 ]
+"""Events the guides clearly cover, to place the evidence threshold.
+
+The event alone is searched among the guides: see evidence.py.
+"""
 UNCOVERED_EVENTS = [
     "funeral",
     "fiesta de egresados en un salón",
@@ -58,13 +63,18 @@ UNCOVERED_EVENTS = [
     "bautismo en una iglesia",
     "carrera de maratón",
 ]
+"""Events the guides clearly do not cover, to place the evidence threshold."""
 
-# Events where the similarity misleads: (phrase, what is true of the corpus). They are
-# measured and reported in docs/RAG.md, not asserted, because no threshold gets them all.
 BORDERLINE_EVENTS = [
-    ("cóctel después de la oficina", "covered"),      # GUIA-15 exists, but the short phrase lands on GUIA-01
+    ("cóctel después de la oficina", "covered"),
     ("cóctel o after office", "covered"),
-    ("casamiento de día en el campo", "uncovered"),   # scores high against GUIA-07 (night wedding)
+    ("casamiento de día en el campo", "uncovered"),
     ("boda civil por la mañana", "uncovered"),
     ("cena de trabajo formal", "uncovered"),
 ]
+"""Events where the similarity misleads: (phrase, what is true of the corpus).
+
+They are measured and reported in docs/RAG.md, not asserted, because no threshold gets them all.
+"cóctel después de la oficina" is covered by GUIA-15, but the short phrase lands on GUIA-01;
+"casamiento de día en el campo" is not covered, but scores high against GUIA-07 (night wedding).
+"""

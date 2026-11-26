@@ -3,8 +3,9 @@
 They are slower than the rest: the first run downloads the model from Hugging
 Face (the next ones use the local cache). They are skipped when the libraries
 are missing or the model cannot be loaded (for example, offline on the first
-run). The queries are ours, written for this check; they are not the benchmark
-cases (``eval/fixtures/`` is the evaluation's ground truth).
+run, or with a broken cache). The queries are ours, written for this check;
+they are not the benchmark cases (``eval/fixtures/`` is the evaluation's
+ground truth).
 """
 import tempfile
 import unittest
@@ -28,7 +29,7 @@ class RealEmbeddingsTest(unittest.TestCase):
         cls.embedder = SentenceTransformerEmbedder(DEFAULT_EMBEDDING_MODEL)
         try:
             cls.dimensions = len(cls.embedder(["probe"])[0])
-        except Exception as error:  # offline on the first run, or a broken cache
+        except Exception as error:
             raise unittest.SkipTest(f"embedding model not available: {error}")
         cls._tmp = tempfile.TemporaryDirectory()
         data_dir = ROOT / "data"

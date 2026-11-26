@@ -20,7 +20,8 @@ class SettingsTest(unittest.TestCase):
         self.store = SettingsStore(Path(self._tmp.name) / "admin_settings.json")
 
     def tearDown(self):
-        admin_settings.apply(admin_settings.defaults())  # leave the modules as the code wrote them
+        """Reapply the code defaults, so the modules are left as the code wrote them."""
+        admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
 
     def test_without_changes_the_code_values_apply(self):

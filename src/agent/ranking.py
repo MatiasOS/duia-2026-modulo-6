@@ -24,33 +24,43 @@ from eval.contract import CONSTRAINTS, Candidate, RequestContext, Rankings
 
 PRIMARY_GARMENT = "jacket"
 
-# Hybrid weights (ADR-0005). Without history the profile weight goes to the request.
 WEIGHTS_WITH_HISTORY = {"context": 0.6, "profile": 0.24, "popularity": 0.16}
+"""Hybrid weights for a user with history (ADR-0005)."""
 WEIGHTS_NEW_USER = {"context": 0.75, "profile": 0.0, "popularity": 0.25}
+"""Hybrid weights without history (ADR-0005): the profile weight goes to the request."""
 
-# Which blocking constraint to name first: the most negotiable one (ADR-0005).
 NEGOTIABILITY_DEFAULT = ("budget", "color", "season", "size", "occasion")
-NEGOTIABILITY = NEGOTIABILITY_DEFAULT  # editable from the admin page (src/admin/settings.py)
+"""Which blocking constraint to name first: the most negotiable one (ADR-0005)."""
+NEGOTIABILITY = NEGOTIABILITY_DEFAULT
+"""The order in use, editable from the admin page (src/admin/settings.py)."""
 
 JACKETS_CAP = 12
 COMPLEMENTS_CAP = 6
 
-# How many combinations a recommendation offers (the first is the recommendation itself).
-OPTIONS_COUNT = 3  # editable from the admin page
+OPTIONS_COUNT = 3
+"""How many combinations a recommendation offers (the first is the recommendation itself).
 
-# Events the catalog vouches for, and the product flag that does it.
+Editable from the admin page.
+"""
+
 FLAG_BY_EVENT = {"night_wedding": "fits_night_wedding"}
+"""Events the catalog vouches for, and the product flag that does it."""
 
 
 @dataclass
 class Item:
     """A retrieved product with what the stock tool and the base say about it."""
 
-    facts: dict            # StockDB.product(): id, type, name, color_name, price, fits_night_wedding, season
-    size: object           # the size checked (the user's size for its garment)
-    stock: int             # check_stock result
-    price: int             # check_stock result
-    semantic: float = 0.0  # retrieval similarity
+    facts: dict
+    """``StockDB.product()``: id, type, name, color_name, price, fits_night_wedding, season."""
+    size: object
+    """The size checked (the user's size for its garment)."""
+    stock: int
+    """``check_stock`` result."""
+    price: int
+    """``check_stock`` result."""
+    semantic: float = 0.0
+    """Retrieval similarity."""
 
     @property
     def id(self) -> str:
@@ -65,23 +75,34 @@ class Item:
 class RankingResult:
     candidates: list[Candidate]
     rankings: Rankings
-    chosen: list[Item] = field(default_factory=list)       # the combination to offer (empty: none viable)
-    blocked_by: Optional[str] = None                        # when nothing is viable
-    relaxed_options: list[tuple[Item, ...]] = field(default_factory=list)  # viable without blocked_by
-    also_blocking: list[str] = field(default_factory=list)  # when one relaxation is not enough: the others
-    dropped: list[str] = field(default_factory=list)        # optional garments left out to fit the budget
-    repeated: bool = False                                   # another option was asked and there is none
-    options: list[list[Item]] = field(default_factory=list)  # chosen first, then other viable combinations
+    chosen: list[Item] = field(default_factory=list)
+    """The combination to offer (empty: none viable)."""
+    blocked_by: Optional[str] = None
+    """The constraint to name, when nothing is viable."""
+    relaxed_options: list[tuple[Item, ...]] = field(default_factory=list)
+    """The combinations viable without ``blocked_by``."""
+    also_blocking: list[str] = field(default_factory=list)
+    """When one relaxation is not enough: the others."""
+    dropped: list[str] = field(default_factory=list)
+    """Optional garments left out to fit the budget."""
+    repeated: bool = False
+    """Another option was asked and there is none."""
+    options: list[list[Item]] = field(default_factory=list)
+    """``chosen`` first, then other viable combinations."""
 
 
 @dataclass
 class Preferences:
     """What the user said beyond the contract's context: it shapes the choice, not the slots."""
 
-    excluded_colors: tuple = ()      # jacket colors rejected
-    optional: tuple = ()             # garments that can be dropped to fit the budget ("si alcanza")
-    shown: tuple = ()                # combinations already offered (tuples of ids)
-    alternative: bool = False        # the user asked for another combination
+    excluded_colors: tuple = ()
+    """Jacket colors rejected."""
+    optional: tuple = ()
+    """Garments that can be dropped to fit the budget ("si alcanza")."""
+    shown: tuple = ()
+    """Combinations already offered (tuples of ids)."""
+    alternative: bool = False
+    """The user asked for another combination."""
     focus: Optional[str] = None
     locked: dict[str, str] = field(default_factory=dict)
     scoped_colors: dict[str, str] = field(default_factory=dict)
@@ -90,7 +111,12 @@ class Preferences:
 
 def violations(item: Item, ctx: RequestContext, ignore: frozenset = frozenset(),
                excluded_colors: tuple = (), scoped_colors: Optional[dict[str, str]] = None) -> list[str]:
-    """Constraints (in CONSTRAINTS order) the product violates on its own."""
+    """Constraints (in CONSTRAINTS order) the product violates on its own.
+
+    For an event without a catalog flag, the product fits when its ``occasions`` include the
+    one the user named (the stock stage marks it as ``fits_occasion``). A catalog without
+    occasions fits none.
+    """
     found = set()
     primary = item.type == next(iter(requested_types(ctx)), None)
     if primary and item.facts["color_name"] in excluded_colors:
@@ -104,8 +130,6 @@ def violations(item: Item, ctx: RequestContext, ignore: frozenset = frozenset(),
         found.add("color")
     if ctx.event is not None:
         flag = FLAG_BY_EVENT.get(ctx.event)
-        # Another event: the product fits when its ``occasions`` include the one the user named
-        # (the stock stage marks it as ``fits_occasion``). A catalog without occasions fits none.
         fits = item.facts.get(flag, False) if flag else item.facts.get("fits_occasion", False)
         if not fits:
             found.add("occasion")
@@ -115,12 +139,15 @@ def violations(item: Item, ctx: RequestContext, ignore: frozenset = frozenset(),
 
 
 def profile_score(item: Item, ctx: RequestContext, user: Optional[dict]) -> Optional[float]:
-    """How the product matches the user's history: price range and usual colors."""
+    """How the product matches the user's history: price range and usual colors.
+
+    A color said in the chat overrides the profile's colors.
+    """
     if user is None:
         return None
     lowest, highest = user["price_range"]
     parts = [1.0 if lowest <= item.price <= highest else 0.0]
-    if not ctx.color:  # a color said in the chat overrides the profile's colors
+    if not ctx.color:
         parts.append(1.0 if item.facts["color_name"] in user["colors"] else 0.0)
     return sum(parts) / len(parts)
 
@@ -230,6 +257,11 @@ def pick_options(combos: list, count: int, focus: Optional[str] = None) -> list[
 
 def rank(items: list[Item], ctx: RequestContext, user: Optional[dict], popularity: dict,
          prefs: Optional[Preferences] = None) -> RankingResult:
+    """Score the candidates, order them three ways and pick the combinations to offer.
+
+    When nothing is viable, the optional garments ("y si alcanza una camisa") are dropped
+    before giving up.
+    """
     prefs = prefs or Preferences()
     excluded = tuple(prefs.excluded_colors)
     garments = requested_types(ctx)
@@ -248,7 +280,6 @@ def rank(items: list[Item], ctx: RequestContext, user: Optional[dict], popularit
                           scoped_colors=prefs.scoped_colors)
     dropped: list[str] = []
     if not viable:
-        # "y si alcanza una camisa": drop the optional garments before giving up.
         kept = [g for g in garments if g not in prefs.optional or g in prefs.locked]
         if kept != garments:
             viable = combinations(items, rankings.hybrid, ctx, excluded_colors=excluded, garments=kept,

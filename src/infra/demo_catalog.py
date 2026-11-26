@@ -24,7 +24,6 @@ from src.infra.config import ROOT
 OUT = ROOT / "data" / "full"
 SEED = 2026
 
-# color key -> (name in the product, catalog color_name, hex, is it a dark/formal color?)
 COLORS = {
     "black": ("negro", "negro", "#111114", True),
     "navy": ("azul marino", "azul", "#1C2841", True),
@@ -46,8 +45,8 @@ COLORS = {
     "print": ("estampado tropical", "estampado", "#4F8A5B", False),
     "check": ("a cuadros", "cuadros", "#7A3B3B", False),
 }
+"""Color key -> (name in the product, catalog color_name, hex, is it a dark/formal color?)."""
 
-# fabric key -> (name, season, base price, formal?, description of the fabric)
 JACKET_FABRICS = {
     "linen": ("lino", "summer", 175000, False, "Lino liviano y fresco para días de calor"),
     "linen_blend": ("mezcla lino", "summer", 189000, True, "Mezcla de lino y lana fría que se arruga menos"),
@@ -60,8 +59,8 @@ JACKET_FABRICS = {
     "corduroy": ("pana", "winter", 158000, False, "Pana de canutillo, informal y abrigada"),
     "velvet": ("terciopelo", "winter", 259000, True, "Terciopelo de brillo suave para fiestas de invierno"),
 }
+"""Fabric key -> (name, season, base price, formal?, description of the fabric)."""
 
-# (fabric, color) pairs, chosen so every color appears in fabrics where it is plausible.
 JACKET_MODELS = [
     ("tropical", "black"), ("wool", "black"), ("linen_blend", "black"), ("velvet", "black"),
     ("tropical", "navy"), ("linen_blend", "navy"), ("wool", "navy"), ("linen", "navy"), ("flannel", "navy"),
@@ -79,6 +78,7 @@ JACKET_MODELS = [
     ("linen", "ivory"), ("cotton", "ivory"), ("linen", "white"),
     ("linen", "sky"), ("seersucker", "sky"), ("cotton", "sky"),
 ]
+"""(fabric, color) pairs, chosen so every color appears in fabrics where it is plausible."""
 
 SHIRT_FABRICS = {
     "poplin": ("poplín", "summer", 52000, True, "Poplín de algodón, liso y de cuello firme"),
@@ -100,7 +100,6 @@ SHIRT_MODELS = [
     ("flannel", "check"), ("flannel", "burgundy"), ("flannel", "olive"),
 ]
 
-# Free Pexels photos (pexels.com/license), by garment and color group; all checked with HTTP HEAD.
 PHOTOS = {
     "jacket": {
         "black": [3848681, 5689163, 653429, 18323729, 11600280],
@@ -139,6 +138,7 @@ PHOTOS = {
         "beige": [8422384],
     },
 }
+"""Free Pexels photos (pexels.com/license), by garment and color group; all checked with HTTP HEAD."""
 PHOTO_GROUP = {
     "jacket": {"black": "black", "navy": "blue", "midnight": "blue", "royal": "light_blue", "charcoal": "grey",
                "grey": "grey", "light_grey": "grey", "bottle": "green", "olive": "green", "burgundy": "burgundy",
@@ -148,7 +148,6 @@ PHOTO_GROUP = {
               "beige": "beige", "print": "print", "check": "check", "burgundy": "check", "olive": "check"},
 }
 
-# Trousers: fabric key -> (name, season, base price, dress?, description)
 TROUSERS_FABRICS = {
     "dress_wool": ("de vestir en lana fría", "all", 89000, True, "Lana fría de caída recta, con raya"),
     "tropical": ("de vestir tropical", "summer", 84000, True, "Lana tropical liviana para el verano"),
@@ -159,6 +158,7 @@ TROUSERS_FABRICS = {
     "corduroy": ("de pana", "winter", 66000, False, "Pana de canutillo, informal"),
     "tuxedo": ("de smoking con banda de raso", "all", 119000, True, "Pantalón de smoking con banda lateral de raso"),
 }
+"""Trousers: fabric key -> (name, season, base price, dress?, description)."""
 TROUSERS_MODELS = [
     ("dress_wool", "black"), ("dress_wool", "charcoal"), ("dress_wool", "grey"), ("dress_wool", "navy"),
     ("tropical", "black"), ("tropical", "charcoal"), ("tropical", "navy"), ("tropical", "light_grey"),
@@ -168,7 +168,6 @@ TROUSERS_MODELS = [
     ("flannel", "grey"), ("flannel", "charcoal"), ("corduroy", "brown"), ("corduroy", "olive"),
     ("tuxedo", "black"), ("tuxedo", "midnight"),
 ]
-# Shoes: style key -> (name, season, base price, formal?, description)
 SHOE_STYLES = {
     "oxford": ("Zapatos Oxford", "all", 129000, True, "Oxford de cuero con cordones, el zapato más formal"),
     "derby": ("Zapatos Derby", "all", 115000, True, "Derby de cuero con cordones, formal y cómodo"),
@@ -180,6 +179,7 @@ SHOE_STYLES = {
     "chelsea": ("Botas Chelsea", "winter", 135000, False, "Bota Chelsea con elásticos, para el invierno"),
     "sneaker": ("Zapatillas urbanas de cuero", "all", 99000, False, "Zapatillas de cuero lisas, solo para lo informal"),
 }
+"""Shoes: style key -> (name, season, base price, formal?, description)."""
 SHOE_MODELS = [
     ("oxford", "black"), ("oxford", "brown"), ("oxford", "burgundy"), ("derby", "black"), ("derby", "brown"),
     ("patent", "black"), ("monk", "black"), ("monk", "brown"), ("loafer", "black"), ("loafer", "brown"),
@@ -189,9 +189,9 @@ SHOE_MODELS = [
 ]
 SHOE_PHOTO = {"sneaker": "sneakers", "boat": "boat", "chelsea": "boots"}
 
-# The shirt is feminine in Spanish: "camisa blanca", "camisa estampada".
 FEMININE = dict([("negro", "negra"), ("blanco", "blanca"), ("estampado tropical", "estampada tropical"),
                  ("blanco roto", "blanca rota")])
+"""The shirt is feminine in Spanish: "camisa blanca", "camisa estampada"."""
 
 JACKET_SIZES = ["44", "46", "48", "50", "52", "54", "56", "58"]
 SHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"]
@@ -357,18 +357,20 @@ def _variants(models, make, rng, count, suffixes):
 
 
 def build(out: Path = OUT) -> dict:
+    """Write the installation catalog to ``out`` and return it: 50 products of each garment.
+
+    The jackets are 44 models (seven winter repeats are dropped so the light day jackets stay)
+    plus 6 tuxedos.
+    """
     rng = random.Random(SEED)
     jackets, n = [], 1
     for fabric_key, color_key in JACKET_MODELS:
         jackets.append(jacket(n, fabric_key, color_key, rng))
         n += 1
-    # Tuxedos and more black jackets, then repeat the dark formal models in other cuts until 100 jackets.
     for fabric_key, color_key in [("tropical", "black"), ("wool", "black"), ("tropical", "midnight"),
                                   ("wool", "midnight"), ("velvet", "black"), ("velvet", "burgundy")]:
         jackets.append(jacket(n, fabric_key, color_key, rng, tuxedo=True))
         n += 1
-    # 50 of each garment: the 44 jacket models minus a few repeats, plus the 6 tuxedos.
-    # Drop seven winter repeats so the light day jackets stay: 44 models + 6 tuxedos.
     dropped = {("flannel", "navy"), ("wool", "midnight"), ("flannel", "charcoal"), ("wool", "grey"),
                ("tweed", "olive"), ("flannel", "brown"), ("cotton", "olive")}
     keep = [j for j, model in zip(jackets, JACKET_MODELS) if model not in dropped]

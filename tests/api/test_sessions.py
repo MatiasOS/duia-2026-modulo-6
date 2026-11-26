@@ -45,8 +45,12 @@ class SessionStoreTest(unittest.TestCase):
         self.assertEqual(self.store.history(b)["turns"], [])
 
     def test_the_list_shows_conversations_newest_first_titled_by_their_first_message(self):
+        """The list shows conversations newest first, titled by their first message.
+
+        A conversation without turns is empty and not listed.
+        """
         older, newer = self.store.create(None, new_state()), self.store.create("U-2041", new_state("U-2041"))
-        self.store.create(None, new_state())  # empty: not listed
+        self.store.create(None, new_state())
         self.store.run_turn(older, step("primer pedido"))
         self.store.run_turn(newer, step("segundo pedido"))
         listed = self.store.list()
@@ -61,7 +65,7 @@ class SessionStoreTest(unittest.TestCase):
         session = self.store.create(None, new_state())
 
         def racing(state):
-            # Another tab advances the same conversation while this turn runs.
+            """Another tab advances the same conversation while this turn runs."""
             other = SessionStore(self.path)
             with other._connect() as db:
                 db.execute("UPDATE sessions SET state = ? WHERE id = ?", ('{"changed": 1}', session))

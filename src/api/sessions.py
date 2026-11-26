@@ -120,7 +120,8 @@ class SessionStore:
     def list(self, limit: int = 50) -> list[dict]:
         """Recent conversations, newest first, for the page's sidebar.
 
-        The title is the first message, so the user recognizes the conversation.
+        The title is the first message, so the user recognizes the conversation. An empty
+        conversation is not listed.
         """
         with closing(self._connect()) as db:
             rows = db.execute(
@@ -133,7 +134,7 @@ class SessionStore:
         conversations = []
         for session_id, user_id, updated_at, turns, first in rows:
             if not turns:
-                continue  # an empty conversation is not worth listing
+                continue
             title = json.loads(first)["turn"]["user_input"] if first else ""
             conversations.append({"session_id": session_id, "user_id": user_id, "updated_at": updated_at,
                                   "turns": turns, "title": title})

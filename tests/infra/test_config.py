@@ -9,7 +9,7 @@ from src.infra import config
 
 class LoadSettings(unittest.TestCase):
     def _load(self, **env):
-        # Ignore any .env on the machine so the tests do not depend on it.
+        """Load the settings, ignoring any .env on the machine so the tests do not depend on it."""
         with mock.patch.object(config, "_load_dotenv"), mock.patch.dict(os.environ, env):
             for name in ("STORAGE_DIR", "EMBEDDING_MODEL"):
                 if name not in env:

@@ -9,17 +9,20 @@ from eval import oracle
 from eval.contract import CONSTRAINTS, DECISIONS, EVENTS, GARMENTS, SEASONS, SLOTS
 from eval.tests.doubles import cases, seed
 
-# Every key of ``expected`` is read by a check, a metric or an adapter.
 COMMON_KEYS = {"decisions", "expected_tools", "reference_answer", "note"}
+"""Keys any ``expected`` may have. Every key of ``expected`` is read by a check, a metric
+or an adapter.
+"""
 KEYS_BY_DECISION = {
     "recommend": {"products", "total", "acceptable", "citations", "relevant_contexts", "relevance"},
     "ask_change": {"acceptable_constraints", "preferred_constraint", "relevant_contexts", "relevance"},
     "clarify": {"missing"},
     "no_evidence": set(),
 }
+"""Further keys an ``expected`` may have, by its final decision."""
 
-# How each garment is named in the (Spanish) user messages.
 GARMENT_IN_MESSAGES = {"trousers": "pantalón", "shoes": "zapatos", "jacket": "saco", "shirt": "camisa"}
+"""How each garment is named in the (Spanish) user messages."""
 
 
 class Schema(unittest.TestCase):

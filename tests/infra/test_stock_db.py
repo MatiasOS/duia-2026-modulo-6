@@ -87,8 +87,12 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(stock_db.describe()["products"], len(self.products))
 
     def test_a_failed_build_keeps_the_previous_base(self):
+        """A failed build keeps the previous base.
+
+        The second build gets a product with missing fields.
+        """
         build_stock_db(self.db_path, self.products)
-        broken = [{"id": "SAC-0001"}]  # missing fields
+        broken = [{"id": "SAC-0001"}]
         with self.assertRaises(KeyError):
             build_stock_db(self.db_path, broken)
         self.assertEqual([p.name for p in self.db_path.parent.iterdir()], ["outfit.db"])

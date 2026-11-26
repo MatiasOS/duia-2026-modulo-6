@@ -23,25 +23,33 @@ from eval.contract import Context, RequestContext
 from src.infra.corpus_index import CorpusIndex
 from src.rag.evidence import EVIDENCE_THRESHOLD, has_evidence
 
-# The garment the assistant is asked to find; the rankings are over its candidates.
 PRIMARY_GARMENT = "jacket"
+"""The garment the assistant is asked to find; the rankings are over its candidates."""
 
-# How many sources each search brings back. 12 of the 17 sheets are jackets: 8
-# leaves the ranking enough candidates to find a viable one (recall) without
-# handing the LLM the whole catalog (precision). See docs/RAG.md.
 SHEETS_PER_GARMENT = 8
+"""How many sheets each search brings back.
+
+12 of the 17 sheets are jackets: 8 leaves the ranking enough candidates to find a viable one
+(recall) without handing the LLM the whole catalog (precision). See docs/RAG.md.
+"""
 GUIDES_PER_QUERY = 3
+"""How many guides each search brings back."""
 
-# Multi-query retrieval of guides: one short question per facet of the request (the
-# event, the season, each garment the user already has). The whole request as one
-# query is dominated by its longest part and misses the season and color guides;
-# a question per facet finds them (docs/RAG.md, "Guías por faceta"). The closest
-# guide of a facet counts only above this cosine similarity.
 FACET_THRESHOLD = 0.5
+"""The cosine similarity above which the closest guide of a facet counts.
 
-# Spanish vocabulary: the users and the corpus are in Spanish. These are values the
-# query is written with, not names (the keys are the contract's English vocabulary).
+Guides are retrieved with multiple queries: one short question per facet of the request (the
+event, the season, each garment the user already has). The whole request as one query is
+dominated by its longest part and misses the season and color guides; a question per facet
+finds them (docs/RAG.md, "Guías por faceta").
+"""
+
 EVENT_TEXT = {"night_wedding": "casamiento de noche"}
+"""Spanish vocabulary, here and in the constants below: the users and the corpus are in Spanish.
+
+These are values the query is written with, not names (the keys are the contract's English
+vocabulary).
+"""
 SEASON_WORD = {"summer": "verano", "winter": "invierno"}
 GARMENT_WORD = {"jacket": "saco", "shirt": "camisa", "trousers": "pantalón", "shoes": "zapatos"}
 SEASON_QUESTION = "qué telas usar en {season}"
@@ -52,13 +60,15 @@ OWN_GARMENT_QUESTION = "colores que combinan con {garment}"
 class Retrieval:
     """What the retrieval stage hands to the rest of the pipeline."""
 
-    query: str                                          # -> Turn.retrieval_query
+    query: str
+    """The standalone query, for ``Turn.retrieval_query``."""
     sheets: list[Context] = field(default_factory=list)
     guides: list[Context] = field(default_factory=list)
-    event_score: Optional[float] = None                 # similarity of the event to its closest guide
+    event_score: Optional[float] = None
+    """Similarity of the event to its closest guide."""
     has_evidence: bool = False
-    # facet -> the guide that covers it (only facets whose closest guide clears FACET_THRESHOLD)
     facet_guides: dict[str, Context] = field(default_factory=dict)
+    """Facet -> the guide that covers it (only facets whose closest guide clears ``FACET_THRESHOLD``)."""
 
     @property
     def grounding_guides(self) -> list[Context]:
@@ -160,6 +170,10 @@ class Retriever:
         user's own words for an event the catalog does not model (``context.event ==
         "other"``). ``own_descriptions`` describe the garments the user already has
         ("pantalón negro de vestir"); without them the garment types are used.
+
+        The guide that covers the event is always among the sources that can be cited. Each
+        facet keeps its closest guide only when it is close enough; the event facet reuses the
+        event search, and an event without evidence covers nothing.
         """
         query = build_query(context, event_text, own_descriptions)
 
@@ -169,15 +183,12 @@ class Retriever:
 
         guides = self.search(query, self.guides_per_query, kind="guide")
 
-        # The guide that covers the event must be among the sources that can be cited.
         event = event_phrase(context, event_text)
         event_hits = self.search(event, 1, kind="guide") if event else []
         event_score = event_hits[0].score if event_hits else None
         if event_hits and event_hits[0].id not in {g.id for g in guides}:
             guides.append(event_hits[0])
 
-        # Multi-query: the closest guide of each facet, kept only when it is close enough.
-        # The event facet reuses the search above; an event without evidence covers nothing.
         evidence = has_evidence(event_score, self.evidence_threshold)
         facet_guides: dict[str, Context] = {}
         for facet, facet_query in facet_queries(context, event_text, own_descriptions).items():

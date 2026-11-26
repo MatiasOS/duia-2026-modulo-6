@@ -12,51 +12,63 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any, Optional, Protocol, runtime_checkable
 
-# --- closed vocabularies ---------------------------------------------------
-
-# What the assistant did in a turn. See docs/CONTRACT.md for the definitions.
 DECISIONS = ("recommend", "ask_change", "clarify", "no_evidence")
+"""What the assistant did in a turn. See docs/CONTRACT.md for the definitions."""
 
-# Hard conditions on a product. ``Recommendation.blocked_by`` and
-# ``Candidate.violations`` use these names.
 CONSTRAINTS = ("size", "budget", "color", "occasion", "season")
+"""Hard conditions on a product. ``Recommendation.blocked_by`` and
+``Candidate.violations`` use these names.
+"""
 
-# Slots of the request context: the fields of ``RequestContext``.
-# ``Turn.missing`` uses these names.
 SLOTS = ("event", "season", "sizes", "budget", "color", "own_garments")
+"""Slots of the request context: the fields of ``RequestContext``.
+``Turn.missing`` uses these names.
+"""
 
-# Garment types. ``Recommendation.own_garments``,
-# ``RequestContext.own_garments`` and the keys of ``RequestContext.sizes``.
 GARMENTS = ("jacket", "shirt", "trousers", "shoes")
+"""Garment types. ``Recommendation.own_garments``, ``RequestContext.own_garments`` and
+the keys of ``RequestContext.sizes`` use these names.
+"""
 
 EVENTS = ("night_wedding", "other")
 SEASONS = ("summer", "winter")
 SOURCE_KINDS = ("sheet", "guide")
 
-# Canonical stage names (the agent MUST use these exact names, in this order,
-# so latency aggregation groups stages comparably across cases).
 CANONICAL_STAGES = [
-    "understand_request",  # LLM: parse the user's request
-    "retrieval",           # RAG: semantic search over product sheets + guides
-    "profile",             # personalization (history) or popularity (new user)
-    "stock",               # structured DB query (size/stock/price)
-    "ranking",             # combine scores into the hybrid order
-    "generate_response",   # LLM: produce the final answer
+    "understand_request",
+    "retrieval",
+    "profile",
+    "stock",
+    "ranking",
+    "generate_response",
 ]
+"""Canonical stage names.
 
-# The one tool the contract names. Signature:
-#   arguments = {"sku": str, "size": str | int}
-#   result    = {"stock": int, "price": int}
+The agent MUST use these exact names, in this order, so latency aggregation
+groups stages comparably across cases:
+
+- ``understand_request``: LLM, parses the user's request.
+- ``retrieval``: RAG, semantic search over product sheets and guides.
+- ``profile``: personalization (history) or popularity (new user).
+- ``stock``: structured DB query (size/stock/price).
+- ``ranking``: combines the scores into the hybrid order.
+- ``generate_response``: LLM, produces the final answer.
+"""
+
 STOCK_TOOL = "check_stock"
+"""The one tool the contract names.
 
+Its arguments are ``{"sku": str, "size": str | int}`` and its result is
+``{"stock": int, "price": int}``.
+"""
 
-# --- trace -----------------------------------------------------------------
 
 @dataclass
 class Context:
     """A retrieved source."""
     id: str
-    kind: str  # one of SOURCE_KINDS
+    kind: str
+    """One of ``SOURCE_KINDS``."""
     text: str
     score: Optional[float] = None
 
@@ -71,7 +83,8 @@ class ToolCall:
 @dataclass
 class Product:
     id: str
-    size: Any  # str | int
+    size: Any
+    """A ``str`` or an ``int``."""
     stock: int
     price: int
 
@@ -79,10 +92,12 @@ class Product:
 @dataclass
 class Recommendation:
     products: list[Product] = field(default_factory=list)
-    own_garments: list[str] = field(default_factory=list)  # garment types (GARMENTS)
+    own_garments: list[str] = field(default_factory=list)
+    """Garment types (``GARMENTS``)."""
     total: int = 0
     viable: bool = True
-    blocked_by: Optional[str] = None  # the blocking constraint (CONSTRAINTS) if not viable
+    blocked_by: Optional[str] = None
+    """The blocking constraint (``CONSTRAINTS``) if not viable."""
 
     @staticmethod
     def from_dict(data: dict) -> "Recommendation":
@@ -108,7 +123,8 @@ class Candidate:
     """Why a candidate ended where it did (optional, for explanations)."""
     id: str
     viable: bool
-    violations: list[str] = field(default_factory=list)  # CONSTRAINTS it violates
+    violations: list[str] = field(default_factory=list)
+    """The ``CONSTRAINTS`` it violates."""
     semantic_score: Optional[float] = None
     context_score: Optional[float] = None
     profile_score: Optional[float] = None
@@ -118,12 +134,17 @@ class Candidate:
 @dataclass
 class RequestContext:
     """What the assistant understood so far (accumulated across turns)."""
-    event: Optional[str] = None      # one of EVENTS
-    season: Optional[str] = None     # one of SEASONS
-    sizes: dict = field(default_factory=dict)  # garment type -> size
+    event: Optional[str] = None
+    """One of ``EVENTS``."""
+    season: Optional[str] = None
+    """One of ``SEASONS``."""
+    sizes: dict = field(default_factory=dict)
+    """Garment type -> size."""
     budget: Optional[int] = None
-    color: Optional[str] = None      # requested color of the searched garment
-    own_garments: list[str] = field(default_factory=list)  # GARMENTS
+    color: Optional[str] = None
+    """Requested color of the searched garment."""
+    own_garments: list[str] = field(default_factory=list)
+    """Garment types (``GARMENTS``)."""
 
 
 @dataclass
@@ -131,7 +152,8 @@ class Stage:
     """A timed stage of the pipeline within one turn (a span)."""
     name: str
     duration_ms: float
-    start_ms: float = 0.0  # offset relative to the turn start
+    start_ms: float = 0.0
+    """Offset relative to the turn start."""
 
 
 @dataclass
@@ -143,18 +165,23 @@ class Turn:
     response: str = ""
     recommendation: Optional[Recommendation] = None
     rankings: Optional[Rankings] = None
-    decision: str = ""  # one of DECISIONS
+    decision: str = ""
+    """One of ``DECISIONS``."""
     stages: list[Stage] = field(default_factory=list)
     total_duration_ms: float = 0.0
     context: Optional[RequestContext] = None
-    missing: list[str] = field(default_factory=list)    # SLOTS asked for (decision "clarify")
-    citations: list[str] = field(default_factory=list)  # ids of the sources the response cites
-    # --- optional extensions ---
-    retrieval_query: str = ""  # the standalone query sent to the retriever
+    missing: list[str] = field(default_factory=list)
+    """``SLOTS`` asked for (decision ``"clarify"``)."""
+    citations: list[str] = field(default_factory=list)
+    """Ids of the sources the response cites."""
+    retrieval_query: str = ""
+    """Optional extension: the standalone query sent to the retriever."""
     candidates: list[Candidate] = field(default_factory=list)
-    usage: dict = field(default_factory=dict)  # e.g. {"input_tokens", "output_tokens", "cost_usd"}
-    # --- written by the harness, never by the agent ---
+    """Optional extension."""
+    usage: dict = field(default_factory=dict)
+    """Optional extension, e.g. ``{"input_tokens", "output_tokens", "cost_usd"}``."""
     measured_duration_ms: Optional[float] = None
+    """Written by the harness, never by the agent."""
 
     @staticmethod
     def from_dict(data: dict) -> "Turn":
@@ -186,7 +213,8 @@ class Turn:
 class CaseTrace:
     case_id: str
     turns: list[Turn] = field(default_factory=list)
-    meta: dict = field(default_factory=dict)  # run metadata: model, temperature, prompt version…
+    meta: dict = field(default_factory=dict)
+    """Run metadata: model, temperature, prompt version…"""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -199,8 +227,6 @@ class CaseTrace:
             meta=dict(data.get("meta", {})),
         )
 
-
-# --- interface -------------------------------------------------------------
 
 @runtime_checkable
 class Assistant(Protocol):

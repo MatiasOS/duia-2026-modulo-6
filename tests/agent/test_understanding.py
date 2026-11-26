@@ -28,10 +28,14 @@ class RulesTest(unittest.TestCase):
         self.assertIsNone(rules.read("Prefiero que el saco no sea azul.").color)
 
     def test_an_event_the_catalog_does_not_model_keeps_the_users_words(self):
+        """An event the catalog does not model keeps the user's words.
+
+        The season stays unset: a beach is not a season.
+        """
         reading = rules.read("Busco un saco talle 50 para una gala de disfraces espacial en la playa.")
         self.assertEqual(reading.event, "other")
         self.assertEqual(reading.event_text, "gala de disfraces espacial en la playa")
-        self.assertIsNone(reading.season)  # a beach is not a season
+        self.assertIsNone(reading.season)
 
     def test_a_wedding_without_time_of_day_is_not_guessed(self):
         reading = rules.read("Tengo una boda el sábado")
@@ -54,7 +58,11 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(rules.read("talle 50 y talle xxl").sizes, {"jacket": 50, "shirt": "XXL"})
 
     def test_a_short_answer_is_read_against_the_pending_question(self):
-        # What Codex's version missed: "m" after "¿qué talle de camisa usás?".
+        """A short answer is read against the pending question.
+
+        This is what Codex's version missed: "m" after "¿qué talle de camisa usás?". Without a
+        pending question, "m" means nothing.
+        """
         for answer, expected in (("m", "M"), ("talle m", "M"), ("M.", "M"), ("la camisa xs", "XS"),
                                  ("mediana", "M"), ("doble xl", "XXL"), ("2xl", "XXL"), ("extra chico", "XS")):
             with self.subTest(answer=answer):
@@ -62,7 +70,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(rules.read_answer("52", ["jacket_size"]).sizes, {"jacket": 52})
         self.assertEqual(rules.read_answer("50 y maximo 1000000", ["jacket_size", "budget"]).sizes, {"jacket": 50})
         self.assertEqual(rules.read_answer("250 mil", ["budget"]).budget, 250000)
-        self.assertEqual(rules.read_answer("m", []).sizes, {})  # without a question, "m" means nothing
+        self.assertEqual(rules.read_answer("m", []).sizes, {})
 
     def test_wanting_or_dropping_a_shirt(self):
         self.assertTrue(rules.read("busco saco y camisa").wants_shirt)

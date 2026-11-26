@@ -33,7 +33,8 @@ from eval.judge import judge  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 DEFAULT_JUDGE_MODEL = "openai/gpt-oss-20b"
-DEFAULT_AGENT_MODEL = "qwen/qwen3.8-27b"  # keep in sync with src/rag/config.py
+DEFAULT_AGENT_MODEL = "qwen/qwen3.8-27b"
+"""Keep in sync with src/rag/config.py."""
 
 
 def _load_dotenv() -> None:
@@ -110,7 +111,10 @@ def models_in_traces(runs: list) -> set:
 
 
 def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: int = 1) -> dict:
-    """Judge the final turn of every case of a benchmark run (one repetition)."""
+    """Judge the final turn of every case of a benchmark run (one repetition).
+
+    A malformed judge reply is recorded as the case's ``error``, never raised.
+    """
     runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
     for model in models_in_traces(runs):
         check_independence({**config, "agent_model": model})
@@ -122,7 +126,7 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
         entry = judge.judge_input(trace)
         try:
             verdicts, error = judge.judge(entry, llm), None
-        except ValueError as e:  # a malformed reply is recorded, never raised
+        except ValueError as e:
             verdicts, error = None, str(e)
         judged.append({"case_id": trace.case_id, "input": entry, "verdicts": verdicts, "error": error})
     return {"run_id": run_id, "repetition": repetition, "config": config, "judged": judged}

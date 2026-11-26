@@ -123,6 +123,7 @@ El formato de cada campo, cómo escribir una guía que el RAG encuentre y cómo 
 ```bash
 python -m unittest discover -s eval/tests -t .     # la evaluación se prueba a sí misma (stdlib)
 python -m unittest discover -s tests -t .          # tests del agente, el RAG y la infraestructura
+ruff check .                                       # código comentado (pip install -r requirements-dev.txt)
 DATA_DIR=data STORAGE_DIR=storage python -m src.infra.build
 DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=off python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id v2-offline
 ```

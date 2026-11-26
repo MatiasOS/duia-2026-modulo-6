@@ -11,6 +11,9 @@ observed / validation record the assignment requires.
 Output goes to ``eval/results/<run_id>/``: ``traces.json``, ``results.json``
 and ``report.md``. Exit code 0 only when every case passes its hard checks in
 every repetition, so the benchmark works as a regression suite.
+
+Run as a script, it imports through the repo root like everyone else and drops
+``eval/`` from ``sys.path``, so ``contract`` is never imported twice.
 """
 from __future__ import annotations
 
@@ -24,8 +27,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if __package__ in (None, ""):
-    # Run as a script: import through the repo root like everyone else, and
-    # drop eval/ from the path so ``contract`` is never imported twice.
     sys.path[:] = [str(ROOT)] + [p for p in sys.path if Path(p or ".").resolve() != ROOT / "eval"]
 
 from eval import harness, oracle  # noqa: E402
@@ -47,8 +48,6 @@ def load_cases(path: Path = CASES) -> list[dict]:
         return json.load(f)["cases"]
 
 
-# --- run -------------------------------------------------------------------
-
 def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
     """One trace per case and repetition. A crash is recorded, never raised."""
     runs = []
@@ -57,13 +56,11 @@ def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
             record = {"case_id": case["id"], "repetition": repetition, "trace": None, "error": None}
             try:
                 record["trace"] = harness.run_case(assistant, case).to_dict()
-            except Exception as e:  # the benchmark must survive a broken case
+            except Exception as e:
                 record["error"] = f"{type(e).__name__}: {e}"
             runs.append(record)
     return runs
 
-
-# --- evaluate --------------------------------------------------------------
 
 def _observed(trace: CaseTrace) -> dict:
     final = CaseTrace(trace.case_id, [trace.turns[-1]]).to_dict()["turns"][0]
@@ -150,8 +147,6 @@ def summarize(cases: list[dict], runs: list[dict], results: list[dict], seed: Se
         },
     }
 
-
-# --- report ----------------------------------------------------------------
 
 def _num(value, spec: str = ".3f") -> str:
     return "n/a" if value is None else format(value, spec)
@@ -313,9 +308,11 @@ def render_report(summary: dict, results: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-# --- entrypoint ------------------------------------------------------------
-
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point; returns the exit code.
+
+    It persists the traces first, then evaluates what was persisted: the files are the evidence.
+    """
     parser = argparse.ArgumentParser(description="Run the outfit assistant benchmark.")
     parser.add_argument("--assistant", default=DEFAULT_ASSISTANT, help="module:attribute of the assistant")
     parser.add_argument("--repetitions", type=int, default=1, help="times each case is run")
@@ -331,7 +328,6 @@ def main(argv: list[str] | None = None) -> int:
     output = Path(args.output) if args.output else RESULTS / run_id
     output.mkdir(parents=True, exist_ok=True)
 
-    # Persist first, then evaluate what was persisted: the files are the evidence.
     traces_path = output / "traces.json"
     traces_path.write_text(
         json.dumps(run(assistant, cases, args.repetitions), ensure_ascii=False, indent=2), encoding="utf-8"

@@ -10,8 +10,8 @@ import math
 from collections import defaultdict
 from typing import Optional
 
-# Below this many samples a p95 is just the maximum, so it is not reported.
 MIN_SAMPLES_P95 = 20
+"""Below this many samples a p95 is just the maximum, so it is not reported."""
 
 
 def _percentile(ordered: list[float], q: float) -> float:

@@ -39,12 +39,17 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(validate(self.data).ok)
 
     def test_typical_mistakes_are_errors(self):
+        """Typical mistakes are errors.
+
+        The catalog gets a price as a string with separators, a negative stock, a season in Spanish
+        instead of the vocabulary and a repeated id; the guides get a malformed id and an empty text.
+        """
         def broken(catalog):
             jacket = catalog["jackets"][0]
-            jacket["price"] = "219.900"          # a string with separators
-            jacket["stock"] = {"50": -1}          # negative stock
-            jacket["season"] = "verano"           # Spanish instead of the vocabulary
-            catalog["jackets"].append(dict(catalog["jackets"][1]))  # repeated id
+            jacket["price"] = "219.900"
+            jacket["stock"] = {"50": -1}
+            jacket["season"] = "verano"
+            catalog["jackets"].append(dict(catalog["jackets"][1]))
 
         self.edit("catalog.json", broken)
         self.edit("guides.json", lambda g: g["guides"].append({"id": "G-1", "text": ""}))

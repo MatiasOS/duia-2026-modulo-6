@@ -15,10 +15,14 @@ DATA = ROOT / "data"
 
 @dataclass(frozen=True)
 class Seed:
-    products: dict[str, dict]   # product id -> product (all catalog groups flattened)
-    guides: dict[str, dict]     # guide id -> guide
-    users: dict[str, dict]      # user id -> profile
-    popularity: dict[str, int]  # product id -> units sold
+    products: dict[str, dict]
+    """Product id -> product (all catalog groups flattened)."""
+    guides: dict[str, dict]
+    """Guide id -> guide."""
+    users: dict[str, dict]
+    """User id -> profile."""
+    popularity: dict[str, int]
+    """Product id -> units sold."""
 
     def stock(self, product_id: str, size) -> int:
         """Units available of a product in a size (0 if unknown)."""

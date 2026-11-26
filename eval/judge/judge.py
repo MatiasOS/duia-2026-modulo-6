@@ -18,10 +18,9 @@ from eval.contract import CaseTrace, Turn
 
 DIR = Path(__file__).resolve().parent
 
-# Bump when prompt.md or rubric.md change, and record it with every result.
 VERSION = "1"
+"""Bump when prompt.md or rubric.md change, and record it with every result."""
 
-# One verdict each; defined in rubric.md.
 CRITERIA = (
     "relevant_evidence",
     "grounded_answer",
@@ -29,6 +28,7 @@ CRITERIA = (
     "explains_fit",
     "separates_own_garments",
 )
+"""One verdict each; defined in rubric.md."""
 VERDICTS = ("yes", "no", "na")
 
 LLM = Callable[[str], str]

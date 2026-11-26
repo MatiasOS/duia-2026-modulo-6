@@ -51,8 +51,6 @@ class Catalog:
         self.storage_dir = Path(storage_dir)
         self.images_dir = self.storage_dir / "images"
 
-    # --- reading ------------------------------------------------------------------
-
     def _read(self, name: str) -> dict:
         return json.loads((self.data_dir / name).read_text(encoding="utf-8"))
 
@@ -61,8 +59,6 @@ class Catalog:
 
     def guides(self) -> list[dict]:
         return self._read("guides.json")["guides"]
-
-    # --- writing ------------------------------------------------------------------
 
     def save_products(self, products: list[dict]) -> list[str]:
         """Replace the whole catalog. Returns the validator's warnings."""
@@ -105,8 +101,6 @@ class Catalog:
                                               encoding="utf-8")
         return report.warnings
 
-    # --- CSV ----------------------------------------------------------------------
-
     def export_csv(self) -> str:
         out = io.StringIO()
         writer = csv.DictWriter(out, fieldnames=CSV_COLUMNS)
@@ -133,8 +127,6 @@ class Catalog:
             by_id.update({p["id"]: p for p in rows})
             products = list(by_id.values())
         return len(rows), self.save_products(products)
-
-    # --- images ---------------------------------------------------------------------
 
     def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
         """Store an uploaded image for ``sku`` and point the product at it. Returns the image path."""

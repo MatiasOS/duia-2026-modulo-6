@@ -20,9 +20,12 @@ from eval.contract import (
 from eval.metrics.checks import from_failures
 from eval.seed import Seed
 
-# Self-reported durations may differ from the harness clock by this much.
 TOLERANCE_MS = 1.0
+"""Self-reported durations may differ from the harness clock by this much, plus
+``RELATIVE_TOLERANCE``.
+"""
 RELATIVE_TOLERANCE = 0.05
+"""Self-reported durations may also differ from the harness clock by this fraction."""
 
 
 def _exceeds(value: float, limit: float) -> bool:

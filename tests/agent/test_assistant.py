@@ -5,11 +5,16 @@ example, offline on the first run). The conversations are the demo scenarios
 (``src/api/scenarios.py``), checked against the contract invariants; the
 benchmark itself (``eval/run_benchmark.py``) checks them against the evaluator's
 ground truth, which ``src/`` never reads.
+
+``AdminLLMModeTest`` starts the assistant on storage built without the model
+(``tests/storage.py``): it checks how the LLM mode is resolved, not the answers.
 """
+import os
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 try:
     import chromadb  # noqa: F401
@@ -21,11 +26,16 @@ except ImportError:  # pragma: no cover
 from eval.contract import CaseTrace
 from eval.metrics.conformance import check_conformance
 from eval.seed import load
+from src.admin import settings as admin_settings
+from src.admin.settings import SettingsStore
+from src.agent import replies
 from src.api.scenarios import SCENARIOS
 from src.infra import seed_data
 from src.infra.config import ROOT, load_settings
 from src.infra.corpus_index import CorpusIndex, documents_from_seed
 from src.infra.stock_db import build_stock_db
+from src.rag.generator import LLMConfigurationError
+from tests.storage import offline_storage
 
 EXPECTED_DECISIONS = {
     "success": ["clarify", "recommend", "recommend"],
@@ -286,6 +296,52 @@ class AssistantTest(unittest.TestCase):
         options = state["details"]["options"]
         self.assertTrue(all([item["id"] for item in combo[:3]] == [*locked.values(), shirt] for combo in options))
         self.assertEqual(len({combo[3]["id"] for combo in options}), 3)
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class AdminLLMModeTest(unittest.TestCase):
+    """The LLM mode saved from the admin page, with no GROQ_API_KEY: it can never stop the assistant from starting."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        self.settings = offline_storage(Path(self._tmp.name))
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
+        self._tmp.cleanup()
+
+    def start(self, **kwargs):
+        from src.agent import OutfitAssistant
+
+        assistant = OutfitAssistant(settings=self.settings, **kwargs)
+        self.addCleanup(assistant.stock_db.close)
+        self.addCleanup(assistant.retriever.index.close)
+        return assistant
+
+    def test_an_admin_on_that_cannot_run_starts_offline_and_says_why(self):
+        SettingsStore(self.settings.storage_dir / "admin_settings.json").update("llm", {"mode": "on"})
+        running = self.start().describe()
+        self.assertEqual((running["llm"], running["llm_mode"]), ("offline", "on"))
+        self.assertIn("GROQ_API_KEY", running["llm_error"])
+
+    def test_on_from_the_argument_or_the_environment_still_fails_at_startup(self):
+        with self.assertRaises(LLMConfigurationError):
+            self.start(mode="on")
+        with mock.patch.dict(os.environ, {"AGENT_LLM": "on"}), self.assertRaises(LLMConfigurationError):
+            self.start()
+
+    def test_a_strict_reload_refuses_an_admin_on_and_applies_nothing(self):
+        assistant = self.start()
+        before, question = assistant.describe(), replies.clarify(["event"], wedding_pending=True)
+        assistant.admin.update("replies", {"wedding_time": "¿De día o de noche?"})
+        assistant.admin.update("llm", {"mode": "on"})
+        with self.assertRaises(LLMConfigurationError):
+            assistant.reload(strict_llm=True)
+        after = assistant.describe()
+        self.assertEqual([after[k] for k in ("llm", "llm_mode", "llm_error")],
+                         [before[k] for k in ("llm", "llm_mode", "llm_error")])
+        self.assertEqual(replies.clarify(["event"], wedding_pending=True), question)
 
 
 if __name__ == "__main__":

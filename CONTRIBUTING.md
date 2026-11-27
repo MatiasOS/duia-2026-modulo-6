@@ -20,6 +20,15 @@
 6. Revisión cruzada: la evaluación revisa que el agente cumpla el contrato; la
    implementación revisa que las métricas no asuman algo que el trace no expone.
 
+## Con Claude Code
+
+El flujo de arriba sigue igual: issue, rama desde `main`, verificación y PR.
+Con Claude Code, los issues salen de `/mattpocock-skills:to-spec` y
+`/mattpocock-skills:to-tickets`, y cada ticket se implementa con
+`/superpowers:using-superpowers implement #<n>` en la rama `issue-<n>-<slug>`.
+Setup por clon, comandos y limitaciones: `docs/claude-code.md`. Reglas para
+agentes: `CLAUDE.md` y `docs/workflow.md`.
+
 ## Definición de hecho (definition of done)
 
 - Código contra el contrato (`docs/CONTRACT.md` / `eval/contract.py`).

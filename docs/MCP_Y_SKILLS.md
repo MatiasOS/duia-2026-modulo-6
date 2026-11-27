@@ -35,6 +35,7 @@ Desde la raíz del repo, con el venv ya creado (`requirements.txt` explica cómo
 ```bash
 # 1. Plugins (una vez por clon). .claude/settings.json los declara, pero declararlos no los descarga.
 #    Los marketplaces se registran a nivel usuario, así .claude/settings.json no cambia.
+#    Los dos del flujo de trabajo (superpowers y mattpocock-skills) están en docs/claude-code.md.
 claude plugin marketplace add langchain-ai/langchain-skills
 claude plugin marketplace add ./tools/claude-marketplace
 claude plugin install langchain-skills@langchain-skills --scope project
@@ -53,7 +54,7 @@ claude plugin install deepeval@claude-plugins-official --scope project
 Después abrí Claude Code en la raíz y confiá en la carpeta. Para comprobarlo:
 
 ```bash
-claude plugin list   # los 5 plugins, habilitados
+claude plugin list   # 7 plugins habilitados: estos 5 y los 2 del flujo de trabajo
 claude mcp list      # langchain-docs, langchain-reference y playwright conectados; context7, después de autenticarte
 .venv/bin/pyright    # sin errores; solo avisa por playwright si no lo instalaste
 ```
@@ -67,7 +68,6 @@ claude mcp list      # langchain-docs, langchain-reference y playwright conectad
 - **Context7 pide autenticarse una vez.** Hasta que lo hagas, `claude mcp list` lo muestra como *Needs authentication*. En una sesión interactiva: `/mcp`, `plugin:context7:context7`, *Authenticate* (OAuth con una cuenta gratuita de Context7). El token queda en tu máquina; nunca va al repo.
 - **Abrí Claude Code en la raíz del repo.** `pyright-venv` ejecuta `${CLAUDE_PROJECT_DIR}/.venv/bin/pyright-langserver`: sin el venv en la raíz, o sin `requirements-dev.txt` instalado, el servidor de lenguaje no arranca (`claude --debug` muestra `LSP server pyright failed to start`). El resto de Claude Code funciona igual.
 - **Playwright necesita Node** (lo corre con `npx`) y la app levantada con `python run.py`. El MCP solo maneja el navegador: los checks reproducibles siguen en `tests/e2e/`.
-- **Conflicto previsto con `chore/claude-code-workflow`.** Esa rama también crea `.claude/settings.json`. Al integrarlas, unir `enabledPlugins` y conservar el resto de las claves de las dos.
 
 ## Lo que quedó afuera
 

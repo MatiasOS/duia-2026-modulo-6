@@ -172,9 +172,16 @@ docs/CONTRACT.md         contrato agente ↔ evaluación
 docs/TRAZABILIDAD.md     requisito del enunciado → verificación → evidencia → estado
 docs/MCP_Y_SKILLS.md     MCP y skills de Claude Code para este stack, y cómo instalarlos
 docs/adr/                decisiones de arquitectura
+CLAUDE.md                reglas que carga cada sesión de Claude Code (importa AGENTS.md)
+docs/workflow.md         reglas del flujo con Claude Code
+docs/claude-code.md      guía del flujo con Claude Code: diagrama, comandos, setup
+docs/agents/             cómo los skills usan GitHub Issues, labels y docs de dominio
+.claude/                 settings (plugins, permisos) y skills de principios de ingeniería
+scripts/                 bootstrap de las labels de GitHub
 ```
 
 Para contribuir: `AGENTS.md` (reglas) y `CONTRIBUTING.md` (flujo).
+Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 
 ## Estado
 

@@ -65,8 +65,18 @@ class OutfitAssistant:
         self.retriever = Retriever(CorpusIndex(self.settings.chroma_dir, self.settings.embedding_model))
         self.llm = None
         self._llm_key = None
-        self.load()
+        try:
+            self.load()
+        except Exception:
+            self.close()
+            raise
         self.graph = TurnGraph(self)
+
+    def close(self) -> None:
+        """Release the stock base and the index files: Windows will not delete them while they are open."""
+        if getattr(self, "stock_db", None) is not None:
+            self.stock_db.close()
+        self.retriever.index.close()
 
     def load(self, strict_llm: bool = False) -> None:
         """(Re)read the data and the admin settings. Called at start and after an admin change.
@@ -147,7 +157,7 @@ class OutfitAssistant:
                 self.stock_db.close()
                 build_stock_db(self.settings.stock_db_path, products)
                 self.retriever.index.rebuild(documents_from_seed(products, guides))
-                self.stock_db = None
+                self.stock_db = StockDB(self.settings.stock_db_path)
             self.load(strict_llm=strict_llm)
 
     def describe(self) -> dict:

@@ -35,7 +35,7 @@ from src.infra.config import ROOT, load_settings
 from src.infra.corpus_index import CorpusIndex, documents_from_seed
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
-from tests.storage import offline_storage
+from tests.storage import constant_embedding, offline_storage
 
 EXPECTED_DECISIONS = {
     "success": ["clarify", "recommend", "recommend"],
@@ -303,20 +303,20 @@ class AdminLLMModeTest(unittest.TestCase):
     """The LLM mode saved from the admin page, with no GROQ_API_KEY: it can never stop the assistant from starting."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        """The folder's cleanup is registered first, so it runs last: after every assistant has closed its files."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
-        self.settings = offline_storage(Path(self._tmp.name))
+        self.settings = offline_storage(Path(tmp.name))
 
     def tearDown(self):
         admin_settings.apply(admin_settings.defaults())
-        self._tmp.cleanup()
 
     def start(self, **kwargs):
         from src.agent import OutfitAssistant
 
         assistant = OutfitAssistant(settings=self.settings, **kwargs)
-        self.addCleanup(assistant.stock_db.close)
-        self.addCleanup(assistant.retriever.index.close)
+        self.addCleanup(assistant.close)
         return assistant
 
     def test_an_admin_on_that_cannot_run_starts_offline_and_says_why(self):
@@ -342,6 +342,30 @@ class AdminLLMModeTest(unittest.TestCase):
         self.assertEqual([after[k] for k in ("llm", "llm_mode", "llm_error")],
                          [before[k] for k in ("llm", "llm_mode", "llm_error")])
         self.assertEqual(replies.clarify(["event"], wedding_pending=True), question)
+
+    def test_a_catalog_rebuild_that_fails_on_the_llm_keeps_the_stock_base_open(self):
+        import groq
+
+        assistant = self.start()
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqUnreachable), \
+                mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                           lambda _, texts: constant_embedding(texts)), \
+                self.assertRaises(groq.APIConnectionError):
+            assistant.reload(rebuild=True)
+        self.assertEqual(assistant.stock_db.describe()["products"], 17)
+
+
+class GroqUnreachable:
+    """Stands in for groq.Groq: listing the models fails as the SDK does without a connection."""
+
+    def __init__(self, **_):
+        self.models = self
+
+    def list(self):
+        import groq
+        import httpx
+
+        raise groq.APIConnectionError(request=httpx.Request("GET", "https://api.groq.com/openai/v1/models"))
 
 
 if __name__ == "__main__":

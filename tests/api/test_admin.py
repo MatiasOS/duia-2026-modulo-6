@@ -37,9 +37,10 @@ class AdminSettingsSaveTest(unittest.TestCase):
     def setUp(self):
         from src.api.admin import build_router
 
-        self._tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": "", "ADMIN_PASSWORD": ""}))
-        self.settings = offline_storage(Path(self._tmp.name))
+        self.settings = offline_storage(Path(tmp.name))
         self.assistant = self.start()
         app = FastAPI()
         app.include_router(build_router(lambda: self.assistant))
@@ -48,14 +49,12 @@ class AdminSettingsSaveTest(unittest.TestCase):
 
     def tearDown(self):
         admin_settings.apply(admin_settings.defaults())
-        self._tmp.cleanup()
 
     def start(self):
         from src.agent import OutfitAssistant
 
         assistant = OutfitAssistant(settings=self.settings)
-        self.addCleanup(assistant.stock_db.close)
-        self.addCleanup(assistant.retriever.index.close)
+        self.addCleanup(assistant.close)
         return assistant
 
     def save_llm(self, **changes):

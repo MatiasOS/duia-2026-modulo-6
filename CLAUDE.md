@@ -30,6 +30,7 @@ Three systems, one owner per stage. Detailed rules: [docs/workflow.md](docs/work
 - Design docs go to `docs/superpowers/specs/`, plans to `docs/superpowers/plans/`. Both are gitignored working files; never `git add -f` them. A decision worth keeping goes to `docs/adr/` or a comment on the issue.
 - Worktrees: always one per implementation issue, at `.worktrees/issue-<n>-<slug>` on branch `issue-<n>-<slug>`, without asking.
 - Finishing: always push and open a PR whose body has `Closes #<n>`; never merge locally. The work ends at the open PR.
+- Proof: a PR that changes what the webapp shows (`src/ui/`, or API output a page renders) carries screenshots of each changed screen in its Evidence section, taken against `python run.py`. Attach them with Claude in Chrome through the PR's comment box, move the `user-attachments` links into the PR body, then clear the box. The box creates its file input only on click: override `HTMLInputElement.prototype.click` to capture it before clicking «Paste, drop, or click to add files», then upload to the captured input.
 
 ## Sources of truth
 

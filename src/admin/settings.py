@@ -197,6 +197,14 @@ class SettingsStore:
             self._write(overrides)
             return merge(defaults(), overrides)
 
+    def restore(self, overrides: dict) -> None:
+        """Put back a full set of overrides, as ``overrides()`` read it; none leaves no file."""
+        with self._lock:
+            if overrides:
+                self._write(overrides)
+            else:
+                self.path.unlink(missing_ok=True)
+
     def changed_sections(self) -> list[str]:
         return [s for s in SECTIONS if s in self.overrides()]
 

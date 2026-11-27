@@ -56,6 +56,20 @@ class SettingsTest(unittest.TestCase):
                 self.store.update(section, values)
         self.assertEqual(self.store.overrides(), {})
 
+    def test_restore_puts_back_the_overrides_that_were_there(self):
+        self.store.update("llm", {"temperature": 0.4})
+        before, text = self.store.overrides(), self.store.path.read_text(encoding="utf-8")
+        self.store.update("llm", {"mode": "off"})
+        self.store.restore(before)
+        self.assertEqual(self.store.path.read_text(encoding="utf-8"), text)
+
+    def test_restoring_no_overrides_leaves_no_file(self):
+        before = self.store.overrides()
+        self.store.update("llm", {"mode": "off"})
+        self.store.restore(before)
+        self.assertFalse(self.store.path.exists())
+        self.assertEqual(self.store.changed_sections(), [])
+
     def test_rules_learn_catalog_colors_and_admin_words(self):
         vocabulary = self.store.effective()["rules"]
         vocabulary["color_words"]["bordeaux"] = "bordó"

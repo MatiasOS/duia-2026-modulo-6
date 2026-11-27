@@ -88,6 +88,8 @@ if flash:
 running = info["running"]
 st.info(f"El asistente corre con **{running['llm']}** · modelo `{running['agent_model']}` · temperatura "
         f"{running['temperature']} · secciones modificadas: {', '.join(info['changed']) or 'ninguna'}")
+if running.get("llm_error"):
+    st.warning(running["llm_error"], title="El LLM no está activo: el asistente responde con reglas y plantillas")
 
 tabs = st.tabs(["Catálogo", "Imágenes", "Guías de estilo", "Importar / exportar", "Configuración", "Reglas"])
 data = api("GET", "/admin/catalog")

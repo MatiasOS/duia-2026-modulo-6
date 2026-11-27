@@ -10,7 +10,9 @@ the API and the Streamlit page all drive it through these two methods.
 The LLM is optional by design (``AGENT_LLM``):
 
 * ``auto`` (default): use Groq when ``GROQ_API_KEY`` is set, run offline otherwise;
-* ``on``: require Groq (fail at startup without a key or with a model Groq no longer serves);
+* ``on``: require Groq. ``AGENT_LLM=on`` or ``mode="on"`` fail at startup without a key or with a
+  model Groq no longer serves. The admin page's ``on`` is checked when it is saved; if it cannot run
+  at a later start, the assistant starts offline and ``describe()["llm_error"]`` says why;
 * ``off``: never call the LLM (rules + templates; the benchmark is reproducible offline).
 
 With the LLM on, it reads the message (``understand_request``) and writes the
@@ -63,10 +65,20 @@ class OutfitAssistant:
         self.retriever = Retriever(CorpusIndex(self.settings.chroma_dir, self.settings.embedding_model))
         self.llm = None
         self._llm_key = None
-        self.load()
+        try:
+            self.load()
+        except Exception:
+            self.close()
+            raise
         self.graph = TurnGraph(self)
 
-    def load(self) -> None:
+    def close(self) -> None:
+        """Release the stock base and the index files: Windows will not delete them while they are open."""
+        if getattr(self, "stock_db", None) is not None:
+            self.stock_db.close()
+        self.retriever.index.close()
+
+    def load(self, strict_llm: bool = False) -> None:
         """(Re)read the data and the admin settings. Called at start and after an admin change.
 
         Unless the admin page changed the retrieval settings, a larger catalog gets more sheets
@@ -74,11 +86,20 @@ class OutfitAssistant:
         and the ranking needs more of them to find viable combinations. The LLM mode comes from
         an explicit argument, then ``AGENT_LLM`` (``run.py --offline`` sets it), then the admin
         page. The LLM client is kept while the model and its parameters stay the same.
+
+        The LLM is resolved before anything changes, so a load that raises leaves the assistant
+        as it was. ``strict_llm`` is for the admin page saving the LLM section (see ``_resolve_llm``).
         """
         from src.admin import settings as admin_settings
         from src.agent import rules
 
         effective = self.admin.effective()
+        mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
+        if mode not in LLM_MODES:
+            raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
+        llm_settings = admin_settings.llm_settings(effective)
+        llm, llm_error = self._resolve_llm(mode, llm_settings, strict_llm)
+
         admin_settings.apply(effective)
         self.effective = effective
         if getattr(self, "stock_db", None) is not None:
@@ -96,28 +117,34 @@ class OutfitAssistant:
         self.profiles = {u["id"]: u for u in _read_json(self.settings.data_dir / "profiles.json")["users"]}
         self.popularity = _read_json(self.settings.data_dir / "popularity.json")["units_sold"]
 
-        self.mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
-        if self.mode not in LLM_MODES:
-            raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {self.mode!r}")
-        self.llm_settings = admin_settings.llm_settings(effective)
-        llm = self._llm_given
-        key = (self.mode, self.llm_settings)
-        if llm is None and self.mode != "off" and (self.mode == "on" or read_api_key()):
-            if self._llm_key == key and self.llm is not None:
-                llm = self.llm
-            else:
-                try:
-                    llm = build_llm(self.llm_settings)
-                except LLMConfigurationError:
-                    if self.mode == "on":
-                        raise
-                    llm = None
-        self.llm = None if self.mode == "off" else llm
-        self._llm_key = key
+        self.mode, self.llm_settings, self.llm_error = mode, llm_settings, llm_error
+        self.llm = None if mode == "off" else llm
+        self._llm_key = (mode, llm_settings)
         self.llm_reader = LLMReader(self.llm) if self.llm is not None else None
         self.generator = Generator(llm=self.llm, settings=self.llm_settings) if self.llm is not None else None
 
-    def reload(self, rebuild: bool = False) -> None:
+    def _resolve_llm(self, mode: str, llm_settings: Any, strict_llm: bool) -> tuple[Any, Optional[str]]:
+        """The LLM client for ``mode`` and ``llm_settings``, and why there is none (``None`` if there is).
+
+        An ``on`` from the argument or ``AGENT_LLM`` that cannot build the client raises, and so does
+        the admin page's ``on`` when ``strict_llm``. Otherwise the admin page's ``on``, like ``auto``,
+        falls back to offline with the reason: a setting edited from the page never stops the start.
+        """
+        llm, llm_error = self._llm_given, None
+        if llm is None and mode != "off" and (mode == "on" or read_api_key()):
+            if self._llm_key == (mode, llm_settings) and self.llm is not None:
+                llm = self.llm
+            else:
+                try:
+                    llm = build_llm(llm_settings)
+                except LLMConfigurationError as error:
+                    from_admin = self._mode_given is None and not os.environ.get("AGENT_LLM")
+                    if mode == "on" and (strict_llm or not from_admin):
+                        raise
+                    llm, llm_error = None, str(error)
+        return llm, llm_error
+
+    def reload(self, rebuild: bool = False, strict_llm: bool = False) -> None:
         """Apply admin changes: settings only, or (``rebuild``) the catalog and guides as well."""
         with self._lock:
             if rebuild:
@@ -130,14 +157,15 @@ class OutfitAssistant:
                 self.stock_db.close()
                 build_stock_db(self.settings.stock_db_path, products)
                 self.retriever.index.rebuild(documents_from_seed(products, guides))
-                self.stock_db = None
-            self.load()
+                self.stock_db = StockDB(self.settings.stock_db_path)
+            self.load(strict_llm=strict_llm)
 
     def describe(self) -> dict:
         """How the assistant is running: shown by the API, the page and recorded with the benchmark."""
         return {
             "llm": "groq" if self.llm is not None else "offline",
             "llm_mode": self.mode,
+            "llm_error": self.llm_error,
             "agent_model": self.llm_settings.model,
             "temperature": self.llm_settings.temperature,
             "max_tokens": self.llm_settings.max_tokens,

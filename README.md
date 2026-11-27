@@ -105,7 +105,7 @@ En <http://localhost:8501/admin> hay un panel con seis pestañas:
 | Configuración | **Cantidad de opciones por recomendación** (de 1 a 6, 3 por defecto); modelo, **temperatura**, tokens y modo del LLM; nombre, descripción y bienvenida del asistente; los prompts; las respuestas fijas; umbrales del RAG; pesos del ranking |
 | Reglas | Vocabulario del lector por reglas: colores, talles, meses y eventos |
 
-Cada sección arranca con los valores del código, se puede cambiar y tiene «Restaurar valores por defecto». Los cambios se guardan en `storage/full/admin_settings.json` y se aplican sin reiniciar. Los colores nuevos del catálogo se suman solos al vocabulario: un saco «terracota» cargado desde el admin se entiende en el chat sin tocar las reglas. La clave de Groq no se configura acá: queda en `.env`. Con `ADMIN_PASSWORD` en `.env`, el panel pide contraseña.
+Cada sección arranca con los valores del código, se puede cambiar y tiene «Restaurar valores por defecto». Los cambios se guardan en `storage/full/admin_settings.json` y se aplican sin reiniciar. Los colores nuevos del catálogo se suman solos al vocabulario: un saco «terracota» cargado desde el admin se entiende en el chat sin tocar las reglas. La clave de Groq no se configura acá: queda en `.env`. El modo «on» del modelo de lenguaje se comprueba al guardar: sin `GROQ_API_KEY` o con un modelo que Groq no sirve, el guardado se rechaza con el motivo y no se escribe nada; si al arrancar el «on» guardado no se puede usar, el asistente arranca offline y las páginas dicen por qué. Con `ADMIN_PASSWORD` en `.env`, el panel pide contraseña.
 
 ## Cargar productos, guías o perfiles nuevos
 

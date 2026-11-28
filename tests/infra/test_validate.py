@@ -7,6 +7,8 @@ from pathlib import Path
 
 from src.infra.config import ROOT
 from src.infra.validate import validate
+from tests.infra.broken_data import BROKEN_DATA, break_data
+from tests.storage import seed_copy
 
 
 class ValidateTest(unittest.TestCase):
@@ -99,6 +101,69 @@ class ValidateTest(unittest.TestCase):
         report = validate(self.data)
         self.assertTrue(report.ok, report.errors)
         self.assertTrue(any("short description" in w for w in report.warnings))
+
+    def test_the_issue_cases_are_errors_and_never_raise(self):
+        for case in BROKEN_DATA:
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                data = seed_copy(Path(tmp) / "data")
+                break_data(data, case)
+                self.assertFalse(validate(data).ok)
+
+    def test_a_file_whose_root_is_not_an_object_is_an_error_naming_it(self):
+        for name in ("catalog.json", "guides.json", "popularity.json", "profiles.json"):
+            with self.subTest(name):
+                self.restore_seed()
+                (self.data / name).write_text("[]", encoding="utf-8")
+                self.assertTrue(any(e.startswith(f"{name}:") for e in validate(self.data).errors))
+
+    def test_guides_json_without_a_non_empty_guide_list_is_an_error(self):
+        for content in ({"guides": []}, {"items": []}, {"guides": {}}):
+            with self.subTest(content):
+                (self.data / "guides.json").write_text(json.dumps(content), encoding="utf-8")
+                self.assertTrue(any(e.startswith("guides.json:") for e in validate(self.data).errors))
+
+    def test_a_null_or_non_string_guide_text_or_entry_is_an_error(self):
+        for value in (None, 7, ["x"]):
+            with self.subTest(value=value):
+                self.restore_seed()
+                self.edit("guides.json", lambda g: g["guides"][0].update(text=value))
+                self.assertTrue(any(e.startswith("GUIA-07:") and "text" in e for e in validate(self.data).errors))
+        self.restore_seed()
+        self.edit("guides.json", lambda g: g["guides"].append("GUIA-20"))
+        self.assertTrue(any(e.startswith("guides.json:") for e in validate(self.data).errors))
+
+    def test_a_malformed_profile_is_an_error_not_an_exception(self):
+        cases = (
+            ("price_range", lambda p: p["users"][0].update(price_range=[100000])),
+            ("price_range", lambda p: p["users"][0].update(price_range=[1, "2"])),
+            ("price_range", lambda p: p["users"][0].update(price_range="100-200")),
+            ("price_range", lambda p: p["users"][0].update(price_range=[300000, 100000])),
+            ("users", lambda p: p.update(users={})),
+            ("user 1", lambda p: p.update(users=["U-1"])),
+            ("colors", lambda p: p["users"][0].update(colors=5)),
+            ("colors", lambda p: p["users"][0].update(colors=[["azul"]])),
+        )
+        for fragment, change in cases:
+            with self.subTest(fragment, change=change):
+                self.restore_seed()
+                self.edit("profiles.json", change)
+                report = validate(self.data)
+                self.assertFalse(report.ok)
+                self.assertTrue(any(fragment in e for e in report.errors), report.errors)
+
+    def test_a_profile_without_price_range_is_still_valid(self):
+        self.edit("profiles.json", lambda p: p["users"][0].pop("price_range"))
+        self.assertTrue(validate(self.data).ok)
+
+    def test_popularity_units_sold_must_be_an_object(self):
+        for value in (5, ["SAC-0417"]):
+            with self.subTest(value=value):
+                self.restore_seed()
+                self.edit("popularity.json", lambda p: p.update(units_sold=value))
+                self.assertTrue(any(e.startswith("popularity.json:") for e in validate(self.data).errors))
+
+    def test_the_full_catalog_is_valid(self):
+        self.assertEqual(validate(ROOT / "data" / "full").errors, [])
 
 
 if __name__ == "__main__":

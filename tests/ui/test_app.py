@@ -146,6 +146,18 @@ class ChatPageSessionTest(unittest.TestCase):
         self.assertEqual(len(self.created()), 1)
         self.assertNotIn("chat", page.query_params)
 
+    def test_a_new_conversation_leaves_the_stored_one_and_its_address_behind(self):
+        """With the same profile, «Nueva conversación» is what starts the next conversation."""
+        page = self.send(self.open_page(), "hola")
+        next(button for button in page.sidebar.button if button.label.startswith("➕")).click().run()
+        self.assertFalse(page.exception)
+        self.assertNotIn("chat", page.query_params)
+        self.assertEqual([m for m in page.chat_message if m.name == "user"], [])
+        self.send(page, "chau")
+        self.assertEqual([body for _, _, body in self.created()], [{"user_id": "U-2041"}, {"user_id": "U-2041"}])
+        self.assertEqual(self.messages(), [("s1", "hola"), ("s2", "chau")])
+        self.assertEqual(page.query_params["chat"], "s2")
+
     def test_the_first_message_stores_the_conversation_and_puts_it_in_the_address(self):
         page = self.open_page()
         self.assertEqual(self.created(), [])
@@ -175,8 +187,10 @@ class ChatPageSessionTest(unittest.TestCase):
         page = self.open_page()
         page.button(key="scenario-S1").click().run()
         self.assertFalse(page.exception)
-        self.assertEqual(len(self.created()), 1)
+        self.assertEqual(self.created(), [("POST", "/sessions", {"user_id": None})])
         self.assertEqual(self.messages(), [("s1", "hola"), ("s1", "talle 50")])
+        self.assertEqual(page.query_params["chat"], "s1")
+        self.assertEqual([m.markdown[0].value for m in page.chat_message if m.name == "user"], ["hola", "talle 50"])
 
 
 if __name__ == "__main__":

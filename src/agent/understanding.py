@@ -335,7 +335,8 @@ def apply(
     """Accumulate ``reading`` over what was understood in earlier turns.
 
     A follow-up that only names the known event ("para el casamiento", "la fiesta") keeps it.
-    A time of day answers a pending "¿de día o de noche?". Asking for light colors ("algo claro"
+    A time of day answers a pending "¿de día o de noche?", and said of a known wedding ("al final
+    la fiesta es de día") it changes it. Asking for light colors ("algo claro"
     after "saco negro") drops the dark color asked before. A rejected color stays rejected until
     the user asks for it; asking for a color the user had rejected lifts the rejection, and
     rejecting the current color clears it. A shirt the user has is not one to buy. Trousers and
@@ -364,7 +365,7 @@ def apply(
     elif reading.wedding_without_time and not known_wedding:
         context.event, event_text = None, ""
         wedding_pending = True
-    elif wedding_pending and reading.time_of_day:
+    elif (wedding_pending or (known_wedding and names_known_event)) and reading.time_of_day:
         if reading.time_of_day == "night":
             context.event, event_text = "night_wedding", ""
         else:

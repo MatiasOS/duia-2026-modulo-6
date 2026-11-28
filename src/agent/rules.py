@@ -52,6 +52,11 @@ A bare "mañana", "tarde" or "día" is usually a date or a delay ("es mañana", 
 """
 DAYTIME_ANSWER = r"(?:es\s+)?(?:de\s+)?(?:dia|manana|mediodia|tarde)"
 """A whole message that is only a day word ("Día", "Tarde"): it answers "¿de día o de noche?"."""
+REFERENCE = r"\b(?:el|la|los|las|del|al|ese|esa|esos|esas|este|esta|estos|estas)\s+$"
+"""A definite article or demonstrative right before an event word: "la fiesta", "ese evento".
+
+Possessives are left out: "mi fiesta de egresados" is a new event, not the one already said.
+"""
 
 SHIRT_SIZES = ("XXL", "XL", "XS", "S", "M", "L")
 
@@ -89,6 +94,11 @@ class Reading:
     """Garment -> the user's description of it."""
     wedding_without_time: bool = False
     """"un casamiento" with no time of day: ask, do not guess."""
+    event_refers_back: bool = False
+    """"la fiesta", "el evento": a generic event word with a definite article or demonstrative.
+
+    It names the event already said, not a new one. Only the rules reader sets it.
+    """
     time_of_day: Optional[str] = None
     """``"night"`` or ``"day"``: answers a pending wedding question."""
     excluded_colors: list = field(default_factory=list)
@@ -149,6 +159,8 @@ def _event(message: str, reading: Reading) -> None:
         if found:
             reading.event = "other"
             reading.event_text = _phrase_from(message, found.start())
+            reading.event_refers_back = (re.search(REFERENCE, text[:found.start()]) is not None
+                                         and occasion_of(word) is None)
             return
 
 

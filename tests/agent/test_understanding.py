@@ -1,9 +1,13 @@
 """understand_request: the rules, the validation of the LLM reading and the accumulated context."""
 import unittest
+from unittest import mock
 
 from eval.contract import RequestContext
 from src.agent import rules
 from src.agent.understanding import apply, combine, understand, validate
+
+NIGHT_WEDDING = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, budget=280000)
+"""What a first message like "casamiento de noche en enero, talle 50, hasta $280.000" leaves understood."""
 
 
 class RulesTest(unittest.TestCase):
@@ -205,6 +209,66 @@ class AccumulationTest(unittest.TestCase):
         previous = RequestContext(sizes={"jacket": 50})
         apply(previous, rules.Reading(sizes={"shirt": "M"}), {}, "", False)
         self.assertEqual(previous.sizes, {"jacket": 50})
+
+
+class EventAcrossTurnsTest(unittest.TestCase):
+    """A follow-up that names the known event keeps it; a real change still changes it."""
+
+    def test_a_follow_up_that_names_the_known_event_keeps_it(self):
+        for message in ("Para el casamiento, ¿tenés algo en azul?", "La fiesta es en enero, ¿llegan a tiempo?",
+                        "Para el evento, ¿qué saco va mejor?", "El casamiento es mañana, apurate",
+                        "¿Hay algo más barato?"):
+            with self.subTest(message=message):
+                u = understand(message, NIGHT_WEDDING, {}, "", False)
+                self.assertEqual((u.context.event, u.wedding_pending), ("night_wedding", False))
+
+    def test_a_known_day_wedding_is_kept_too(self):
+        previous = RequestContext(event="other")
+        u = understand("Para el casamiento, ¿tenés algo en azul?", previous, {}, "casamiento de día", False)
+        self.assertEqual((u.context.event, u.event_text, u.wedding_pending), ("other", "casamiento de día", False))
+
+    def test_a_real_change_still_changes_the_event(self):
+        u = understand("Al final el casamiento es de día", NIGHT_WEDDING, {}, "", False)
+        self.assertEqual((u.context.event, rules.occasion_of(u.event_text)), ("other", "day_wedding"))
+        for message, text in (("Cambio de planes: ahora es para un cóctel", "cóctel"),
+                              ("Ahora es para un bautismo", "bautismo"),
+                              ("¿Y para la oficina?", "oficina")):
+            with self.subTest(message=message):
+                u = understand(message, NIGHT_WEDDING, {}, "", False)
+                self.assertEqual((u.context.event, u.event_text), ("other", text))
+        cocktail = understand("Para el casamiento, ¿tenés algo en azul?", RequestContext(event="other"), {}, "cóctel", False)
+        self.assertEqual((cocktail.context.event, cocktail.wedding_pending), (None, True))
+
+    def test_the_first_message_reads_the_event_as_before(self):
+        first = understand("Tengo un casamiento", RequestContext(), {}, "", False)
+        self.assertEqual((first.context.event, first.wedding_pending), (None, True))
+        day = understand("Casamiento a la mañana", RequestContext(), {}, "", False)
+        self.assertEqual((day.context.event, rules.occasion_of(day.event_text)), ("other", "day_wedding"))
+        party = understand("Para la fiesta de la empresa", RequestContext(), {}, "", False)
+        self.assertEqual((party.context.event, party.event_text), ("other", "fiesta de la empresa"))
+
+    def test_a_pending_wedding_is_answered_through_a_generic_word(self):
+        night = understand("La fiesta es a la noche", RequestContext(), {}, "", True)
+        self.assertEqual((night.context.event, night.wedding_pending), ("night_wedding", False))
+        day = understand("Día", RequestContext(), {}, "", True)
+        self.assertEqual((day.context.event, day.event_text, day.wedding_pending), ("other", "casamiento de día", False))
+        still = understand("La fiesta es en enero", RequestContext(), {}, "", True)
+        self.assertEqual((still.context.event, still.wedding_pending), (None, True))
+
+    def test_a_generic_word_from_the_admin_refers_back_too(self):
+        with mock.patch.object(rules, "OTHER_EVENT_WORDS", ("festejo",)):
+            kept = understand("El festejo es en enero", NIGHT_WEDDING, {}, "", False)
+            new = understand("Tengo un festejo en enero", RequestContext(), {}, "", False)
+        self.assertEqual(kept.context.event, "night_wedding")
+        self.assertEqual(new.context.event, "other")
+
+    def test_the_rules_keep_the_event_when_the_llm_reads_a_generic_one(self):
+        class Reader:
+            def read(self, *args):
+                return rules.Reading(event="other", event_text="fiesta")
+
+        u = understand("La fiesta es en enero, ¿llegan a tiempo?", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
+        self.assertEqual(u.context.event, "night_wedding")
 
 
 if __name__ == "__main__":

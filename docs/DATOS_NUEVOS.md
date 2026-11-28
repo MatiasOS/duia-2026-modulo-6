@@ -2,7 +2,7 @@
 
 Hay dos juegos de datos. `data/` es el set chico que usa el benchmark: no lo cambies sin actualizar `eval/fixtures/cases.json`. `data/full/` es el catálogo de instalación de 150 prendas que levanta `run.py`, y es el que se edita desde el admin. Para regenerarlo desde cero: `python -m src.infra.demo_catalog`.
 
-Cada producto puede declarar `occasions`, una lista con `night_wedding`, `day_wedding`, `cocktail`, `office`, `outdoor`, `casual` o `formal`. Cuando el evento no es un casamiento de noche, el asistente reconoce la ocasión en las palabras del usuario («casamiento de día», «cóctel», «entrevista») y se queda con los productos que la declaran.
+Cada producto declara en `occasions` los eventos para los que sirve: una lista con `night_wedding`, `day_wedding`, `cocktail`, `office`, `outdoor`, `casual` o `formal`. Es la única fuente (ADR-0010): un producto sin `occasions` no sirve para ningún evento. Para un casamiento de noche, el asistente se queda con los productos que declaran `night_wedding`. Para otro evento, reconoce la ocasión en las palabras del usuario («casamiento de día», «cóctel», «entrevista») y se queda con los productos que la declaran.
 
 La forma más simple es el panel **/admin** (<http://localhost:8501/admin>): tabla editable, importación CSV, imágenes y guías, con validación y reconstrucción automáticas. Lo que sigue describe el formato y el camino manual.
 
@@ -33,7 +33,7 @@ Va en el grupo `jackets` o `shirts`:
   "color_name": "negro",
   "price": 199000,
   "stock": {"48": 1, "50": 2, "52": 0},
-  "fits_night_wedding": true,
+  "occasions": ["night_wedding", "formal"],
   "season": "summer",
   "description": "Saco de lino negro, liviano y formal, para casamiento de noche en verano. Combina con camisa clara."
 }
@@ -46,7 +46,7 @@ Va en el grupo `jackets` o `shirts`:
 | `price` | Entero en pesos, sin puntos: `199000` |
 | `stock` | `{talle: unidades}`. Sacos con talle numérico (`"50"`), camisas `XS`–`XXL`. Un talle con 0 es "agotado en ese talle" |
 | `season` | `summer` o `winter` |
-| `fits_night_wedding` | `true`/`false`: el único evento que el catálogo certifica |
+| `occasions` | Opcional. Lista de ocasiones para las que sirve la prenda (`night_wedding`, `day_wedding`, `cocktail`, `office`, `outdoor`, `casual`, `formal`). Sin ella, la prenda no sirve para ningún evento |
 | `color_name` | Color en minúsculas y en español; es el que se compara con el color pedido |
 | `description` | La ficha que indexa el RAG: describí tela, color, uso y con qué combina |
 
@@ -65,11 +65,13 @@ Para que los usuarios nuevos lo vean ordenado por popularidad, agregá `"SAC-099
 
 ## Un evento nuevo de punta a punta
 
-Hoy el catálogo solo certifica el casamiento de noche. Para sumar, por ejemplo, "gala":
+Un evento nuevo es una ocasión más: no lleva columnas nuevas (ADR-0010). Para sumar, por ejemplo, un bautismo:
 
-1. Agregar `fits_gala` a cada producto en `data/catalog.json`, en el esquema de `src/infra/stock_db.py` y en los metadatos de `src/infra/corpus_index.py`.
-2. Mapearlo en `src/agent/ranking.py` (`FLAG_BY_EVENT`), en las reglas (`src/agent/rules.py`) y en `eval/contract.py` (`EVENTS`). El cambio de contrato se coordina con la evaluación (regla 6).
-3. Escribir la guía del evento y un caso en `eval/fixtures/cases.json`.
+1. Agregar `baptism` a `OCCASIONS` en `src/infra/validate.py`, la lista única de ocasiones. Después, sumar su patrón en `OCCASION_PATTERNS` de `src/agent/rules.py` (cómo la nombra el usuario) y su etiqueta en `OCCASION_LABEL` de `src/ui/pages/admin.py`; un test controla que la página ofrezca las mismas ocasiones que acepta el validador.
+2. Declararla en `occasions` de los productos que sirven, desde el admin o en `data/full/catalog.json`.
+3. Escribir la guía del evento.
+
+Si además el benchmark tiene que evaluarlo como evento propio, es un cambio de contrato: `EVENTS` en `eval/contract.py` y `docs/CONTRACT.md`, coordinado con la evaluación (regla 6), más el oráculo y un caso en `eval/fixtures/cases.json`.
 
 ## Un perfil (`data/profiles.json`)
 

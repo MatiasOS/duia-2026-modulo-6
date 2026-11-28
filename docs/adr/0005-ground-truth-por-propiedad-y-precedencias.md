@@ -27,7 +27,7 @@ Faltaba además definir qué hace el asistente cuando aplican dos conductas a la
 - El resultado del benchmark no depende de los pesos del ranking: implementación puede ajustarlos sin romper casos.
 - Los pesos del prototipo (0,6 contexto, 0,24 perfil, 0,16 similares) quedan como referencia no vinculante. El mock usa popularidad en lugar de usuarios similares porque el seed no tiene datos de co-compra.
 - Cambiar `data/` exige actualizar `acceptable` y `acceptable_constraints`; el test de doble entrada avisa si quedan desalineados.
-- El oráculo modela un solo evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos. Otro evento se trata como no avalable.
+- El oráculo modela un solo evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos. Un producto avala el evento si lo declara en su lista `occasions` (ADR-0010). Otro evento se trata como no avalable.
 
 ## Alternativas consideradas
 

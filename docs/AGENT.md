@@ -58,6 +58,6 @@ Además de los 6 slots, el estado guarda lo que el usuario dijo y moldea la elec
 
 ## Cómo extenderlo
 
-- **Otro evento:** agregar el flag al catálogo (`fits_<evento>`), mapearlo en `ranking.FLAG_BY_EVENT` y en `rules`, sumar la guía, y alinear `eval/fixtures/` (regla 7 de `AGENTS.md`).
+- **Otro evento:** agregar la ocasión a `OCCASIONS` de `src/infra/validate.py` (la lista única), su patrón a `rules.OCCASION_PATTERNS` y su etiqueta a `OCCASION_LABEL` de la página de administración; después, declararla en `occasions` de los productos que sirven y sumar la guía. No se agregan columnas por evento (ADR-0010). Si cambian los datos del benchmark, alinear `eval/fixtures/` (regla 7 de `AGENTS.md`).
 - **Otra prenda buscada:** hoy los rankings ordenan sacos (`PRIMARY_GARMENT`), como pide el contrato.
 - **Persistir conversaciones:** el estado de `run_turn` es un dict con dataclasses. Se puede serializar y guardar en una base (NoSQL o un checkpointer de LangGraph) indexado por sesión, desde la API.

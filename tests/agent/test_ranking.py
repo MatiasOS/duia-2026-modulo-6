@@ -7,13 +7,13 @@ from src.agent.ranking import Item, Preferences, blocking_constraint, rank, viol
 
 def jacket(sku, price, stock=2, color="azul", season="summer", fits=True, semantic=0.5):
     facts = {"id": sku, "type": "jacket", "name": sku, "color_name": color, "price": price,
-             "fits_night_wedding": fits, "season": season}
+             "fits_occasion": fits, "season": season}
     return Item(facts=facts, size=50, stock=stock, price=price, semantic=semantic)
 
 
 def shirt(sku, price, stock=5, semantic=0.5):
     facts = {"id": sku, "type": "shirt", "name": sku, "color_name": "blanco", "price": price,
-             "fits_night_wedding": True, "season": "summer"}
+             "fits_occasion": True, "season": "summer"}
     return Item(facts=facts, size="M", stock=stock, price=price, semantic=semantic)
 
 
@@ -103,14 +103,15 @@ class PreferencesTest(unittest.TestCase):
         again = rank(items, ctx, None, {}, Preferences(shown=(("A", "S1"),), alternative=True))
         self.assertEqual(again.chosen[0].id, "B")
 
-    def test_another_event_keeps_the_products_that_declare_its_occasion(self):
-        ctx = RequestContext(event="other", season="summer", sizes={"jacket": 50}, budget=250000)
-        day = jacket("DAY", 150000)
-        day.facts["fits_occasion"] = True
-        night = jacket("NIGHT", 150000, semantic=0.9)
-        result = rank([day, night], ctx, None, {})
-        self.assertEqual([i.id for i in result.chosen], ["DAY"])
-        self.assertIn("occasion", next(c for c in result.candidates if c.id == "NIGHT").violations)
+    def test_every_event_keeps_the_products_that_declare_its_occasion(self):
+        for event in ("night_wedding", "other"):
+            with self.subTest(event=event):
+                ctx = RequestContext(event=event, season="summer", sizes={"jacket": 50}, budget=250000)
+                fitting = jacket("FITS", 150000)
+                other = jacket("OTHER", 150000, fits=False, semantic=0.9)
+                result = rank([fitting, other], ctx, None, {})
+                self.assertEqual([i.id for i in result.chosen], ["FITS"])
+                self.assertIn("occasion", next(c for c in result.candidates if c.id == "OTHER").violations)
 
     def test_several_options_with_different_jackets_first(self):
         items = [jacket("A", 190000, semantic=0.9), jacket("B", 180000, semantic=0.5), jacket("C", 170000, semantic=0.4)]

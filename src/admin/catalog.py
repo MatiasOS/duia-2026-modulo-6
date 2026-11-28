@@ -12,10 +12,11 @@ from the admin and kept in ``storage/images/`` (served by the API).
 
 CSV format (one product per row, UTF-8, comma separated)::
 
-    id,type,name,color,color_name,price,stock,fits_night_wedding,season,description,image
-    SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,true,summer,"Saco de lino...",https://...
+    id,type,name,color,color_name,price,stock,season,description,image,occasions
+    SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,summer,"Saco de lino...",https://...,night_wedding;formal
 
-``stock`` is ``size:units`` pairs separated by ``;``.
+``stock`` is ``size:units`` pairs separated by ``;``, and ``occasions`` the occasions
+the product fits, also separated by ``;``.
 """
 from __future__ import annotations
 
@@ -32,8 +33,8 @@ from typing import Optional
 
 from src.infra.validate import validate
 
-CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "fits_night_wedding", "season",
-               "description", "image", "occasions")
+CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description", "image",
+               "occasions")
 GROUP_BY_TYPE = {"jacket": "jackets", "shirt": "shirts", "trousers": "trousers", "shoes": "shoes"}
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -122,7 +123,6 @@ class Catalog:
         for p in self.products():
             row = {k: p.get(k, "") for k in CSV_COLUMNS}
             row["stock"] = ";".join(f"{size}:{units}" for size, units in p["stock"].items())
-            row["fits_night_wedding"] = "true" if p.get("fits_night_wedding") else "false"
             row["occasions"] = ";".join(p.get("occasions", []))
             writer.writerow(row)
         return out.getvalue()
@@ -140,7 +140,9 @@ class Catalog:
             by_id = {p["id"]: p for p in self.products()}
             by_id.update({p["id"]: p for p in rows})
             products = list(by_id.values())
-        return len(rows), self.save_products(products)
+        ignored = ignored_columns(text)
+        notes = [f"CSV columns ignored, the catalog does not have them: {ignored}"] if ignored else []
+        return len(rows), notes + self.save_products(products)
 
     def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
         """Store an uploaded image for ``sku`` and point the product at it. Returns the image path."""
@@ -170,14 +172,12 @@ def _stripped(value: object) -> object:
 
 
 def _clean_product(product: dict) -> dict:
-    """Types as the seed has them (int price, dict stock, bool flag), dropping empty extras."""
+    """Types as the seed has them (int price, dict stock, occasions list), dropping empty extras."""
     clean = {k: product[k] for k in CSV_COLUMNS if k in product}
     if isinstance(clean.get("stock"), str):
         clean["stock"] = parse_stock(clean["stock"])
     if isinstance(clean.get("price"), str) and clean["price"].strip().isdigit():
         clean["price"] = int(clean["price"])
-    if isinstance(clean.get("fits_night_wedding"), str):
-        clean["fits_night_wedding"] = clean["fits_night_wedding"].strip().lower() in ("true", "1", "si", "sí", "yes")
     if not clean.get("image"):
         clean.pop("image", None)
     if isinstance(clean.get("occasions"), str):
@@ -211,6 +211,12 @@ def parse_csv(text: str) -> tuple[list[dict], list[str]]:
             errors.append(f"line {line}: price {product['price']!r} must be an integer")
         rows.append(product)
     return rows, errors
+
+
+def ignored_columns(text: str) -> list[str]:
+    """Header columns that are not in ``CSV_COLUMNS``: the import drops their values."""
+    header = next(csv.reader(io.StringIO(text.lstrip("﻿"))), [])
+    return [column for column in header if column.strip() and column not in CSV_COLUMNS]
 
 
 def find_image(images_dir: Path, name: str) -> Optional[Path]:

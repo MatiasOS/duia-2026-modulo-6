@@ -10,9 +10,9 @@ What it checks:
 * Every file: the root is a JSON object.
 * ``catalog.json``: each group is a list of objects; unique ids with the store's
   prefixes (``SAC-``, ``CAM-``), a known garment type, a non-empty name, a
-  positive integer price, stock as ``{size: units >= 0}``, a known season, a
-  boolean occasion flag, a ``#RRGGBB`` color, a lowercase color name and a
-  non-empty description (it is what the RAG indexes).
+  positive integer price, stock as ``{size: units >= 0}``, a known season,
+  occasions from ``OCCASIONS``, a ``#RRGGBB`` color, a lowercase color name and
+  a non-empty description (it is what the RAG indexes).
 * ``guides.json``: a non-empty ``"guides"`` list of objects with unique ``GUIA-``
   ids and a non-empty text; without guides no event has evidence.
 * ``popularity.json``: ``units_sold`` is an object of counts (integers >= 0);
@@ -38,13 +38,18 @@ GARMENT_TYPES = ("jacket", "shirt", "trousers", "shoes")
 """The same as ``eval.contract.GARMENTS``."""
 SEASONS = ("summer", "winter", "all")
 """``eval.contract.SEASONS``, plus ``"all"`` for all-year footwear."""
+OCCASIONS = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
+"""The occasions a product can declare in its ``occasions`` list: the only source of which events it fits.
+
+The contract's events stay ``night_wedding`` / ``other``; for ``other`` the agent finds the occasion
+in the user's words (``src.agent.rules.OCCASION_PATTERNS``). ADR-0010.
+"""
 ID_PREFIX = {"jacket": "SAC-", "shirt": "CAM-", "trousers": "PAN-", "shoes": "ZAP-"}
 GUIDE_ID = re.compile(r"^GUIA-\d+$")
 PRODUCT_ID = re.compile(r"^[A-Z]{3}-\d{3,}$")
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SHIRT_SIZES = {"XS", "S", "M", "L", "XL", "XXL"}
-REQUIRED = ("id", "type", "name", "color", "color_name", "price", "stock", "fits_night_wedding", "season",
-            "description")
+REQUIRED = ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description")
 
 
 @dataclass
@@ -128,8 +133,6 @@ def _check_product(product: dict, report: Report) -> None:
                 report.errors.append(f"{pid}: shirt size {size!r} must be one of {sorted(SHIRT_SIZES)}")
     if product["season"] not in SEASONS:
         report.errors.append(f"{pid}: season {product['season']!r} not in {SEASONS}")
-    if not isinstance(product["fits_night_wedding"], bool):
-        report.errors.append(f"{pid}: fits_night_wedding must be true or false")
     color = product["color"]
     if not isinstance(color, str) or not HEX_COLOR.match(color):
         report.errors.append(f"{pid}: color must be #RRGGBB")
@@ -137,9 +140,8 @@ def _check_product(product: dict, report: Report) -> None:
     if not _is_text(color_name) or color_name != color_name.lower():
         report.errors.append(f"{pid}: color_name must be a lowercase Spanish color (azul, verde...)")
     occasions = product.get("occasions", [])
-    known = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
-    if not isinstance(occasions, list) or any(o not in known for o in occasions):
-        report.errors.append(f"{pid}: occasions must be a list of {list(known)}")
+    if not isinstance(occasions, list) or any(o not in OCCASIONS for o in occasions):
+        report.errors.append(f"{pid}: occasions must be a list of {list(OCCASIONS)}")
     image = product.get("image")
     if image not in (None, "") and not re.match(r"^(https?://\S+|/images/[\w.-]+)$", str(image)):
         report.errors.append(f"{pid}: image must be an http(s) URL or an uploaded /images/<file>")

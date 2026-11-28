@@ -86,6 +86,23 @@ class BuildTest(unittest.TestCase):
         with StockDB(self.db_path) as stock_db:
             self.assertEqual(stock_db.describe()["products"], len(self.products))
 
+    def test_a_product_keeps_the_occasions_it_declares(self):
+        jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
+                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "season": "summer",
+                  "occasions": ["night_wedding", "formal"]}
+        build_stock_db(self.db_path, [jacket])
+        with StockDB(self.db_path) as stock_db:
+            self.assertEqual(stock_db.product("SAC-0999")["occasions"], ["night_wedding", "formal"])
+
+    def test_opening_a_base_with_a_column_the_schema_dropped_says_how_to_rebuild_it(self):
+        build_stock_db(self.db_path, self.products)
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("ALTER TABLE products ADD COLUMN dropped_flag INTEGER NOT NULL DEFAULT 0")
+        connection.commit()
+        connection.close()
+        with self.assertRaisesRegex(RuntimeError, "src.infra.build"):
+            StockDB(self.db_path)
+
     def test_a_failed_build_keeps_the_previous_base(self):
         """A failed build keeps the previous base.
 

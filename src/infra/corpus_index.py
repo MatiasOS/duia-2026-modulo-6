@@ -66,7 +66,6 @@ def documents_from_seed(products: list[dict], guides: list[dict]) -> list[Source
                 "kind": "sheet",
                 "type": product["type"],
                 "season": product["season"],
-                "fits_night_wedding": bool(product["fits_night_wedding"]),
                 "color_name": product["color_name"],
             },
         )

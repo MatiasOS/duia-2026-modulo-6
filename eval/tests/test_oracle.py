@@ -32,6 +32,14 @@ class ViolatedConstraints(unittest.TestCase):
     def test_an_event_the_catalog_does_not_model_cannot_be_vouched_for(self):
         self.assertEqual(self.violated("SAC-0388", event="other"), ["occasion"])
 
+    def test_a_product_fits_the_event_its_occasions_list(self):
+        jacket = {"id": "SAC-0999", "type": "jacket", "color_name": "negro", "price": 199000,
+                  "stock": {"50": 2}, "season": "summer"}
+        for occasions, violated in ((["night_wedding", "formal"], []), (["day_wedding"], ["occasion"]), ([], ["occasion"])):
+            with self.subTest(occasions=occasions):
+                product = {**jacket, "occasions": occasions}
+                self.assertEqual(oracle.violated_constraints(product, WEDDING_SIZE_50), violated)
+
     def test_ignore_relaxes_a_constraint(self):
         product = seed().products["SAC-0602"]
         self.assertEqual(oracle.violated_constraints(product, WEDDING_SIZE_50, frozenset({"season"})), [])

@@ -9,8 +9,10 @@ What this module adds to the notebook pattern:
 * the model is checked against ``models.list()`` before the first call (Class 5
   does the same: "the Groq catalog changes often") and a missing model fails with
   the list of available ones. There is no silent fallback to another model.
-* a 429 from the free plan is retried after a wait (the ``gepa`` notebook says to
-  wait a minute); the number of retries goes into the usage.
+* a 429 from the free plan is retried after the wait Groq asks for, as long as one
+  call sleeps at most ``RETRY_WAIT_BUDGET`` seconds in all. A longer wait (a daily
+  limit asks for minutes) is raised at once, so the turn answers with rules and
+  templates. The number of retries goes into the usage.
 * the citations are the ids the answer mentions *and* that were retrieved: the
   contract (invariant 8) rejects a citation that was not retrieved.
 """
@@ -27,6 +29,18 @@ from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION, build_messages
 
 SOURCE_ID = re.compile(r"\b[A-Z]{2,}-\d+\b")
 """Source ids look like SAC-0388, CAM-1102 and GUIA-07."""
+
+RETRY_WAIT_BUDGET = 30.0
+"""Seconds one LLM call may sleep on 429s, across all its retries.
+
+A turn sleeps while it holds the assistant's lock and the session store's lock, so
+every conversation waits with it. A call whose next wait would take it past this
+raises the 429 instead, and the turn answers with rules and templates. A daily limit
+asks for minutes or hours ("try again in 13m25.152s"): no retry fits.
+"""
+
+SECONDS_PER_UNIT = {"h": 3600.0, "m": 60.0, "s": 1.0, "ms": 0.001}
+"""The units of a Go duration, the way Groq writes the wait in a 429 ("1h2m3.5s", "850ms")."""
 
 
 class LLMConfigurationError(RuntimeError):
@@ -73,7 +87,8 @@ def build_llm(settings: LLMSettings) -> Any:
     """A ``ChatGroq`` for ``settings``. Needs ``GROQ_API_KEY`` and a model Groq still serves.
 
     The client does not retry (``max_retries=0``): the retries on a 429 are made by
-    ``Generator``, which waits long enough. Qwen3 reasons before answering; ``"hidden"``
+    ``invoke_with_retries``, which waits what Groq asks for within ``RETRY_WAIT_BUDGET``.
+    Qwen3 reasons before answering; ``"hidden"``
     keeps the reasoning out of the answer text (and out of the structured output), as the
     Codex version of the agent did.
 
@@ -107,25 +122,52 @@ def _is_rate_limit(error: Exception) -> bool:
     return getattr(error, "status_code", None) == 429 or type(error).__name__ == "RateLimitError"
 
 
+def _header_wait(error: Exception) -> Optional[float]:
+    """The ``retry-after`` header of the 429's response, in seconds; ``None`` when there is no number."""
+    headers = getattr(getattr(error, "response", None), "headers", None) or {}
+    try:
+        return float(headers["retry-after"])
+    except (KeyError, ValueError):
+        return None
+
+
 def retry_after(error: Exception, default: float) -> float:
-    """The wait Groq asks for in a 429 ("Please try again in 1.55s"), capped; ``default`` if it says none."""
-    found = re.search(r"try again in ([\d.]+)(ms|s)", str(error))
-    if not found:
-        return default
-    seconds = float(found.group(1)) / (1000 if found.group(2) == "ms" else 1)
-    return min(seconds + 0.5, 30.0)
+    """The wait a 429 asks for, plus a 0.5 s margin; ``default`` if it names none.
+
+    Groq's ``retry-after`` header (seconds) comes first, then the wait in the message,
+    written as a Go duration ("try again in 1.55s", "850ms", "13m25.152s", "1h2m3.5s").
+    The wait is not capped: whether it is worth sleeping is ``invoke_with_retries``'s call.
+    """
+    seconds = _header_wait(error)
+    if seconds is None:
+        found = re.search(r"try again in ((?:[\d.]+(?:h|ms|m|s))+)", str(error))
+        if not found:
+            return default
+        parts = re.findall(r"([\d.]+)(h|ms|m|s)", found.group(1))
+        seconds = sum(float(number) * SECONDS_PER_UNIT[unit] for number, unit in parts)
+    return seconds + 0.5
 
 
 def invoke_with_retries(call: Callable[[], Any], retries: int = 3, default_wait: float = 20.0,
-                        sleep: Callable[[float], None] = time.sleep) -> tuple[Any, int]:
-    """Run ``call``; on a 429 wait what Groq asks (or ``default_wait`` x attempt) and try again."""
+                        sleep: Callable[[float], None] = time.sleep,
+                        wait_budget: float = RETRY_WAIT_BUDGET) -> tuple[Any, int]:
+    """Run ``call``; on a 429 wait what Groq asks (or ``default_wait`` x attempt) and try again.
+
+    The waits of one call add up to ``wait_budget`` seconds at most: a 429 whose wait
+    would pass it is raised at once, without sleeping.
+    """
+    slept = 0.0
     for attempt in range(retries + 1):
         try:
             return call(), attempt
         except Exception as error:
             if not _is_rate_limit(error) or attempt == retries:
                 raise
-            sleep(retry_after(error, default_wait * (attempt + 1)))
+            wait = retry_after(error, default_wait * (attempt + 1))
+            if slept + wait > wait_budget:
+                raise
+            sleep(wait)
+            slept += wait
     raise AssertionError("unreachable")
 
 

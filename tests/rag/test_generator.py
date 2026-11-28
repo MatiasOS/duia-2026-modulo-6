@@ -4,6 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest import mock
 
+import groq
 import httpx
 
 from eval.contract import Context
@@ -16,6 +17,8 @@ from src.rag.generator import (
     build_llm,
     check_model_available,
     extract_citations,
+    invoke_with_retries,
+    retry_after,
 )
 from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION
 
@@ -47,6 +50,12 @@ class RateLimitError(Exception):
     """Named like the Groq SDK exception: that is what the retry looks at."""
 
     status_code = 429
+
+
+def limit(wait):
+    """A 429 worded as Groq words a daily-limit rejection, asking to wait ``wait`` (a Go duration)."""
+    return RateLimitError("Rate limit reached for model `qwen/qwen3.8-27b` on tokens per day (TPD): Limit 200000, "
+                          f"Used 199412, Requested 1104. Please try again in {wait}. Need more tokens?")
 
 
 class CitationsTest(unittest.TestCase):
@@ -93,18 +102,18 @@ class AnswerTest(unittest.TestCase):
         self.assertEqual(answer.usage, {"input_tokens": 0, "output_tokens": 0, "retries": 0})
 
     def test_a_rate_limit_is_retried_after_waiting_longer_each_time(self):
-        answer = self.generator(RateLimitError("429"), RateLimitError("429"), response("ok (GUIA-07)")).answer_with_context(
-            "q", [GUIDE]
-        )
-        self.assertEqual(self.sleeps, [20.0, 40.0])
-        self.assertEqual(answer.usage["retries"], 2)
-        self.assertEqual(len(self.llm.calls), 3)
+        script = [RateLimitError("429")] * 3 + [response("ok (GUIA-07)")]
+        answer = self.generator(*script, wait_seconds=5.0).answer_with_context("q", [GUIDE])
+        self.assertEqual(self.sleeps, [5.0, 10.0, 15.0])
+        self.assertEqual(answer.usage["retries"], 3)
+        self.assertEqual(len(self.llm.calls), 4)
 
     def test_the_rate_limit_is_raised_when_the_retries_run_out(self):
-        generator_ = self.generator(*[RateLimitError("429")] * 3, retries=2)
+        generator_ = self.generator(*[limit("1s")] * 3, retries=2)
         with self.assertRaises(RateLimitError):
             generator_.answer_with_context("q", [GUIDE])
         self.assertEqual(len(self.llm.calls), 3)
+        self.assertEqual(self.sleeps, [1.5, 1.5])
 
     def test_any_other_error_is_raised_at_once(self):
         generator_ = self.generator(ValueError("bad request"))
@@ -120,6 +129,60 @@ class AnswerTest(unittest.TestCase):
     def test_usage_is_zero_when_the_model_reports_none(self):
         answer = self.generator(SimpleNamespace(content="ok", usage_metadata=None)).answer_with_context("q", [GUIDE])
         self.assertEqual((answer.usage["input_tokens"], answer.usage["output_tokens"]), (0, 0))
+
+
+class RetryAfterTest(unittest.TestCase):
+    """The wait a 429 asks for, read from Groq's header or its message, plus a 0.5 s margin."""
+
+    def test_the_wait_is_read_from_hours_minutes_seconds_and_milliseconds(self):
+        for wait, seconds in (("850ms", 1.35), ("1.55s", 2.05), ("45s", 45.5), ("7m12s", 432.5),
+                              ("13m25.152s", 805.652), ("1h2m3.5s", 3724.0)):
+            with self.subTest(wait):
+                self.assertAlmostEqual(retry_after(limit(wait), 20.0), seconds)
+
+    def test_the_retry_after_header_of_groqs_error_wins_over_the_text(self):
+        request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+        error = groq.RateLimitError(str(limit("13m25.152s")), body=None,
+                                    response=httpx.Response(429, headers={"retry-after": "806"}, request=request))
+        self.assertEqual(retry_after(error, 20.0), 806.5)
+
+    def test_without_a_wait_the_default_is_used(self):
+        self.assertEqual(retry_after(RateLimitError("429"), 20.0), 20.0)
+
+
+class RetryBudgetTest(unittest.TestCase):
+    """A call sleeps at most 30 s on 429s in total; a wait past that raises at once, without sleeping."""
+
+    def setUp(self):
+        self.sleeps = []
+
+    def run_call(self, llm):
+        return invoke_with_retries(lambda: llm.invoke([]), sleep=self.sleeps.append)
+
+    def test_a_wait_longer_than_the_budget_raises_at_once_without_sleeping(self):
+        llm = FakeLLM(limit("13m25.152s"), response("ok"))
+        with self.assertRaises(RateLimitError):
+            self.run_call(llm)
+        self.assertEqual((self.sleeps, len(llm.calls)), ([], 1))
+
+    def test_a_short_wait_is_slept_and_the_call_retried(self):
+        llm = FakeLLM(limit("17.2s"), response("ok"))
+        _, retries = self.run_call(llm)
+        self.assertEqual(retries, 1)
+        self.assertEqual(len(self.sleeps), 1)
+        self.assertAlmostEqual(self.sleeps[0], 17.7)
+
+    def test_the_budget_counts_every_sleep_of_the_call(self):
+        llm = FakeLLM(RateLimitError("429"), limit("9.5s"), limit("1s"), response("ok"))
+        with self.assertRaises(RateLimitError):
+            self.run_call(llm)
+        self.assertEqual((self.sleeps, len(llm.calls)), ([20.0, 10.0], 3))
+
+    def test_rate_limits_without_a_wait_sleep_at_most_the_budget(self):
+        llm = FakeLLM(*[RateLimitError("429")] * 4)
+        with self.assertRaises(RateLimitError):
+            self.run_call(llm)
+        self.assertEqual(self.sleeps, [20.0])
 
 
 class ModelCheckTest(unittest.TestCase):

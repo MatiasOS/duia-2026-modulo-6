@@ -111,6 +111,23 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(saved["image"], "https://example.com/saco.jpg")
         self.assertTrue(any((Path(self._tmp.name) / "storage" / "backups").iterdir()))
 
+    def test_restore_backup_puts_back_the_files_the_last_save_replaced(self):
+        before = (self.data / "catalog.json").read_bytes()
+        self.catalog.upsert_product(self.new_jacket())
+        self.catalog.restore_backup()
+        self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+
+    def test_restore_backup_leaves_files_the_last_save_did_not_replace(self):
+        """Two saves in the same second share a backup folder; undoing the second keeps the first."""
+        guides = (self.data / "guides.json").read_bytes()
+        with mock.patch("src.admin.catalog.time.strftime", return_value="20261128-120000"):
+            self.catalog.upsert_product(self.new_jacket())
+            saved = (self.data / "catalog.json").read_bytes()
+            self.catalog.save_guides(self.catalog.guides() + [{"id": "GUIA-20", "text": "Gala: smoking negro."}])
+        self.catalog.restore_backup()
+        self.assertEqual((self.data / "catalog.json").read_bytes(), saved)
+        self.assertEqual((self.data / "guides.json").read_bytes(), guides)
+
     def test_an_invalid_change_writes_nothing(self):
         before = (self.data / "catalog.json").read_text(encoding="utf-8")
         with self.assertRaises(CatalogError) as raised:

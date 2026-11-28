@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 try:
     import chromadb  # noqa: F401
@@ -19,7 +20,13 @@ except ImportError:  # pragma: no cover
 from eval.seed import load
 from src.infra import seed_data
 from src.infra.config import ROOT
-from src.infra.corpus_index import CorpusIndex, EmbeddingModelMismatchError, documents_from_seed
+from src.infra.corpus_index import (
+    CorpusIndex,
+    EmbeddingModelMismatchError,
+    IndexNotBuiltError,
+    documents_from_seed,
+)
+from tests.storage import model_download_fails
 
 DIMENSIONS = 64
 MODEL = "fake/bag-of-words"
@@ -147,6 +154,63 @@ class CorpusIndexTest(unittest.TestCase):
         self.addCleanup(other.close)
         with self.assertRaises(EmbeddingModelMismatchError):
             other.count()
+
+
+@unittest.skipIf(chromadb is None, "chromadb is not installed")
+class IndexLifecycleTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.chroma_dir = Path(tmp.name) / "chroma"
+        self.documents = documents_from_seed(
+            seed_data.load_products(ROOT / "data"), seed_data.load_guides(ROOT / "data")
+        )
+
+    def open_index(self, embedder=fake_embedder) -> CorpusIndex:
+        index = CorpusIndex(self.chroma_dir, MODEL, embedder=embedder)
+        self.addCleanup(index.close)
+        return index
+
+    def test_failed_rebuild_keeps_the_previous_documents(self):
+        self.open_index().rebuild(self.documents)
+        with self.assertRaises(OSError):
+            self.open_index(model_download_fails).rebuild(self.documents)
+        reopened = self.open_index()
+        self.assertEqual(reopened.count(), len(self.documents))
+        target = next(d for d in self.documents if d.id == "GUIA-07")
+        self.assertEqual(reopened.search(target.text, k=1)[0].id, "GUIA-07")
+
+    def test_failed_first_build_leaves_no_index(self):
+        index = self.open_index(model_download_fails)
+        with self.assertRaises(OSError):
+            index.rebuild(self.documents)
+        with self.assertRaises(IndexNotBuiltError):
+            index.count()
+
+    def test_reading_an_unbuilt_index_names_the_build_command(self):
+        index = self.open_index()
+        with self.assertRaises(IndexNotBuiltError) as counted:
+            index.count()
+        with self.assertRaises(IndexNotBuiltError) as searched:
+            index.search("casamiento de noche")
+        self.assertIn("python -m src.infra.build", str(counted.exception))
+        self.assertIn("python -m src.infra.build", str(searched.exception))
+
+    def test_reading_an_empty_index_is_refused(self):
+        index = self.open_index()
+        self.assertEqual(index.rebuild([]), 0)
+        with self.assertRaises(IndexNotBuiltError):
+            index.count()
+        with self.assertRaises(IndexNotBuiltError):
+            index.search("saco")
+
+    def test_a_delete_error_other_than_not_found_propagates(self):
+        index = self.open_index()
+        index.rebuild(self.documents)
+        with mock.patch.object(index._client, "delete_collection", side_effect=RuntimeError("database is locked")):
+            with self.assertRaises(RuntimeError):
+                index.rebuild(self.documents)
+        self.assertEqual(index.count(), len(self.documents))
 
 
 if __name__ == "__main__":

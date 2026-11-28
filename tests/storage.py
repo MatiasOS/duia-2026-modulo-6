@@ -13,6 +13,11 @@ def constant_embedding(texts: list[str]) -> list[list[float]]:
     return [[1.0, 0.0]] * len(texts)
 
 
+def model_download_fails(texts: list[str]) -> list[list[float]]:
+    """An embedder whose model cannot be downloaded: it fails the way Hugging Face does offline."""
+    raise OSError("We couldn't connect to 'https://huggingface.co' to load this file")
+
+
 def offline_storage(folder: Path) -> Settings:
     """Settings whose storage is ``folder``: the seed's stock base and a RAG index built with a constant embedder.
 

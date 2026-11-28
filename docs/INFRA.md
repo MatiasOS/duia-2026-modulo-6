@@ -67,6 +67,7 @@ Dos reglas que vienen del curso (`RAG_Chroma_Colab.ipynb`, filminas Clase 2):
 
 - La métrica se declara cada vez que se abre la colección; si no, una colección reabierta usa L2 y el score deja de ser el coseno.
 - El mismo modelo indexa y consulta. La colección guarda el nombre del modelo y lanza `EmbeddingModelMismatchError` si se abre con otro: hay que reconstruir con `python3 -m src.infra.build --index-only`.
+- Si el índice falta o está vacío (por ejemplo, tras un build cortado), leerlo lanza `IndexNotBuiltError`, el asistente no arranca y hay que correr `python3 -m src.infra.build`. Un build que falla al calcular los embeddings deja el índice anterior intacto.
 
 ### Scores observados
 

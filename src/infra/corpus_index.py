@@ -4,11 +4,13 @@ Pattern from ``RAG_Chroma_Colab.ipynb`` (Class 2): a multilingual
 sentence-transformers model, normalized embeddings, a cosine collection and
 ``upsert`` by id. Two lessons from that notebook are enforced here:
 
-* the cosine metric is declared every time the collection is opened (without it
-  a reopened collection falls back to L2 and ``1 - distance`` is no longer the
-  cosine similarity);
+* the cosine metric and the model name are set when ``rebuild`` creates the
+  collection, and Chroma keeps them on reopen (without the metric a collection
+  falls back to L2 and ``1 - distance`` is no longer the cosine similarity);
 * the same model must index and query, so the collection records the model name
   and refuses to open with another one.
+
+Reading never creates: a missing or empty index raises ``IndexNotBuiltError``.
 
 The index only retrieves. Deciding that the evidence is insufficient is the
 agent's job, which is why the similarity score is returned with every hit.
@@ -27,6 +29,10 @@ Embedder = Callable[[list[str]], list[list[float]]]
 
 class EmbeddingModelMismatchError(RuntimeError):
     """The index was built with a different embedding model: rebuild it."""
+
+
+class IndexNotBuiltError(RuntimeError):
+    """The index is missing or empty, for example after a build that was cut short: build it."""
 
 
 @dataclass(frozen=True)
@@ -93,6 +99,7 @@ class CorpusIndex:
     def __init__(self, chroma_dir: Path, model_name: str, embedder: Optional[Embedder] = None) -> None:
         import chromadb
 
+        self.chroma_dir = chroma_dir
         self.model_name = model_name
         self._embed = embedder or SentenceTransformerEmbedder(model_name)
         self._client = chromadb.PersistentClient(
@@ -102,32 +109,49 @@ class CorpusIndex:
     def _collection_metadata(self) -> dict:
         return {"hnsw:space": "cosine", "embedding_model": self.model_name}
 
-    def _open(self):
-        collection = self._client.get_or_create_collection(
-            COLLECTION_NAME, metadata=self._collection_metadata(), embedding_function=None
+    def _not_built(self, reason: str) -> IndexNotBuiltError:
+        return IndexNotBuiltError(
+            f"RAG index at {self.chroma_dir} is {reason}; build it with python -m src.infra.build"
         )
+
+    def _open(self):
+        from chromadb.errors import NotFoundError
+
+        try:
+            collection = self._client.get_collection(COLLECTION_NAME, embedding_function=None)
+        except NotFoundError:
+            raise self._not_built("missing: no collection") from None
         built_with = (collection.metadata or {}).get("embedding_model")
         if built_with != self.model_name:
             raise EmbeddingModelMismatchError(
                 f"index built with {built_with!r}, configured model is {self.model_name!r}; rebuild the index"
             )
+        if collection.count() == 0:
+            raise self._not_built("empty")
         return collection
 
     def rebuild(self, documents: list[SourceDocument]) -> int:
         """Drop the collection and index ``documents`` again. Returns how many were indexed.
 
+        The embeddings are computed before anything is dropped, so a failure while
+        embedding (the model download dies, say) leaves the previous index as it was.
         On the first build there is no collection to drop, which is not an error.
         """
+        from chromadb.errors import NotFoundError
+
+        embeddings = self._embed([d.text for d in documents]) if documents else []
         try:
             self._client.delete_collection(COLLECTION_NAME)
-        except Exception:
+        except NotFoundError:
             pass
-        collection = self._open()
+        collection = self._client.create_collection(
+            COLLECTION_NAME, metadata=self._collection_metadata(), embedding_function=None
+        )
         if documents:
             collection.upsert(
                 ids=[d.id for d in documents],
                 documents=[d.text for d in documents],
-                embeddings=self._embed([d.text for d in documents]),
+                embeddings=embeddings,
                 metadatas=[d.metadata for d in documents],
             )
         return collection.count()

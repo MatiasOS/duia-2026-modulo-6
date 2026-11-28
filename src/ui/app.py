@@ -58,6 +58,33 @@ def api(method: str, path: str, **kwargs):
     return response.json() if response.content else None
 
 
+def timed_out(error: requests.RequestException) -> bool:
+    """The API took the request but did not answer in time, so the turn may still be running.
+
+    A ``ConnectTimeout`` is also a ``ConnectionError``: that request never reached the API.
+    """
+    return isinstance(error, requests.Timeout) and not isinstance(error, requests.ConnectionError)
+
+
+def failure_notice(error: requests.RequestException) -> str:
+    """What failed in a request to the API, for the reader.
+
+    The detail of an HTTP error is the API's JSON ``detail``; FastAPI's own 500 is plain text.
+    """
+    if isinstance(error, requests.ConnectionError):
+        return f"No responde la API en {API_URL}."
+    if timed_out(error):
+        return "La API no respondió en 3 minutos."
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        reply = error.response
+        try:
+            detail = str(reply.json()["detail"])
+        except (ValueError, KeyError, TypeError):
+            detail = reply.text.strip() or reply.reason
+        return f"La API respondió {reply.status_code}: {detail}"
+    return f"Falló el pedido a la API ({type(error).__name__})."
+
+
 @st.cache_data(ttl=10, show_spinner=False)
 def server_info() -> dict:
     return api("GET", "/health")
@@ -125,9 +152,36 @@ def ago(timestamp: float) -> str:
     return f"hace {minutes // (60 * 24)} d"
 
 
-def send(message: str) -> None:
-    record = api("POST", f"/sessions/{st.session_state.session_id}/messages", json={"message": message})
+def send(message: str) -> bool:
+    """Send ``message`` and show its turn; True when the turn came back.
+
+    On a failure the message and a notice stay in ``failed_send``, tied to this conversation,
+    so the page can offer to resend it: ``st.chat_input`` does not give the text back.
+    """
+    session_id = st.session_state.session_id
+    try:
+        record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
+    except requests.RequestException as error:
+        st.session_state.failed_send = {"session_id": session_id, "message": message,
+                                        "notice": failure_notice(error), "timed_out": timed_out(error)}
+        return False
+    st.session_state.pop("failed_send", None)
     st.session_state.history.append(record)
+    return True
+
+
+def render_failed_send() -> None:
+    """The message of this conversation whose turn did not come back, its notice and «Reenviar»."""
+    failed = st.session_state.get("failed_send")
+    if not failed or failed["session_id"] != st.session_state.session_id:
+        return
+    st.error(failed["notice"], title="El mensaje no tuvo respuesta")
+    st.code(failed["message"], language=None, wrap_lines=True)
+    with st.container(horizontal=True):
+        if st.button("Reenviar", key="resend", type="primary", icon=":material/send:"):
+            with st.spinner("Pensando…"):
+                send(failed["message"])
+            st.rerun()
 
 
 def render_context(context: dict) -> None:
@@ -374,6 +428,8 @@ for index, record in enumerate(st.session_state.history):
                 if st.button("Mantener esta prenda", key=f"keep-{index}"):
                     send(f"Me quedo con {choice['id']}")
                     st.rerun()
+
+render_failed_send()
 
 if not st.session_state.history:
     st.info(texts.get("welcome") or "Escribí tu pedido o probá una entrada preparada del panel izquierdo.")

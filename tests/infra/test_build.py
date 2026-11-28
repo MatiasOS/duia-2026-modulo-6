@@ -1,4 +1,5 @@
 """Tests of ``storage_ready`` in src/infra/build.py: readiness is what the index holds, not which files exist."""
+import sqlite3
 import tempfile
 import unittest
 from dataclasses import replace
@@ -26,6 +27,16 @@ class StorageReadyTests(unittest.TestCase):
     def test_storage_after_a_failed_index_build_is_not_ready(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertFalse(storage_ready(failed_build_storage(Path(folder))))
+
+    def test_a_stock_base_with_a_column_the_schema_dropped_is_not_ready(self):
+        """A base built before a column was dropped holds data from that older catalog: rebuild it."""
+        with tempfile.TemporaryDirectory() as folder:
+            settings = offline_storage(Path(folder))
+            connection = sqlite3.connect(settings.stock_db_path)
+            connection.execute("ALTER TABLE products ADD COLUMN dropped_flag INTEGER NOT NULL DEFAULT 0")
+            connection.commit()
+            connection.close()
+            self.assertFalse(storage_ready(settings))
 
     def test_an_empty_index_is_not_ready(self):
         with tempfile.TemporaryDirectory() as folder:

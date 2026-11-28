@@ -80,18 +80,27 @@ def build_stock_db(db_path: Path, products: list[dict]) -> None:
     os.replace(partial, db_path)
 
 
-REQUIRED_COLUMNS = {"image", "occasions"}
+def _product_columns(connection: sqlite3.Connection) -> set[str]:
+    return {row[1] for row in connection.execute("PRAGMA table_info(products)")}
 
 
 def schema_is_current(db_path: Path) -> bool:
-    """False for a base built by an older version (it lacks columns added since): rebuild it."""
+    """False for a base built by another version (its products columns differ from ``SCHEMA``'s): rebuild it.
+
+    A column added since is missing, and a column dropped since is still there, next to data
+    from the catalog of that version.
+    """
+    current = sqlite3.connect(":memory:")
+    current.executescript(SCHEMA)
+    expected = _product_columns(current)
+    current.close()
     try:
         connection = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
-        columns = {row[1] for row in connection.execute("PRAGMA table_info(products)")}
+        columns = _product_columns(connection)
         connection.close()
     except sqlite3.Error:
         return False
-    return REQUIRED_COLUMNS <= columns
+    return columns == expected
 
 
 class StockDB:

@@ -148,6 +148,12 @@ class CorpusIndexTest(unittest.TestCase):
         hit = reopened.search(target.text, k=1)[0]
         self.assertEqual(hit.id, "GUIA-07")
         self.assertAlmostEqual(hit.score, 1.0, places=3)
+        query = "saco azul liviano para verano"
+        query_vector = fake_embedder([query])[0]
+        by_id = {d.id: fake_embedder([d.text])[0] for d in self.documents}
+        for hit in reopened.search(query, k=len(self.documents)):
+            with self.subTest(id=hit.id):
+                self.assertAlmostEqual(hit.score, cosine(query_vector, by_id[hit.id]), places=3)
 
     def test_opening_with_another_model_is_refused(self):
         other = CorpusIndex(self.chroma_dir, "another/model", embedder=fake_embedder)
@@ -186,6 +192,11 @@ class IndexLifecycleTest(unittest.TestCase):
             index.rebuild(self.documents)
         with self.assertRaises(IndexNotBuiltError):
             index.count()
+        external = chromadb.PersistentClient(
+            path=str(self.chroma_dir), settings=chromadb.Settings(anonymized_telemetry=False)
+        )
+        self.addCleanup(external.close)
+        self.assertEqual(list(external.list_collections()), [])
 
     def test_reading_an_unbuilt_index_names_the_build_command(self):
         index = self.open_index()

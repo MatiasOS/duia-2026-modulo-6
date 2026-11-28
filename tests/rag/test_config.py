@@ -34,13 +34,26 @@ class LLMSettingsTest(unittest.TestCase):
         self.assertEqual((settings.temperature, settings.max_tokens), (0.2, 256))
 
     def test_empty_variables_fall_back_to_the_defaults(self):
-        os.environ.update({"GROQ_MODEL": "", "GROQ_TEMPERATURE": " ", "GROQ_MAX_TOKENS": ""})
+        os.environ.update({"GROQ_MODEL": "", "GROQ_TEMPERATURE": " ", "GROQ_MAX_TOKENS": "", "GROQ_TIMEOUT": " "})
         self.assertEqual(config.load_llm_settings(), config.LLMSettings("qwen/qwen3.8-27b", 0.0, 1024))
 
     def test_an_invalid_number_names_the_variable(self):
         os.environ["GROQ_TEMPERATURE"] = "warm"
         with self.assertRaisesRegex(ValueError, "GROQ_TEMPERATURE"):
             config.load_llm_settings()
+
+    def test_the_timeout_defaults_to_30_seconds_and_is_configurable(self):
+        self.assertEqual(config.load_llm_settings().timeout, 30.0)
+        os.environ["GROQ_TIMEOUT"] = "12.5"
+        self.assertEqual(config.load_llm_settings().timeout, 12.5)
+
+    def test_an_invalid_timeout_names_the_variable(self):
+        """Zero, negative and non-finite values are refused too: ``inf`` would be no limit at all."""
+        for raw in ("slow", "2,5", "0", "-1", "inf", "nan"):
+            with self.subTest(raw=raw):
+                os.environ["GROQ_TIMEOUT"] = raw
+                with self.assertRaisesRegex(ValueError, "GROQ_TIMEOUT"):
+                    config.load_llm_settings()
 
     def test_the_api_key_is_none_when_it_is_not_set(self):
         self.assertIsNone(config.read_api_key())

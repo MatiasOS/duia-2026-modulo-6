@@ -21,6 +21,7 @@ calling it with the defaults restores the code's behavior.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import os
 import threading
@@ -216,7 +217,10 @@ class SettingsStore:
 
 
 def llm_settings(effective: dict) -> Any:
-    """The LLMSettings of the agent from the effective settings."""
+    """The LLMSettings of the agent: the environment's, with the page's model, temperature and cap on top.
+
+    The timeout is not a setting of the page: it comes only from ``GROQ_TIMEOUT``.
+    """
     llm = effective["llm"]
-    return rag_config.LLMSettings(model=llm["model"], temperature=float(llm["temperature"]),
-                                  max_tokens=int(llm["max_tokens"]))
+    return dataclasses.replace(rag_config.load_llm_settings(), model=llm["model"],
+                               temperature=float(llm["temperature"]), max_tokens=int(llm["max_tokens"]))

@@ -76,6 +76,11 @@ def build_llm(settings: LLMSettings) -> Any:
     ``Generator``, which waits long enough. Qwen3 reasons before answering; ``"hidden"``
     keeps the reasoning out of the answer text (and out of the structured output), as the
     Codex version of the agent did.
+
+    Each call of the chat model gives up after ``settings.timeout`` seconds (to connect,
+    to send or to receive), so a call that never returns raises instead of holding the
+    turn, and the turn falls back to rules and templates. The model check keeps the SDK's
+    own limits: a 5 s connect limit, which a single ``settings.timeout`` would lengthen.
     """
     api_key = read_api_key()
     if not api_key:
@@ -93,6 +98,7 @@ def build_llm(settings: LLMSettings) -> Any:
         max_tokens=settings.max_tokens,
         api_key=api_key,
         max_retries=0,
+        timeout=settings.timeout,
         **options,
     )
 

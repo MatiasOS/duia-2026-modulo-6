@@ -69,7 +69,7 @@ La firma completa:
 8. **Las citas.** Son los ids que la respuesta menciona *y* que se recuperaron: el invariante 8 del contrato rechaza una cita que no se recuperó.
 9. **Sin fuentes, sin LLM.** `answer_with_context` con la lista vacía devuelve la respuesta fija de "sin evidencia" y no llama al modelo, como `ask_llm` de la notebook de Redis.
 10. **Guías por faceta (multi-consulta).** Además de las 3 guías de la consulta completa, se busca la guía más cercana a cada faceta del pedido con una pregunta corta: el evento ("casamiento de noche"), la temporada ("qué telas usar en verano") y cada prenda propia ("colores que combinan con pantalón negro de vestir"). Una faceta solo cuenta si su guía supera `FACET_THRESHOLD = 0,5`, y la del evento, solo si hay evidencia. Esas guías (`Retrieval.facet_guides` / `grounding_guides`) son las que el agente le da al LLM y cita. Ver la sección "Guías por faceta".
-11. **El modelo es una configuración.** `AGENT_MODEL` (o `GROQ_MODEL`), `GROQ_TEMPERATURE` y `GROQ_MAX_TOKENS` en `.env` (ver `.env.example`). Antes de la primera llamada se comprueba que el modelo exista en `models.list()`, como en Clase 5; si no está, falla con la lista de los disponibles y no cambia de modelo en silencio.
+11. **El modelo es una configuración.** `AGENT_MODEL` (o `GROQ_MODEL`), `GROQ_TEMPERATURE`, `GROQ_MAX_TOKENS` y `GROQ_TIMEOUT` (segundos por llamada, 30 por defecto) en `.env` (ver `.env.example`). Antes de la primera llamada se comprueba que el modelo exista en `models.list()`, como en Clase 5; si no está, falla con la lista de los disponibles y no cambia de modelo en silencio.
 
 ## Qué se midió
 

@@ -1,16 +1,19 @@
 """The admin backend: settings with code defaults, and catalog edits that keep data/ valid."""
 import base64
 import json
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from src.admin import settings as admin_settings
 from src.admin.catalog import Catalog, CatalogError, parse_stock
 from src.admin.settings import SettingsError, SettingsStore
 from src.agent import ranking, replies, rules
 from src.infra.config import ROOT
+from src.rag import config as rag_config
 from src.rag import prompt
 
 
@@ -42,6 +45,13 @@ class SettingsTest(unittest.TestCase):
         admin_settings.apply(self.store.reset("replies"))
         self.assertEqual(replies.clarify(["event"], wedding_pending=True), replies.WEDDING_TIME_QUESTION)
         self.assertEqual(self.store.changed_sections(), ["llm"])
+
+    def test_the_llm_settings_keep_the_timeout_from_the_environment(self):
+        """The page edits the model, the temperature and the cap; the timeout still comes from GROQ_TIMEOUT."""
+        with mock.patch.dict(os.environ, {"GROQ_TIMEOUT": "12.5"}), mock.patch.object(rag_config, "_load_dotenv"):
+            self.store.update("llm", {"temperature": 0.4})
+            settings = admin_settings.llm_settings(self.store.effective())
+        self.assertEqual((settings.temperature, settings.timeout), (0.4, 12.5))
 
     def test_invalid_values_are_refused_and_nothing_is_written(self):
         for section, values in (

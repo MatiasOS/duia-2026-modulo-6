@@ -57,8 +57,11 @@ class FakeResponse:
 class FakeLLM:
     """Stands in for ChatGroq: structured output for the reader, text for the generator."""
 
-    def __init__(self, extraction=None, text="Combina con tu pantalón negro (GUIA-12).", fail=False):
+    def __init__(self, extraction=None, text="Combina con tu pantalón negro (GUIA-12).", fail=False,
+                 generation_error=None):
+        """``fail`` breaks both uses of the model; ``generation_error`` is raised only when writing the explanation."""
         self.extraction, self.text, self.fail = extraction or {}, text, fail
+        self.generation_error = generation_error
 
     def with_structured_output(self, schema):
         outer = self
@@ -74,6 +77,8 @@ class FakeLLM:
     def invoke(self, messages):
         if self.fail:
             raise RuntimeError("groq is down")
+        if self.generation_error is not None:
+            raise self.generation_error
         return FakeResponse(self.text)
 
 
@@ -247,6 +252,19 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual([t.decision for t in turns], EXPECTED_DECISIONS["success"])
         self.assertGreater(turns[-1].usage.get("llm_errors", 0), 0)
 
+    def test_a_timed_out_explanation_falls_back_to_the_template(self):
+        """A Groq call that hits the timeout raises; the turn still recommends, with the offline wording."""
+        import groq
+        import httpx
+
+        timeout = groq.APITimeoutError(request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"))
+        _, turns = self.converse(self.make(FakeLLM(generation_error=timeout)), SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertEqual(final.decision, "recommend")
+        self.assertEqual(final.usage["llm_errors"], 1)
+        self.assertEqual(final.response, offline[-1].response)
+
     def test_selected_outfit_stays_fixed_when_shopping_for_shirts_and_shoes(self):
         from src.agent import OutfitAssistant
 
@@ -353,6 +371,17 @@ class AdminLLMModeTest(unittest.TestCase):
                 self.assertRaises(groq.APIConnectionError):
             assistant.reload(rebuild=True)
         self.assertEqual(assistant.stock_db.describe()["products"], 17)
+
+    def test_the_started_client_waits_at_most_groq_timeout(self):
+        """The app's start path (admin settings, then build_llm) carries GROQ_TIMEOUT to the Groq SDK client.
+
+        ``mode="auto"`` is passed so the test does not depend on the mode the admin defaults
+        captured from the shell at import time.
+        """
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "GROQ_TIMEOUT": "12.5"}), \
+                mock.patch("src.rag.generator.check_model_available"):
+            assistant = self.start(mode="auto")
+        self.assertEqual(assistant.llm.client._client.timeout, 12.5)
 
 
 class GroqUnreachable:

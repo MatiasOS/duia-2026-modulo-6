@@ -1,7 +1,10 @@
 """Tests of src/rag/generator.py with a fake LLM: no network, no key."""
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest import mock
+
+import httpx
 
 from eval.contract import Context
 from src.rag import generator
@@ -152,6 +155,40 @@ class ModelCheckTest(unittest.TestCase):
         llm = FakeLLM()
         Generator(llm=llm, settings=SETTINGS).check()
         self.assertEqual(llm.calls, [])
+
+
+class TimeoutTest(unittest.TestCase):
+    """The chat model ``build_llm`` returns gives up after ``settings.timeout`` seconds.
+
+    ``llm.client._client`` is the Groq SDK client that ``ChatGroq`` sends every request
+    through: its ``timeout`` is what the HTTP calls wait at most. ``None`` there means
+    no limit, which is how a hung call froze the API.
+    """
+
+    def build(self, settings):
+        """build_llm with a key and a passing model check; returns the chat model and the model-check client."""
+        with mock.patch.object(generator, "read_api_key", return_value="test-key"), \
+                mock.patch.object(generator, "check_model_available") as check:
+            llm = build_llm(settings)
+        return llm, check.call_args.args[0]
+
+    def test_the_chat_model_waits_at_most_the_configured_timeout(self):
+        llm, _ = self.build(replace(SETTINGS, timeout=12.5))
+        self.assertEqual(llm.client._client.timeout, 12.5)
+
+    def test_the_model_check_still_gives_up_connecting_within_5_seconds(self):
+        """The startup check keeps the SDK's short connect limit.
+
+        It runs under the assistant's lock on every reload, and the SDK retries it twice:
+        with a 30 s connect limit an unreachable Groq would hold every conversation for
+        about 90 s instead of about 16 s.
+        """
+        _, model_check = self.build(replace(SETTINGS, timeout=30.0))
+        self.assertLessEqual(httpx.Timeout(model_check.timeout).connect, 5.0)
+
+    def test_the_default_settings_never_wait_without_limit(self):
+        llm, _ = self.build(SETTINGS)
+        self.assertEqual(llm.client._client.timeout, 30.0)
 
 
 if __name__ == "__main__":

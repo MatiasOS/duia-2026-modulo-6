@@ -57,12 +57,19 @@ def _read(path: Path, report: Report):
     return None
 
 
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _check_product(product: dict, report: Report) -> None:
     pid = product.get("id", "<no id>")
     missing = [key for key in REQUIRED if key not in product]
     if missing:
         report.errors.append(f"{pid}: missing fields {missing}")
         return
+    for text_field in ("name", "description"):
+        if not _is_text(product[text_field]):
+            report.errors.append(f"{pid}: {text_field} must be a non-empty string")
     if not PRODUCT_ID.match(str(pid)):
         report.errors.append(f"{pid}: id must look like SAC-0123")
     garment = product["type"]
@@ -87,9 +94,11 @@ def _check_product(product: dict, report: Report) -> None:
         report.errors.append(f"{pid}: season {product['season']!r} not in {SEASONS}")
     if not isinstance(product["fits_night_wedding"], bool):
         report.errors.append(f"{pid}: fits_night_wedding must be true or false")
-    if not HEX_COLOR.match(str(product["color"])):
+    color = product["color"]
+    if not isinstance(color, str) or not HEX_COLOR.match(color):
         report.errors.append(f"{pid}: color must be #RRGGBB")
-    if not str(product["color_name"]).strip() or str(product["color_name"]) != str(product["color_name"]).lower():
+    color_name = product["color_name"]
+    if not _is_text(color_name) or color_name != color_name.lower():
         report.errors.append(f"{pid}: color_name must be a lowercase Spanish color (azul, verde...)")
     occasions = product.get("occasions", [])
     known = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
@@ -98,7 +107,8 @@ def _check_product(product: dict, report: Report) -> None:
     image = product.get("image")
     if image not in (None, "") and not re.match(r"^(https?://\S+|/images/[\w.-]+)$", str(image)):
         report.errors.append(f"{pid}: image must be an http(s) URL or an uploaded /images/<file>")
-    if len(str(product["description"]).strip()) < 20:
+    description = product["description"]
+    if _is_text(description) and len(description.strip()) < 20:
         report.warnings.append(f"{pid}: a short description gives the RAG little to match")
 
 
@@ -115,9 +125,14 @@ def validate(data_dir: Path) -> Report:
             if not isinstance(items, list):
                 report.errors.append(f"catalog.json: group {group!r} must be a list")
                 continue
-            for product in items:
+            for position, product in enumerate(items, 1):
+                if not isinstance(product, dict):
+                    report.errors.append(f"catalog.json: item {position} of group {group!r} must be an object")
+                    continue
                 _check_product(product, report)
                 pid = product.get("id")
+                if not isinstance(pid, str):
+                    continue
                 if pid in products:
                     report.errors.append(f"{pid}: repeated id")
                 products[pid] = product
@@ -147,7 +162,7 @@ def validate(data_dir: Path) -> Report:
             report.warnings.append(f"popularity.json: no sales for {unranked} (they count as 0 for new users)")
 
     if isinstance(profiles, dict):
-        colors = {p.get("color_name") for p in products.values()}
+        colors = {p["color_name"] for p in products.values() if isinstance(p.get("color_name"), str)}
         for user in profiles.get("users", []):
             lowest, highest = (user.get("price_range") or [0, 0])[:2]
             if lowest > highest:

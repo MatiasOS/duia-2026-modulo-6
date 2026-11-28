@@ -390,28 +390,50 @@ ALTERNATIVE = (
 
 CHOICE = r"\b(?:me quedo|elijo|prefiero|vamos con|quiero (?:el|la|los)|conserva|mantene|deja)\b"
 """A verb that chooses among the products shown: "me quedo con", "elijo", "vamos con"."""
-NOT_A_CHOICE = r"\b(?:no\s+(?:sea|quiero)|otr[oa]s?|distint[oa]s?|diferentes?)\b"
+NOT_A_CHOICE = r"\b(?:no\s+(?:sea|quiero|me\s+(?:gusta|convence))|otr[oa]s?|distint[oa]s?|diferentes?)\b"
 """Words that turn a choice verb into a rejection or a request for something else.
 
 "Prefiero que el saco no sea azul" rejects a color; "prefiero otro color de saco" asks for another jacket.
 """
+ANOTHER_GARMENT = r"\b(?:otr[oa]s?|distint[oa]s?|diferentes?)\s+(?:{nouns})"
+""""Otras camisas", "otro saco": another one of that garment, which ``option_focus`` reads.
+
+It asks to replace that garment only, so the rest of its clause may still choose: "me quedo con
+el saco y mostrame otras camisas" chooses the jacket.
+"""
+
+
+def _clauses(message: str) -> list[tuple[str, bool]]:
+    """The clauses of ``message`` (as ``plain`` text), each with whether it declines.
+
+    A clause ends at a comma, a period, a semicolon, "!", "?" or a line break, and "¿" opens a
+    new one: in "me quedo con el saco ¿tenés otras camisas?" the first clause still chooses. A
+    clause declines when it is a question (it opens with "¿" or closes with "?") or has a
+    ``NOT_A_CHOICE`` word outside an ``ANOTHER_GARMENT`` phrase.
+    """
+    another = ANOTHER_GARMENT.format(nouns="|".join(noun for _, noun in GARMENT_NOUNS))
+    found = []
+    for clause, end in re.findall(r"(¿?[^,.;!?¿\n]*)([,.;!?\n]|(?=¿)|$)", plain(message)):
+        asks = clause.startswith("¿") or end == "?"
+        found.append((clause, asks or re.search(NOT_A_CHOICE, re.sub(another, " ", clause)) is not None))
+    return found
 
 
 def choice_clauses(message: str) -> list[str]:
-    """The clauses of ``message`` (as ``plain`` text) that choose a product.
+    """The clauses of ``message`` (as ``plain`` text) that choose a product: a ``CHOICE`` verb, and they do not decline.
 
-    A clause ends at a comma, a period, a semicolon, "!", "?" or a line break, so in "me quedo
-    con el saco, pero mostrame otras camisas" the first clause still chooses. It chooses when it
-    has a ``CHOICE`` verb, no ``NOT_A_CHOICE`` word and is not a question: "¿me quedo con el
-    saco?" asks, it does not choose. A question opens with "¿" or closes with "?".
+    "Me quedo con el saco, pero mostrame otras camisas" chooses in its first clause; "¿me quedo
+    con el saco?" asks and "prefiero que el saco no sea azul" rejects, so neither chooses.
     """
-    chosen = []
-    for clause, end in re.findall(r"([^,.;!?\n]*)([,.;!?\n]|$)", plain(message)):
-        if "¿" in clause or end == "?":
-            continue
-        if re.search(CHOICE, clause) and not re.search(NOT_A_CHOICE, clause):
-            chosen.append(clause)
-    return chosen
+    return [clause for clause, declines in _clauses(message) if not declines and re.search(CHOICE, clause)]
+
+
+def declining_clauses(message: str) -> list[str]:
+    """The clauses of ``message`` (as ``plain`` text) that reject, ask for something else or ask a question.
+
+    A product named there is not chosen: "no quiero el SAC-0451, prefiero otro".
+    """
+    return [clause for clause, declines in _clauses(message) if declines]
 
 
 def option_focus(message: str) -> Optional[str]:
@@ -420,6 +442,8 @@ def option_focus(message: str) -> Optional[str]:
         if re.search(rf"\b(?:opciones?\s+de\s+|alternativas?\s+de\s+"
                      rf"|(?:otr[oa]s?|distint[oa]s?)\s+color(?:es)?\s+(?:de|para)\s+(?:(?:el|la|los|las)\s+)?"
                      rf"|otr[oa]s?\s+|distint[oa]s?\s+|(?:cambiar|cambia|cambiame)\s+(?:(?:el|la|los)\s+)?){noun}", text):
+            return garment
+        if re.search(rf"{noun}\s+(?:en|de)\s+(?:otr[oa]|distint[oa]|diferente)\s+color\b", text):
             return garment
         if re.search(rf"\b(?:que|cual(?:es)?)\s+{noun}\s+(?:(?:combin\w*|queda\w*|va[n]?)\s+con|tene[sn]|hay|recomenda[sn])\b", text):
             return garment

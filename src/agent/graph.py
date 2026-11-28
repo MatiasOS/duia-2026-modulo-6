@@ -35,6 +35,8 @@ from src.rag.prompt import describe_product
 
 THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
 """A reasoning model (Qwen3) may return its reasoning between these tags: it is not the answer."""
+SKU = r"\b[A-Z]{2,}-\d+\b"
+"""A product id as users type it ("SAC-0451"), matched against upper-cased text."""
 
 
 class TurnState(TypedDict, total=False):
@@ -177,8 +179,9 @@ class TurnGraph:
         The user chooses with a SKU next to a choice verb ("me quedo con SAC-0451"), with an
         option number ("elijo la opción 2") or by naming the garment in a clause that chooses
         ("vamos con el saco mezcla lino negro"; ``rules.choice_clauses``). A clause that rejects,
-        asks for another or asks a question chooses nothing, and a jacket in a rejected color is
-        never fixed by naming the garment.
+        asks for another or asks a question chooses nothing, not even a SKU it names
+        (``rules.declining_clauses``). A jacket in a rejected color is never fixed by naming the
+        garment, and one fixed in an earlier turn is released when its color is rejected.
         """
         context = understanding.context
         conversation = state["conversation"]
@@ -192,13 +195,16 @@ class TurnGraph:
             locked.pop(explicit_focus, None)
         previous = conversation.get("last_options") or conversation.get("details", {}).get("options", [])
         products = {}
-        for sku in {item["id"] for combo in previous for item in combo}:
+        for sku in {item["id"] for combo in previous for item in combo} | set(locked.values()):
             try:
                 products[sku] = self.a.stock_db.product(sku)
             except UnknownProductError:
                 continue
         selects = re.search(rules.CHOICE, text)
-        choices = re.findall(r"\b[A-Z]{2,}-\d+\b", message.upper()) if selects or message.strip().upper() in products else []
+        declined = set(re.findall(SKU, " ".join(rules.declining_clauses(message)).upper()))
+        choices = []
+        if selects or message.strip().upper() in products:
+            choices = [sku for sku in re.findall(SKU, message.upper()) if sku not in declined]
         numbered = re.search(r"\b(?:me gusta|me quedo con|elijo|prefiero|quiero|vamos con)\s+(?:la\s+)?opcion\s+([1-9])\b", text)
         if not choices and numbered:
             index = int(numbered[1]) - 1
@@ -207,6 +213,7 @@ class TurnGraph:
         primary = next(iter(requested_types(context)), None)
         rejected = [sku for sku in products
                     if products[sku]["type"] == primary and products[sku]["color_name"] in understanding.excluded_colors]
+        locked = {garment: sku for garment, sku in locked.items() if sku not in rejected}
         if not choices:
             for clause in rules.choice_clauses(message):
                 for garment, noun in rules.GARMENT_NOUNS:

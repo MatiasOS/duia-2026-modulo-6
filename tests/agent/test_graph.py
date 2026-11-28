@@ -22,6 +22,7 @@ PRODUCTS = {
 ONE_JACKET = [[{"id": "SAC-1"}, {"id": "CAM-1"}], [{"id": "SAC-1"}, {"id": "CAM-2"}]]
 """Two options that share their only jacket, as after "Mostrame otras camisas"."""
 TWO_JACKETS = [[{"id": "SAC-1"}, {"id": "CAM-1"}], [{"id": "SAC-2"}, {"id": "CAM-1"}]]
+TWO_OUTFITS = [[{"id": "SAC-1"}, {"id": "CAM-1"}], [{"id": "SAC-2"}, {"id": "CAM-2"}]]
 
 
 def understand_turn(message: str, last_options: list, excluded_colors: tuple = (), locked: dict | None = None,
@@ -89,18 +90,35 @@ class ChoiceTest(unittest.TestCase):
         self.assertEqual(update["details"]["locked_products"], {})
 
     def test_another_color_of_jacket_asks_for_another_jacket(self):
-        update = understand_turn("Prefiero otro color de saco", ONE_JACKET, locked={"jacket": "SAC-1"})
-        self.assertEqual(update["details"]["locked_products"], {})
-        self.assertEqual(update["details"]["option_focus"], "jacket")
-        self.assertTrue(update["understanding"].alternative)
+        for message in ("Prefiero otro color de saco", "Prefiero el saco en otro color", "Prefiero un saco de otro color"):
+            with self.subTest(message=message):
+                update = understand_turn(message, ONE_JACKET, locked={"jacket": "SAC-1"})
+                self.assertEqual(update["details"]["locked_products"], {})
+                self.assertEqual(update["details"]["option_focus"], "jacket")
+                self.assertTrue(update["understanding"].alternative)
+
+    def test_rejecting_the_color_of_a_fixed_jacket_releases_it(self):
+        update = understand_turn("Prefiero que el saco no sea azul", ONE_JACKET,
+                                 locked={"jacket": "SAC-1", "shirt": "CAM-1"})
+        self.assertEqual(update["details"]["locked_products"], {"shirt": "CAM-1"})
+
+    def test_a_sku_the_message_rejects_or_asks_about_is_not_fixed(self):
+        for message in ("No quiero el SAC-1, prefiero otro", "No me gusta SAC-1, prefiero otro saco",
+                        "¿Me quedo con SAC-1 o con SAC-2?"):
+            with self.subTest(message=message):
+                self.assertEqual(understand_turn(message, TWO_JACKETS)["details"]["locked_products"], {})
 
     def test_real_choices_still_fix_the_product(self):
         cases = (
             ("Me quedo con SAC-1", ONE_JACKET, {"jacket": "SAC-1"}),
+            ("Vamos con SAC-2, CAM-1", TWO_JACKETS, {"jacket": "SAC-2", "shirt": "CAM-1"}),
             ("Elijo la opción 2", TWO_JACKETS, {"jacket": "SAC-2", "shirt": "CAM-1"}),
             ("Vamos con el saco lino verde", TWO_JACKETS, {"jacket": "SAC-2"}),
             ("Me quedo con el saco", ONE_JACKET, {"jacket": "SAC-1"}),
             ("Me quedo con el saco, pero mostrame otras camisas", ONE_JACKET, {"jacket": "SAC-1"}),
+            ("Me quedo con el saco lino verde y mostrame otras camisas", TWO_JACKETS, {"jacket": "SAC-2"}),
+            ("Me quedo con el saco ¿tenés otras camisas?", ONE_JACKET, {"jacket": "SAC-1"}),
+            ("Me quedo con la camisa celeste pero quiero otro saco", TWO_OUTFITS, {"shirt": "CAM-2"}),
         )
         for message, options, locked in cases:
             with self.subTest(message=message):

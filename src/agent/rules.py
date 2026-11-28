@@ -44,7 +44,14 @@ OTHER_EVENT_WORDS = (
 """Events the catalog does not model: the user's words are kept to search the guides."""
 WEDDING = r"\b(casamiento|boda|civil)\b"
 NIGHT = r"\b(noche|nocturn[oa])\b"
-DAYTIME = r"\b(d[ií]a|mañana|manana|mediod[ií]a|tarde)\b"
+DAYTIME = r"\b(?:(?:de|durante\s+el)\s+dia|diurn[oa]|(?:a|por|de)\s+la\s+(?:manana|tarde)|al?\s+mediodia|de\s+(?:manana|tarde))\b"
+"""A time-of-day phrase: "de día", "a la mañana", "al mediodía", "por la tarde".
+
+A bare "mañana", "tarde" or "día" is usually a date or a delay ("es mañana", "llego tarde",
+"el día 20"), so it does not count. Matched against ``plain`` text.
+"""
+DAYTIME_ANSWER = r"(?:es\s+)?(?:de\s+)?(?:dia|manana|mediodia|tarde)"
+"""A whole message that is only a day word ("Día", "Tarde"): it answers "¿de día o de noche?"."""
 
 SHIRT_SIZES = ("XXL", "XL", "XS", "S", "M", "L")
 
@@ -122,9 +129,10 @@ def _event(message: str, reading: Reading) -> None:
     A wedding without a time of day is flagged, not guessed: the agent asks.
     """
     text = plain(message)
+    words = " ".join(re.sub(r"[^\w\s]", " ", text).split())
     if re.search(NIGHT, text):
         reading.time_of_day = "night"
-    elif re.search(DAYTIME, text):
+    elif re.search(DAYTIME, text) or re.fullmatch(DAYTIME_ANSWER, words):
         reading.time_of_day = "day"
     if re.search(WEDDING, text):
         if re.search(NIGHT, text):
@@ -475,7 +483,7 @@ The contract's events stay night_wedding / other; for "other" the agent looks th
 ``OCCASION_PATTERNS`` and keeps the products that declare it.
 """
 OCCASION_PATTERNS = (
-    ("day_wedding", r"\b(?:casamiento|boda|civil)\b.*\b(?:dia|manana|mediodia|tarde)\b"),
+    ("day_wedding", rf"{WEDDING}.*{DAYTIME}"),
     ("cocktail", r"\b(?:coctel|cocktail|after(?:\s+office)?|vernissage)\b"),
     ("office", r"\b(?:oficina|entrevista|trabajo|reunion)\b"),
     ("formal", r"\b(?:gala|etiqueta|black\s+tie|cena\s+formal|graduacion|egresados)\b"),

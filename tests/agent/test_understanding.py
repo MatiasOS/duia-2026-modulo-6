@@ -42,6 +42,24 @@ class RulesTest(unittest.TestCase):
         self.assertIsNone(reading.event)
         self.assertTrue(reading.wedding_without_time)
 
+    def test_a_daytime_needs_a_time_of_day_phrase(self):
+        for message in ("Casamiento a la mañana", "Boda al mediodía", "El civil es por la tarde", "Casamiento de día"):
+            with self.subTest(message=message):
+                reading = rules.read(message)
+                self.assertEqual((reading.event, reading.time_of_day), ("other", "day"))
+                self.assertEqual(rules.occasion_of(reading.event_text), "day_wedding")
+        for message in ("El casamiento es mañana, apurate", "El casamiento es el día 20", "La boda es pasado mañana"):
+            with self.subTest(message=message):
+                reading = rules.read(message)
+                self.assertEqual((reading.event, reading.wedding_without_time, reading.time_of_day), (None, True, None))
+        self.assertIsNone(rules.read("Perdón, llego tarde").time_of_day)
+        self.assertIsNone(rules.occasion_of("casamiento es mañana, apurate"))
+
+    def test_a_bare_time_word_answers_the_wedding_question(self):
+        for answer in ("Día", "de día", "Tarde.", "Es de mañana"):
+            with self.subTest(answer=answer):
+                self.assertEqual(rules.read(answer).time_of_day, "day")
+
     def test_shoes_in_parentheses(self):
         reading = rules.read("Estos son los zapatos (Oxford negros, formales).")
         self.assertEqual(reading.own_garments, {"shoes": "zapatos Oxford negros"})

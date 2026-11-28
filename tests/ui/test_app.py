@@ -246,6 +246,21 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(turns_shown(at), ["primero", "segundo"])
         self.assertEqual(notices(at), "")
 
+    def test_a_failed_start_shows_a_notice_instead_of_a_traceback(self):
+        self.api.fail_new_session = True
+        at = self.open_page()
+        self.assertFalse(at.exception)
+        self.assertIn("500", notices(at))
+
+    def test_a_prepared_entry_that_fails_midway_names_the_message(self):
+        self.api.message_failures = [None, 500]
+        at = self.open_page().button(key="scenario-demo").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(self.api.posted, ["uno", "dos"])
+        self.assertEqual(turns_shown(at), ["uno"])
+        self.assertIn("mensaje 2 de 3", notices(at))
+        self.assertIn("dos", shown(at))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -112,8 +112,15 @@ def wait_for_api(seconds: int = 120) -> bool:
 
 
 def start_session(user_id) -> None:
-    """Start a conversation for ``user_id``; the address (``?chat=``) restores it after a reload."""
-    session = api("POST", "/sessions", json={"user_id": user_id})
+    """Start a conversation for ``user_id``; the address (``?chat=``) restores it after a reload.
+
+    Without a conversation the page cannot go on, so a failure shows why and stops the run.
+    """
+    try:
+        session = api("POST", "/sessions", json={"user_id": user_id})
+    except requests.RequestException as error:
+        st.error(failure_notice(error), title="No pude empezar una conversación")
+        st.stop()
     st.session_state.session_id = session["session_id"]
     st.session_state.user_id = user_id
     st.session_state.history = []
@@ -388,8 +395,13 @@ if pending is not None:
     st.session_state.profile = pending["user_id"] or NEW_USER
     start_session(pending["user_id"])
     with st.spinner("Corriendo la conversación…"):
-        for message in pending["messages"]:
-            send(message)
+        total = len(pending["messages"])
+        for number, message in enumerate(pending["messages"], start=1):
+            if not send(message):
+                st.session_state.failed_send["notice"] = (
+                    f"Entrada preparada «{pending['title']}»: se cortó en el mensaje {number} de {total}. "
+                    + st.session_state.failed_send["notice"])
+                break
 
 def profile_label(option: str) -> str:
     if option == NEW_USER:

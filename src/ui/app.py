@@ -134,6 +134,20 @@ def restore_session(session_id: str) -> bool:
     return True
 
 
+def reload_history(session_id: str) -> bool:
+    """Show the turns the API saved for ``session_id``; False if it could not be reached.
+
+    Unlike ``restore_session`` it leaves the profile alone, so it also works once the sidebar's
+    selector is drawn: Streamlit refuses to change a widget's key after the widget exists.
+    """
+    try:
+        saved = api("GET", f"/sessions/{session_id}")
+    except requests.RequestException:
+        return False
+    st.session_state.history = saved["turns"]
+    return True
+
+
 def conversations() -> list:
     try:
         return api("GET", "/sessions")
@@ -156,22 +170,44 @@ def send(message: str) -> bool:
     """Send ``message`` and show its turn; True when the turn came back.
 
     On a failure the message and a notice stay in ``failed_send``, tied to this conversation,
-    so the page can offer to resend it: ``st.chat_input`` does not give the text back.
+    so the page can offer to resend it: ``st.chat_input`` does not give the text back. A 409
+    means another tab moved the conversation on, so its turns are reloaded; a 404 means it is
+    gone, so a new one starts. After a timeout the API may still save the turn, so nothing is
+    resent on its own. A turn whose id does not follow the last one shown reveals such a turn,
+    and the whole history is reloaded.
     """
     session_id = st.session_state.session_id
     try:
         record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
     except requests.RequestException as error:
+        status = error.response.status_code if error.response is not None else None
+        notice = failure_notice(error)
+        if status == 409:
+            reload_history(session_id)
+            notice = "La conversación avanzó en otra pestaña y la recargué. Revisala antes de reenviar."
+        elif status == 404:
+            start_session(st.session_state.user_id)
+            session_id = st.session_state.session_id
+            notice = "Esa conversación ya no existe; empecé una nueva."
+        elif timed_out(error):
+            notice += " El turno puede seguir en curso: tocá «Actualizar» para ver si se guardó antes de reenviarlo."
         st.session_state.failed_send = {"session_id": session_id, "message": message,
-                                        "notice": failure_notice(error), "timed_out": timed_out(error)}
+                                        "notice": notice, "timed_out": timed_out(error)}
         return False
     st.session_state.pop("failed_send", None)
-    st.session_state.history.append(record)
+    history = st.session_state.history
+    in_order = record["turn"]["turn_id"] == len(history) + 1
+    if in_order or not reload_history(session_id):
+        history.append(record)
     return True
 
 
 def render_failed_send() -> None:
-    """The message of this conversation whose turn did not come back, its notice and «Reenviar»."""
+    """The message of this conversation whose turn did not come back, its notice and «Reenviar».
+
+    After a timeout «Actualizar» shows what the API saved; if the message's turn is there,
+    there is nothing left to resend.
+    """
     failed = st.session_state.get("failed_send")
     if not failed or failed["session_id"] != st.session_state.session_id:
         return
@@ -181,6 +217,12 @@ def render_failed_send() -> None:
         if st.button("Reenviar", key="resend", type="primary", icon=":material/send:"):
             with st.spinner("Pensando…"):
                 send(failed["message"])
+            st.rerun()
+        if failed["timed_out"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
+            if reload_history(failed["session_id"]):
+                history = st.session_state.history
+                if history and history[-1]["turn"]["user_input"] == failed["message"]:
+                    st.session_state.pop("failed_send")
             st.rerun()
 
 

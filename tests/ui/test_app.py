@@ -194,6 +194,58 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(notices(at), "")
         self.assertNotIn(MESSAGE, shown(at))
 
+    def test_a_409_reloads_the_history_and_keeps_the_message(self):
+        at = send(self.open_page(), "primero")
+        self.api.save("s1", "desde otra pestaña")
+        self.api.message_failures = [409]
+        at = send(at, MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero", "desde otra pestaña"])
+        self.assertIn("otra pestaña", notices(at))
+        self.assertIn(MESSAGE, shown(at))
+
+    def test_a_404_starts_a_new_conversation_and_keeps_the_message(self):
+        self.api.message_failures = [404]
+        at = send(self.open_page(), MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertEqual(at.query_params["chat"], "s2")
+        self.assertIn("ya no existe", notices(at))
+        self.assertIn(MESSAGE, shown(at))
+        at = at.button(key="resend").click().run()
+        self.assertEqual([saved["turn"]["user_input"] for saved in self.api.saved["s2"]], [MESSAGE])
+        self.assertEqual(turns_shown(at), [MESSAGE])
+
+    def test_a_timeout_is_not_resent_and_refresh_shows_the_saved_turn(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertEqual(self.api.posted, [MESSAGE])
+        self.assertEqual(turns_shown(at), [])
+        self.assertIn("Actualizar", notices(at))
+        at = at.button(key="refresh").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(notices(at), "")
+        self.assertEqual(self.api.posted, [MESSAGE])
+
+    def test_refresh_with_the_api_still_down_keeps_the_message(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), MESSAGE)
+        self.assertIn("refresh", button_keys(at))
+        self.api.fail_history = True
+        at = at.button(key="refresh").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn(MESSAGE, shown(at))
+        self.assertIn("refresh", button_keys(at))
+
+    def test_a_turn_id_gap_reloads_the_whole_history(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), "primero")
+        at = send(at, "segundo")
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero", "segundo"])
+        self.assertEqual(notices(at), "")
+
 
 if __name__ == "__main__":
     unittest.main()

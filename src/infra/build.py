@@ -9,10 +9,36 @@ from __future__ import annotations
 import argparse
 
 from src.infra import seed_data
-from src.infra.config import load_settings
-from src.infra.corpus_index import CorpusIndex, documents_from_seed
-from src.infra.stock_db import StockDB, build_stock_db
+from src.infra.config import Settings, load_settings
+from src.infra.corpus_index import (
+    CorpusIndex,
+    EmbeddingModelMismatchError,
+    IndexNotBuiltError,
+    documents_from_seed,
+)
+from src.infra.stock_db import StockDB, build_stock_db, schema_is_current
 from src.infra.validate import validate
+
+
+def storage_ready(settings: Settings) -> bool:
+    """Whether the storage can serve the agent: a current stock base and an index with documents.
+
+    It counts the index instead of checking that its files exist, because a build that failed while
+    embedding leaves the files behind with nothing indexed. The files are checked before Chroma is
+    opened, since opening creates them: asking about an empty folder leaves it empty.
+    """
+    if not (settings.stock_db_path.is_file() and schema_is_current(settings.stock_db_path)):
+        return False
+    if not (settings.chroma_dir / "chroma.sqlite3").is_file():
+        return False
+    index = CorpusIndex(settings.chroma_dir, settings.embedding_model)
+    try:
+        index.count()
+    except (IndexNotBuiltError, EmbeddingModelMismatchError):
+        return False
+    finally:
+        index.close()
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:

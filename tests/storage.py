@@ -32,3 +32,21 @@ def offline_storage(folder: Path) -> Settings:
     finally:
         index.close()
     return settings
+
+
+def failed_build_storage(folder: Path) -> Settings:
+    """Settings whose storage is what a build leaves when the embedding model cannot be downloaded.
+
+    The stock base is built and the Chroma files exist, but the index holds no documents.
+    """
+    settings = replace(load_settings(), data_dir=ROOT / "data", storage_dir=Path(folder))
+    products, guides = seed_data.load_products(settings.data_dir), seed_data.load_guides(settings.data_dir)
+    build_stock_db(settings.stock_db_path, products)
+    index = CorpusIndex(settings.chroma_dir, settings.embedding_model, embedder=model_download_fails)
+    try:
+        index.rebuild(documents_from_seed(products, guides))
+    except OSError:
+        pass
+    finally:
+        index.close()
+    return settings

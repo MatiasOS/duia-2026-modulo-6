@@ -24,13 +24,10 @@ ROOT = Path(__file__).resolve().parent
 
 def storage_ready() -> bool:
     sys.path.insert(0, str(ROOT))
+    from src.infra import build
     from src.infra.config import load_settings
 
-    from src.infra.stock_db import schema_is_current
-
-    settings = load_settings()
-    return (settings.stock_db_path.is_file() and schema_is_current(settings.stock_db_path)
-            and (settings.chroma_dir / "chroma.sqlite3").is_file())
+    return build.storage_ready(load_settings())
 
 
 def wait_until_ready(url: str, process: subprocess.Popen, seconds: int) -> bool:

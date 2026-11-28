@@ -1,0 +1,54 @@
+"""Tests of ``storage_ready`` in src/infra/build.py: readiness is what the index holds, not which files exist."""
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+try:
+    import chromadb  # noqa: F401
+except ImportError:  # pragma: no cover
+    chromadb = None
+
+from src.infra import seed_data
+from src.infra.build import storage_ready
+from src.infra.config import ROOT, load_settings
+from src.infra.corpus_index import CorpusIndex
+from src.infra.stock_db import build_stock_db
+from tests.storage import constant_embedding, failed_build_storage, offline_storage
+
+
+@unittest.skipIf(chromadb is None, "chromadb is not installed")
+class StorageReadyTests(unittest.TestCase):
+    def test_a_built_storage_is_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertTrue(storage_ready(offline_storage(Path(folder))))
+
+    def test_storage_after_a_failed_index_build_is_not_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertFalse(storage_ready(failed_build_storage(Path(folder))))
+
+    def test_an_empty_index_is_not_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = replace(load_settings(), data_dir=ROOT / "data", storage_dir=Path(folder))
+            build_stock_db(settings.stock_db_path, seed_data.load_products(settings.data_dir))
+            index = CorpusIndex(settings.chroma_dir, settings.embedding_model, embedder=constant_embedding)
+            try:
+                index.rebuild([])
+            finally:
+                index.close()
+            self.assertFalse(storage_ready(settings))
+
+    def test_an_empty_folder_is_not_ready_and_stays_empty(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = replace(load_settings(), data_dir=ROOT / "data", storage_dir=Path(folder))
+            self.assertFalse(storage_ready(settings))
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_an_index_built_with_another_model_is_not_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = replace(offline_storage(Path(folder)), embedding_model="another/model")
+            self.assertFalse(storage_ready(settings))
+
+
+if __name__ == "__main__":
+    unittest.main()

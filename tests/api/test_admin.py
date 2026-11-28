@@ -1,8 +1,10 @@
-"""Admin settings over HTTP: a change the assistant cannot run with is refused, and nothing is written.
+"""The admin over HTTP: a change the assistant cannot run with is refused, and nothing is kept.
 
 The assistant runs on storage built without the embedding model (``tests/storage.py``) and
-with no ``GROQ_API_KEY``; the only fake is the Groq SDK, for a model Groq does not serve.
+with no ``GROQ_API_KEY``. The fakes are the Groq SDK, for a model Groq does not serve, and,
+for catalog saves, an embedder that fails on one marked text, as an offline model does.
 """
+import base64
 import os
 import tempfile
 import unittest
@@ -19,7 +21,19 @@ except ImportError:  # pragma: no cover
     langgraph = None
 
 from src.admin import settings as admin_settings
-from tests.storage import offline_storage
+from src.api.scenarios import SCENARIOS
+from src.infra.config import ROOT
+from tests.storage import constant_embedding, model_download_fails, offline_storage, seed_copy
+
+UNEMBEDDABLE = "Saco de prueba que el modelo no puede embeber."
+"""A product description or guide text the fake embedder refuses."""
+
+
+def embed_unless_marked(_, texts: list[str]) -> list[list[float]]:
+    """The constant embedder, except it fails as an offline model does on a text carrying ``UNEMBEDDABLE``."""
+    if any(UNEMBEDDABLE in text for text in texts):
+        return model_download_fails(texts)
+    return constant_embedding(texts)
 
 
 class GroqWithoutModels:
@@ -108,6 +122,100 @@ class AdminSettingsSaveTest(unittest.TestCase):
             response = self.client.delete("/admin/settings/llm")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or fastapi's test client is not installed")
+class AdminCatalogSaveTest(unittest.TestCase):
+    """A catalog save the storage cannot be rebuilt from: 400, data/ as it was, and the chat on the previous catalog."""
+
+    def setUp(self):
+        from src.agent import OutfitAssistant
+        from src.api.admin import build_router
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": "", "ADMIN_PASSWORD": ""}))
+        self.enterContext(mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__", embed_unless_marked))
+        self.data = seed_copy(Path(tmp.name) / "data")
+        self.assistant = OutfitAssistant(settings=offline_storage(Path(tmp.name) / "storage", data_dir=self.data))
+        self.addCleanup(self.assistant.close)
+        app = FastAPI()
+        app.include_router(build_router(lambda: self.assistant))
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
+
+    def errors(self, response) -> list[str]:
+        return response.json()["detail"]["errors"]
+
+    def products(self) -> list[dict]:
+        return self.client.get("/admin/catalog").json()["products"]
+
+    def new_jacket(self, **changes) -> dict:
+        jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
+                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "fits_night_wedding": True,
+                  "season": "summer", "description": "Saco de lino negro, liviano y formal, para casamiento de noche."}
+        jacket.update(changes)
+        return jacket
+
+    def test_a_catalog_that_breaks_the_stock_base_is_refused_and_data_is_kept(self):
+        before = (self.data / "catalog.json").read_bytes()
+        products = self.products()
+        products[0]["name"] = None
+        response = self.client.put("/admin/catalog/products", json={"products": products})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("products.name" in e for e in self.errors(response)), self.errors(response))
+        self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+
+    def test_after_a_refused_catalog_the_chat_answers_from_the_previous_one(self):
+        """What /health reads works, and a turn that reaches the stock stage runs on the previous catalog."""
+        products = self.products()
+        first = dict(products[0])
+        products[0]["name"] = None
+        self.assertEqual(self.client.put("/admin/catalog/products", json={"products": products}).status_code, 400)
+        self.assistant.describe()
+        self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
+        self.assertEqual(self.assistant.stock_db.product(first["id"])["name"], first["name"])
+        message = next(s for s in SCENARIOS if s["id"] == "optional_shirt")["messages"][0]
+        _, turn = self.assistant.run_turn(self.assistant.new_state(None), message)
+        self.assertIn("stock", [stage.name for stage in turn.stages])
+
+    def test_a_product_the_index_cannot_embed_is_refused_and_the_stock_base_rolled_back(self):
+        before = (self.data / "catalog.json").read_bytes()
+        response = self.client.put("/admin/catalog/products",
+                                   json={"products": self.products() + [self.new_jacket(description=UNEMBEDDABLE)]})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+        self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
+
+    def test_a_guide_the_index_cannot_embed_is_refused_and_guides_are_kept(self):
+        before = (self.data / "guides.json").read_bytes()
+        guides = self.client.get("/admin/catalog").json()["guides"]
+        response = self.client.put("/admin/catalog/guides",
+                                   json={"guides": guides + [{"id": "GUIA-20", "text": UNEMBEDDABLE}]})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual((self.data / "guides.json").read_bytes(), before)
+
+    def test_after_a_refused_save_a_valid_one_goes_through(self):
+        products = self.products()
+        broken = [dict(products[0], name=None)] + products[1:]
+        self.assertEqual(self.client.put("/admin/catalog/products", json={"products": broken}).status_code, 400)
+        response = self.client.put("/admin/catalog/products", json={"products": products + [self.new_jacket()]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.assistant.stock_db.describe()["products"], 18)
+
+    def test_a_csv_import_still_reports_how_many_rows_it_imported(self):
+        exported = self.client.get("/admin/catalog/export").text
+        response = self.client.post("/admin/catalog/import", json={"csv": exported, "mode": "replace"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.json()["ok"], response.json()["imported"]), (True, 17))
+
+    def test_an_image_upload_still_reports_the_image_path(self):
+        png = base64.b64encode((ROOT / "docs" / "img" / "logo-unicen.png").read_bytes()).decode()
+        response = self.client.post("/admin/catalog/products/SAC-0388/image",
+                                    json={"content_type": "image/png", "data_base64": png})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.json()["ok"], response.json()["image"]), (True, "/images/SAC-0388.png"))
 
 
 if __name__ == "__main__":

@@ -5,6 +5,8 @@ The page runs in memory with Streamlit's ``AppTest``. ``requests.request`` is re
 ``FakeApi``, which answers like the real API (``src/api/server.py``) and fails on purpose.
 """
 import json
+import threading
+import time
 import unittest
 from dataclasses import asdict
 from http import HTTPStatus
@@ -67,6 +69,7 @@ class FakeApi:
         self.message_failures: list = []
         self.fail_new_session = False
         self.fail_history = False
+        self.fail_health = False
 
     def save(self, session_id: str, message: str) -> dict:
         """Add a turn on the server side, as another tab would."""
@@ -79,6 +82,8 @@ class FakeApi:
         parts = path.strip("/").split("/")
         body = kwargs.get("json") or {}
         if method == "GET" and path == "/health":
+            if self.fail_health:
+                raise requests.ConnectionError("connection refused")
             return response(200, {"status": "ok", "llm": None, "embedding_model": "fake",
                                   "assistant": {"name": "Asistente"}})
         if method == "GET" and path in ("/users", "/sessions"):
@@ -117,6 +122,29 @@ class FakeApi:
         if failure == SAVE_THEN_TIME_OUT:
             raise requests.ReadTimeout("read timed out (read timeout=180)")
         return response(200, saved)
+
+
+class PageClock:
+    """``time.time`` and ``time.sleep`` where the page's sleeps return at once and move its clock on.
+
+    The page waits up to two minutes for the API; this makes that wait free. Only the page's
+    thread is affected: AppTest's own thread keeps the real clock, which its run timeout uses.
+    """
+
+    def __init__(self):
+        self.test_thread = threading.current_thread()
+        self.skipped = 0.0
+        self.real_time, self.real_sleep = time.time, time.sleep
+
+    def time(self) -> float:
+        on_page = threading.current_thread() is not self.test_thread
+        return self.real_time() + (self.skipped if on_page else 0.0)
+
+    def sleep(self, seconds: float) -> None:
+        if threading.current_thread() is self.test_thread:
+            self.real_sleep(seconds)
+        else:
+            self.skipped += seconds
 
 
 def send(at: AppTest, text: str) -> AppTest:
@@ -228,6 +256,36 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(notices(at), "")
         self.assertEqual(self.api.posted, [MESSAGE])
 
+    def test_refresh_before_the_turn_is_saved_keeps_the_message(self):
+        at = send(self.open_page(), "sí")
+        self.api.message_failures = [requests.ReadTimeout("read timed out (read timeout=180)")]
+        at = send(at, "sí")
+        at = at.button(key="refresh").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["sí"])
+        self.assertIn("Actualizar", notices(at))
+        self.assertIn("refresh", button_keys(at))
+
+    def test_an_api_down_past_the_health_cache_keeps_the_message(self):
+        clock = PageClock()
+        self.enterContext(mock.patch("time.time", clock.time))
+        self.enterContext(mock.patch("time.sleep", clock.sleep))
+        at = self.open_page()
+        self.api.fail_health = True
+        st.cache_data.clear()
+        at = send(at, MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertIn("No responde la API", notices(at))
+        self.assertIn(MESSAGE, shown(at))
+        self.assertEqual(self.api.posted, [])
+        self.api.fail_health = False
+        at = at.button(key="retry").click().run()
+        self.assertIn(MESSAGE, shown(at))
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(self.api.posted, [MESSAGE])
+
     def test_refresh_with_the_api_still_down_keeps_the_message(self):
         self.api.message_failures = [SAVE_THEN_TIME_OUT]
         at = send(self.open_page(), MESSAGE)
@@ -250,7 +308,7 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.api.fail_new_session = True
         at = self.open_page()
         self.assertFalse(at.exception)
-        self.assertIn("500", notices(at))
+        self.assertIn("500", "\n".join(error.value for error in at.main.error))
 
     def test_a_prepared_entry_that_fails_midway_names_the_message(self):
         self.api.message_failures = [None, 500]

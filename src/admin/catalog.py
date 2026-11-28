@@ -140,7 +140,9 @@ class Catalog:
             by_id = {p["id"]: p for p in self.products()}
             by_id.update({p["id"]: p for p in rows})
             products = list(by_id.values())
-        return len(rows), self.save_products(products)
+        ignored = ignored_columns(text)
+        notes = [f"CSV columns ignored, the catalog does not have them: {ignored}"] if ignored else []
+        return len(rows), notes + self.save_products(products)
 
     def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
         """Store an uploaded image for ``sku`` and point the product at it. Returns the image path."""
@@ -204,6 +206,12 @@ def parse_csv(text: str) -> tuple[list[dict], list[str]]:
             errors.append(f"line {line}: price {product['price']!r} must be an integer")
         rows.append(product)
     return rows, errors
+
+
+def ignored_columns(text: str) -> list[str]:
+    """Header columns that are not in ``CSV_COLUMNS``: the import drops their values."""
+    header = next(csv.reader(io.StringIO(text.lstrip("﻿"))), [])
+    return [column for column in header if column.strip() and column not in CSV_COLUMNS]
 
 
 def find_image(images_dir: Path, name: str) -> Optional[Path]:

@@ -147,6 +147,13 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual((new["stock"], new["occasions"]), ({"48": 1, "50": 2}, ["night_wedding", "formal"]))
         self.assertEqual(len(self.catalog.products()), 18)
 
+    def test_a_csv_column_the_catalog_does_not_have_is_reported_as_ignored(self):
+        header = "id,type,name,color,color_name,price,stock,legacy_flag,season,description\n"
+        line = "SAC-0999,jacket,Saco lino negro,#111111,negro,199000,50:2,true,summer,\"Saco de lino negro.\"\n"
+        count, warnings = self.catalog.import_csv(header + line, mode="upsert")
+        self.assertEqual(count, 1)
+        self.assertTrue(any("legacy_flag" in w for w in warnings), warnings)
+
     def test_an_uploaded_image_is_stored_and_linked(self):
         png = (ROOT / "docs" / "img" / "logo-unicen.png").read_bytes()
         path = self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(png).decode())

@@ -1,6 +1,7 @@
 """Start everything with one command: ``python run.py``.
 
-1. Builds the storage (SQLite stock base + Chroma RAG index) if it is missing.
+1. Builds the storage (SQLite stock base + Chroma RAG index) if it is missing,
+   empty or left by a failed build.
 2. Starts the API with the agent and the RAG (FastAPI, http://localhost:8000).
 3. Waits until the API is ready (the embedding model is loaded), then starts the
    page (Streamlit, http://localhost:8501) on another port.

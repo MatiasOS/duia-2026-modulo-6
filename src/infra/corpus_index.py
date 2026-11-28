@@ -111,7 +111,8 @@ class CorpusIndex:
 
     def _not_built(self, reason: str) -> IndexNotBuiltError:
         return IndexNotBuiltError(
-            f"RAG index at {self.chroma_dir} is {reason}; build it with python -m src.infra.build"
+            f"RAG index at {self.chroma_dir} is {reason}; build it with python -m src.infra.build "
+            "(same DATA_DIR and STORAGE_DIR)"
         )
 
     def _open(self):

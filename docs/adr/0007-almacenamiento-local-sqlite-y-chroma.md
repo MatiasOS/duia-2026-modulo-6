@@ -12,7 +12,7 @@ El enunciado también exige credenciales fuera del repo y un README reproducible
 
 **1. Stock en SQLite** (módulo `sqlite3` de la stdlib), en `storage/outfit.db`. Dos tablas, `products` y `stock`, generadas desde `data/catalog.json`. El agente abre la base con `mode=ro`: la solo lectura la impone la conexión, no un prompt (lección de `text-to-sql-agent`, Clase 6). Un sku inexistente lanza `UnknownProductError`; no se informa como precio 0.
 
-**2. Índice RAG en Chroma** con `PersistentClient`, en `storage/chroma/`, siguiendo `RAG_Chroma_Colab.ipynb` (Clase 2): distancia coseno declarada cada vez que se abre la colección, embeddings normalizados y carga con `upsert`. Cada documento conserva su id de fuente y su `kind`. La colección guarda el nombre del modelo de embeddings y se niega a abrirse con otro.
+**2. Índice RAG en Chroma** con `PersistentClient`, en `storage/chroma/`, siguiendo `RAG_Chroma_Colab.ipynb` (Clase 2): distancia coseno fijada al crear la colección (Chroma la conserva al reabrirla), embeddings normalizados y carga con `upsert`. Cada documento conserva su id de fuente y su `kind`. La colección guarda el nombre del modelo de embeddings y se niega a abrirse con otro.
 
 **3. Modelo de embeddings:** `paraphrase-multilingual-MiniLM-L12-v2` (384 dimensiones), el multilingüe de la Clase 2. El corpus y las consultas están en español, y el notebook de Redis mostró que un modelo solo inglés recupera peor.
 

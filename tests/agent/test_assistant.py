@@ -287,7 +287,11 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(final.response, offline[-1].response)
 
     def test_a_daily_rate_limit_answers_like_the_offline_assistant_without_retrying(self):
-        """Groq out of daily tokens: one request per message read and per explanation, never retried."""
+        """Groq out of daily tokens: one request per message read and per explanation, never retried nor slept.
+
+        The reader's and the generator's sleeps are recorded instead of slept, so a regression
+        that waits out the 13 minutes fails here at once rather than sleeping for real.
+        """
         import groq
         import httpx
 
@@ -295,12 +299,15 @@ class AssistantTest(unittest.TestCase):
                 "Requested 1104. Please try again in 13m25.152s. Need more tokens?")
         request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
         llm = FakeLLM(error=groq.RateLimitError(text, response=httpx.Response(429, request=request), body=None))
-        _, turns = self.converse(self.make(llm), SCENARIOS[0])
+        assistant, sleeps = self.make(llm), []
+        assistant.llm_reader._sleep = assistant.generator._sleep = sleeps.append
+        _, turns = self.converse(assistant, SCENARIOS[0])
         _, offline = self.converse(self.offline, SCENARIOS[0])
         decisions = [t.decision for t in turns]
         self.assertEqual(decisions, EXPECTED_DECISIONS["success"])
         self.assertGreaterEqual(turns[-1].usage["llm_errors"], 1)
         self.assertEqual(turns[-1].response, offline[-1].response)
+        self.assertEqual(sleeps, [])
         self.assertEqual(llm.calls, len(turns) + decisions.count("recommend"))
 
     def test_selected_outfit_stays_fixed_when_shopping_for_shirts_and_shoes(self):

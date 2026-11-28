@@ -354,6 +354,17 @@ class AdminLLMModeTest(unittest.TestCase):
             assistant.reload(rebuild=True)
         self.assertEqual(assistant.stock_db.describe()["products"], 17)
 
+    def test_the_started_client_waits_at_most_groq_timeout(self):
+        """The app's start path (admin settings, then build_llm) carries GROQ_TIMEOUT to the Groq SDK client.
+
+        ``mode="auto"`` is passed so the test does not depend on the mode the admin defaults
+        captured from the shell at import time.
+        """
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "GROQ_TIMEOUT": "12.5"}), \
+                mock.patch("src.rag.generator.check_model_available"):
+            assistant = self.start(mode="auto")
+        self.assertEqual(assistant.llm.client._client.timeout, 12.5)
+
 
 class GroqUnreachable:
     """Stands in for groq.Groq: listing the models fails as the SDK does without a connection."""

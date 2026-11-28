@@ -76,6 +76,9 @@ def build_llm(settings: LLMSettings) -> Any:
     ``Generator``, which waits long enough. Qwen3 reasons before answering; ``"hidden"``
     keeps the reasoning out of the answer text (and out of the structured output), as the
     Codex version of the agent did.
+
+    Both clients give up after ``settings.timeout`` seconds, so a call that never returns
+    raises instead of holding the turn, and the turn falls back to the template.
     """
     api_key = read_api_key()
     if not api_key:
@@ -83,7 +86,7 @@ def build_llm(settings: LLMSettings) -> Any:
     from groq import Groq
     from langchain_groq import ChatGroq
 
-    check_model_available(Groq(api_key=api_key), settings.model)
+    check_model_available(Groq(api_key=api_key, timeout=settings.timeout), settings.model)
     options = {}
     if settings.model.startswith("qwen/"):
         options["reasoning_format"] = "hidden"
@@ -93,6 +96,7 @@ def build_llm(settings: LLMSettings) -> Any:
         max_tokens=settings.max_tokens,
         api_key=api_key,
         max_retries=0,
+        timeout=settings.timeout,
         **options,
     )
 

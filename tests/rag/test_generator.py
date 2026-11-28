@@ -1,5 +1,6 @@
 """Tests of src/rag/generator.py with a fake LLM: no network, no key."""
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest import mock
 
@@ -152,6 +153,31 @@ class ModelCheckTest(unittest.TestCase):
         llm = FakeLLM()
         Generator(llm=llm, settings=SETTINGS).check()
         self.assertEqual(llm.calls, [])
+
+
+class TimeoutTest(unittest.TestCase):
+    """Every Groq client ``build_llm`` creates gives up after ``settings.timeout`` seconds.
+
+    ``llm.client._client`` is the Groq SDK client that ``ChatGroq`` sends every request
+    through: its ``timeout`` is what the HTTP calls wait at most. ``None`` there means
+    no limit, which is how a hung call froze the API.
+    """
+
+    def build(self, settings):
+        """build_llm with a key and a passing model check; returns the chat model and the model-check client."""
+        with mock.patch.object(generator, "read_api_key", return_value="test-key"), \
+                mock.patch.object(generator, "check_model_available") as check:
+            llm = build_llm(settings)
+        return llm, check.call_args.args[0]
+
+    def test_both_groq_clients_wait_at_most_the_configured_timeout(self):
+        llm, model_check = self.build(replace(SETTINGS, timeout=12.5))
+        self.assertEqual(llm.client._client.timeout, 12.5)
+        self.assertEqual(model_check.timeout, 12.5)
+
+    def test_the_default_settings_never_wait_without_limit(self):
+        llm, _ = self.build(SETTINGS)
+        self.assertEqual(llm.client._client.timeout, 30.0)
 
 
 if __name__ == "__main__":

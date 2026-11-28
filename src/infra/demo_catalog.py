@@ -241,7 +241,7 @@ def jacket(n: int, fabric_key: str, color_key: str, rng: random.Random, tuxedo: 
         occasions = ["office", "casual"]
     return {
         "id": f"SAC-{1000 + n}", "type": "jacket", "name": name, "color": hex_color, "color_name": color_name,
-        "price": price, "stock": stock(rng, JACKET_SIZES), "fits_night_wedding": bool(night), "season": season,
+        "price": price, "stock": stock(rng, JACKET_SIZES), "season": season,
         "description": f"{name}. {fabric_text}. Color {color}. {occasion}. {pairs}.",
         "image": photo("jacket", color_key, n, tuxedo),
         "occasions": occasions,
@@ -267,7 +267,7 @@ def shirt(n: int, fabric_key: str, color_key: str, rng: random.Random) -> dict:
         occasions = ["day_wedding", "outdoor", "cocktail", "office", "casual"]
     return {
         "id": f"CAM-{3000 + n}", "type": "shirt", "name": name, "color": hex_color, "color_name": color_name,
-        "price": price, "stock": stock(rng, SHIRT_SIZES), "fits_night_wedding": bool(night), "season": season,
+        "price": price, "stock": stock(rng, SHIRT_SIZES), "season": season,
         "description": f"{name}. {fabric_text}. {occasion}.",
         "image": photo("shirt", color_key, n),
         "occasions": occasions,
@@ -306,7 +306,7 @@ def trousers(n: int, fabric_key: str, color_key: str, rng: random.Random) -> dic
     return {
         "id": f"PAN-{4000 + n}", "type": "trousers", "name": name, "color": hex_color, "color_name": color_name,
         "price": price, "stock": stock(rng, ["38", "40", "42", "44", "46", "48", "50", "52"]),
-        "fits_night_wedding": bool(night), "season": season,
+        "season": season,
         "description": f"{name}. {fabric_text}. Color {color}. {occasion}.",
         "image": f"https://images.pexels.com/photos/{pid}/pexels-photo-{pid}.jpeg?auto=compress&cs=tinysrgb&w=600",
         "occasions": occasions,
@@ -335,7 +335,7 @@ def shoe(n: int, style_key: str, color_key: str, rng: random.Random) -> dict:
     return {
         "id": f"ZAP-{5000 + n}", "type": "shoes", "name": name, "color": hex_color, "color_name": color_name,
         "price": price, "stock": stock(rng, ["38", "39", "40", "41", "42", "43", "44", "45", "46"]),
-        "fits_night_wedding": bool(night), "season": season,
+        "season": season,
         "description": f"{name}. {style_text}. {occasion}.",
         "image": f"https://images.pexels.com/photos/{pid}/pexels-photo-{pid}.jpeg?auto=compress&cs=tinysrgb&w=600",
         "occasions": occasions,

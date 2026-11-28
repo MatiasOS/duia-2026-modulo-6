@@ -17,6 +17,10 @@ import streamlit as st
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 TYPES = ["jacket", "shirt", "trousers", "shoes"]
 SEASONS = ["summer", "winter", "all"]
+OCCASION_LABEL = {
+    "night_wedding": "casamiento de noche", "day_wedding": "casamiento de día", "cocktail": "cóctel",
+    "office": "oficina", "outdoor": "aire libre", "casual": "casual", "formal": "formal",
+}
 SECTION_TITLE = {
     "llm": "Modelo de lenguaje", "assistant": "Textos del asistente", "prompts": "Prompts",
     "replies": "Respuestas fijas", "retrieval": "Recuperación (RAG)", "ranking": "Ranking", "recommendations": "Recomendaciones",
@@ -103,8 +107,8 @@ with tabs[0]:
     frame = pd.DataFrame([
         {"preview": image_url(p.get("image", "")), "id": p["id"], "type": p["type"], "name": p["name"],
          "color_name": p["color_name"], "color": p["color"], "price": p["price"], "stock": stock_text(p["stock"]),
-         "season": p["season"], "fits_night_wedding": bool(p["fits_night_wedding"]), "image": p.get("image", ""),
-         "occasions": ";".join(p.get("occasions", [])), "description": p["description"]}
+         "season": p["season"], "image": p.get("image", ""), "occasions": list(p.get("occasions", [])),
+         "description": p["description"]}
         for p in products
     ])
     edited = st.data_editor(
@@ -119,10 +123,10 @@ with tabs[0]:
             "price": st.column_config.NumberColumn("Precio", min_value=1, step=100, format="$%d"),
             "stock": st.column_config.TextColumn("Stock por talle", help="48:1;50:3"),
             "season": st.column_config.SelectboxColumn("Temporada", options=SEASONS),
-            "fits_night_wedding": st.column_config.CheckboxColumn("Casamiento de noche"),
             "image": st.column_config.TextColumn("URL de imagen", help="https://… o una subida desde Imágenes"),
-            "occasions": st.column_config.TextColumn(
-                "Ocasiones", help="separadas por ;: night_wedding, day_wedding, cocktail, office, outdoor, casual, formal"),
+            "occasions": st.column_config.MultiselectColumn(
+                "Ocasiones", help="Los eventos para los que sirve la prenda", options=list(OCCASION_LABEL),
+                format_func=lambda key: OCCASION_LABEL.get(key, key), width="medium"),
             "description": st.column_config.TextColumn("Ficha (texto para el RAG)", width="large"),
         },
         disabled=["preview"],
@@ -184,8 +188,9 @@ with tabs[2]:
 
 with tabs[3]:
     st.subheader("Importar catálogo desde CSV")
-    st.caption("Columnas: id, type, name, color, color_name, price, stock, fits_night_wedding, season, "
-               "description, image (opcional). Stock como 48:1;50:3. UTF-8, separado por comas.")
+    st.caption("Columnas: id, type, name, color, color_name, price, stock, season, description, image (opcional) "
+               "y occasions (opcional). Stock como 48:1;50:3; ocasiones separadas por punto y coma, por ejemplo "
+               "night_wedding;formal. UTF-8, separado por comas.")
     file = st.file_uploader("Archivo CSV", type=["csv"])
     mode = st.radio("Modo", ["upsert", "replace"], horizontal=True,
                     format_func=lambda m: "Agregar o actualizar por ID" if m == "upsert" else "Reemplazar todo el catálogo")

@@ -41,4 +41,4 @@ Los IDs, talles, stock, precios, total y prendas propias de la respuesta los esc
 
 - El benchmark pasa 5/5 casos en 3 de 3 repeticiones en modo offline (`eval/results/delivery/`). Con el LLM, el texto de la explicación varía, pero la decisión, los productos y las citas de las guías no dependen de él.
 - La lectura por reglas tiene un vocabulario finito; lo que no cubre lo completa el LLM, y sin LLM queda sin leer (se nota en los "datos que faltan").
-- Un evento que el catálogo no modela (`other`) con evidencia, como una entrevista, termina en `ask_change` por ocasión: el catálogo solo marca la aptitud para casamiento de noche (`data/README.md`).
+- Un evento que el contrato no modela (`other`) con evidencia, como una entrevista, se resuelve por la ocasión que nombra el usuario (`office`): se recomiendan las prendas que la declaran en `occasions` (ADR-0010). El seed del benchmark solo declara `night_wedding`, así que ahí termina en `ask_change` por ocasión (`data/README.md`).

@@ -41,7 +41,7 @@ Cada `SearchHit` trae `id`, `kind` (`sheet` o `guide`), `text` y `score` (simili
 
 | Tabla | Columnas |
 | --- | --- |
-| `products` | `sku` (clave), `type`, `name`, `color_name`, `color_hex`, `price`, `fits_night_wedding`, `season` |
+| `products` | `sku` (clave), `type`, `name`, `color_name`, `color_hex`, `price`, `season`, `image`, `occasions` (lista separada por comas) |
 | `stock` | `sku`, `size` (texto), `units`; clave `(sku, size)` |
 
 - `check_stock(sku, size)` devuelve `{"stock": int, "price": int}`. El talle puede ser `50` o `"50"`.
@@ -57,7 +57,7 @@ Cada `SearchHit` trae `id`, `kind` (`sheet` o `guide`), `text` y `score` (simili
 | --- | --- |
 | Qué se indexa | la `description` de cada producto (`kind=sheet`) y el `text` de cada guía (`kind=guide`) |
 | Id | el de la fuente: `SAC-0388`, `CAM-1102`, `GUIA-07` |
-| Metadatos | `kind` siempre; en fichas, además `type`, `season`, `fits_night_wedding`, `color_name` |
+| Metadatos | `kind` siempre; en fichas, además `type`, `season`, `color_name` |
 | Chunking | ninguno: cada texto mide unos 100 caracteres |
 | Modelo | `paraphrase-multilingual-MiniLM-L12-v2`, 384 dimensiones, embeddings normalizados |
 | Métrica | coseno; `score = 1 − distancia` |

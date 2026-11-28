@@ -153,7 +153,7 @@ class AdminCatalogSaveTest(unittest.TestCase):
 
     def new_jacket(self, **changes) -> dict:
         jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
-                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "fits_night_wedding": True,
+                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "occasions": ["night_wedding"],
                   "season": "summer", "description": "Saco de lino negro, liviano y formal, para casamiento de noche."}
         jacket.update(changes)
         return jacket

@@ -100,7 +100,7 @@ class CatalogTest(unittest.TestCase):
 
     def new_jacket(self, **changes):
         jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
-                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "fits_night_wedding": True,
+                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "occasions": ["night_wedding"],
                   "season": "summer", "description": "Saco de lino negro, liviano y formal, para casamiento de noche."}
         jacket.update(changes)
         return jacket
@@ -140,12 +140,19 @@ class CatalogTest(unittest.TestCase):
         count, _ = self.catalog.import_csv(exported, mode="replace")
         self.assertEqual(count, 17)
         self.assertEqual(len(self.catalog.products()), 17)
-        line = ("SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,true,summer,"
-                "\"Saco de lino negro, liviano y formal.\",\n")
+        line = ("SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,summer,"
+                "\"Saco de lino negro, liviano y formal.\",,night_wedding;formal\n")
         self.catalog.import_csv(exported.splitlines()[0] + "\n" + line, mode="upsert")
         new = next(p for p in self.catalog.products() if p["id"] == "SAC-0999")
-        self.assertEqual((new["stock"], new["fits_night_wedding"]), ({"48": 1, "50": 2}, True))
+        self.assertEqual((new["stock"], new["occasions"]), ({"48": 1, "50": 2}, ["night_wedding", "formal"]))
         self.assertEqual(len(self.catalog.products()), 18)
+
+    def test_a_csv_column_the_catalog_does_not_have_is_reported_as_ignored(self):
+        header = "id,type,name,color,color_name,price,stock,legacy_flag,season,description\n"
+        line = "SAC-0999,jacket,Saco lino negro,#111111,negro,199000,50:2,true,summer,\"Saco de lino negro.\"\n"
+        count, warnings = self.catalog.import_csv(header + line, mode="upsert")
+        self.assertEqual(count, 1)
+        self.assertTrue(any("legacy_flag" in w for w in warnings), warnings)
 
     def test_an_uploaded_image_is_stored_and_linked(self):
         png = (ROOT / "docs" / "img" / "logo-unicen.png").read_bytes()

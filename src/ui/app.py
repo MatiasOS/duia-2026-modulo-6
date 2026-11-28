@@ -346,8 +346,8 @@ with st.sidebar:
     llm = info.get("llm")
     if llm == "groq":
         st.success(f"LLM: Groq · `{info.get('agent_model')}`")
-    elif info.get("llm_error"):
-        st.warning(info["llm_error"], title="LLM: modo offline, no se pudo usar Groq")
+    elif info.get("llm_unavailable"):
+        st.warning(info["llm_unavailable"], title="LLM: modo offline, no se pudo usar Groq")
     else:
         st.info("LLM: modo offline (reglas + plantillas). Configurá GROQ_API_KEY para usar el modelo.")
     st.caption(f"Embeddings: `{info.get('embedding_model')}` · API: {API_URL}")

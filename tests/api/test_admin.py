@@ -123,7 +123,7 @@ class AdminSettingsSaveTest(unittest.TestCase):
         self.assistant.reload()
         response = self.client.put("/admin/settings/assistant", json={"name": "Asistente de prueba"})
         self.assertEqual(response.status_code, 200)
-        self.assertIn("GROQ_API_KEY", self.assistant.describe()["llm_error"])
+        self.assertIn("GROQ_API_KEY", self.assistant.describe()["llm_unavailable"])
         response = self.save_llm(temperature=0.4)
         self.assertEqual(response.status_code, 400)
         self.assertTrue(any("GROQ_API_KEY" in e for e in self.errors(response)), self.errors(response))

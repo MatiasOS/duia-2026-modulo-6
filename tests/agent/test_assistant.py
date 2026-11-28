@@ -259,9 +259,10 @@ class AssistantTest(unittest.TestCase):
 
     def test_a_failing_llm_falls_back_to_rules_and_templates(self):
         assistant = self.make(FakeLLM(fail=True))
-        _, turns = self.converse(assistant, SCENARIOS[0])
+        state, turns = self.converse(assistant, SCENARIOS[0])
         self.assertEqual([t.decision for t in turns], EXPECTED_DECISIONS["success"])
         self.assertGreater(turns[-1].usage.get("llm_errors", 0), 0)
+        self.assertIn("groq is down", state["details"]["llm_error"])
 
     def test_a_timed_out_explanation_falls_back_to_the_template(self):
         """A Groq call that hits the timeout raises; the turn still recommends, with the offline wording."""
@@ -352,7 +353,7 @@ class AdminLLMModeTest(unittest.TestCase):
         SettingsStore(self.settings.storage_dir / "admin_settings.json").update("llm", {"mode": "on"})
         running = self.start().describe()
         self.assertEqual((running["llm"], running["llm_mode"]), ("offline", "on"))
-        self.assertIn("GROQ_API_KEY", running["llm_error"])
+        self.assertIn("GROQ_API_KEY", running["llm_unavailable"])
 
     def test_on_from_the_argument_or_the_environment_still_fails_at_startup(self):
         with self.assertRaises(LLMConfigurationError):
@@ -368,8 +369,8 @@ class AdminLLMModeTest(unittest.TestCase):
         with self.assertRaises(LLMConfigurationError):
             assistant.reload(strict_llm=True)
         after = assistant.describe()
-        self.assertEqual([after[k] for k in ("llm", "llm_mode", "llm_error")],
-                         [before[k] for k in ("llm", "llm_mode", "llm_error")])
+        self.assertEqual([after[k] for k in ("llm", "llm_mode", "llm_unavailable")],
+                         [before[k] for k in ("llm", "llm_mode", "llm_unavailable")])
         self.assertEqual(replies.clarify(["event"], wedding_pending=True), question)
 
     def test_a_catalog_rebuild_that_fails_on_the_llm_keeps_the_stock_base_open(self):

@@ -12,7 +12,7 @@ The LLM is optional by design (``AGENT_LLM``):
 * ``auto`` (default): use Groq when ``GROQ_API_KEY`` is set, run offline otherwise;
 * ``on``: require Groq. ``AGENT_LLM=on`` or ``mode="on"`` fail at startup without a key or with a
   model Groq no longer serves. The admin page's ``on`` is checked when it is saved; if it cannot run
-  at a later start, the assistant starts offline and ``describe()["llm_error"]`` says why;
+  at a later start, the assistant starts offline and ``describe()["llm_unavailable"]`` says why;
 * ``off``: never call the LLM (rules + templates; the benchmark is reproducible offline).
 
 With the LLM on, it reads the message (``understand_request``) and writes the
@@ -103,7 +103,7 @@ class OutfitAssistant:
         if mode not in LLM_MODES:
             raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
         llm_settings = admin_settings.llm_settings(effective)
-        llm, llm_error = self._resolve_llm(mode, llm_settings, strict_llm)
+        llm, llm_unavailable = self._resolve_llm(mode, llm_settings, strict_llm)
 
         admin_settings.apply(effective)
         self.effective = effective
@@ -122,7 +122,7 @@ class OutfitAssistant:
         self.profiles = {u["id"]: u for u in _read_json(self.settings.data_dir / "profiles.json")["users"]}
         self.popularity = _read_json(self.settings.data_dir / "popularity.json")["units_sold"]
 
-        self.mode, self.llm_settings, self.llm_error = mode, llm_settings, llm_error
+        self.mode, self.llm_settings, self.llm_unavailable = mode, llm_settings, llm_unavailable
         self.llm = None if mode == "off" else llm
         self._llm_key = (mode, llm_settings)
         self.llm_reader = LLMReader(self.llm) if self.llm is not None else None
@@ -135,7 +135,7 @@ class OutfitAssistant:
         the admin page's ``on`` when ``strict_llm``. Otherwise the admin page's ``on``, like ``auto``,
         falls back to offline with the reason: a setting edited from the page never stops the start.
         """
-        llm, llm_error = self._llm_given, None
+        llm, unavailable = self._llm_given, None
         if llm is None and mode != "off" and (mode == "on" or read_api_key()):
             if self._llm_key == (mode, llm_settings) and self.llm is not None:
                 llm = self.llm
@@ -146,8 +146,8 @@ class OutfitAssistant:
                     from_admin = self._mode_given is None and not os.environ.get("AGENT_LLM")
                     if mode == "on" and (strict_llm or not from_admin):
                         raise
-                    llm, llm_error = None, str(error)
-        return llm, llm_error
+                    llm, unavailable = None, str(error)
+        return llm, unavailable
 
     def reload(self, rebuild: bool = False, strict_llm: bool = False) -> None:
         """Apply admin changes: settings only, or (``rebuild``) the catalog and guides as well.
@@ -179,7 +179,7 @@ class OutfitAssistant:
         return {
             "llm": "groq" if self.llm is not None else "offline",
             "llm_mode": self.mode,
-            "llm_error": self.llm_error,
+            "llm_unavailable": self.llm_unavailable,
             "agent_model": self.llm_settings.model,
             "temperature": self.llm_settings.temperature,
             "max_tokens": self.llm_settings.max_tokens,

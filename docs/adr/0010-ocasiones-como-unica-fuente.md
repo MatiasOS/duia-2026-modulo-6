@@ -20,7 +20,9 @@ El casamiento de noche quedó guardado dos veces: en el catálogo de instalació
 
 - El vocabulario también tiene una sola fuente: `OCCASIONS` en `src/infra/validate.py`. Sumar una ocasión es agregarla ahí, con su patrón en `src/agent/rules.py` y su etiqueta en la página de administración (un test controla que la página ofrezca las mismas), y declararla en los productos que sirven. Que el benchmark la evalúe como evento propio sigue siendo un cambio de contrato (`EVENTS`, regla 6 de `AGENTS.md`).
 - En `data/catalog.json`, las 8 prendas aptas para casamiento de noche declaran `"occasions": ["night_wedding"]` y nada más. El seed lleva la misma información que antes y los esperados de `eval/fixtures/cases.json` no cambian.
-- El contrato no cambia: `EVENTS` sigue siendo `night_wedding` y `other`.
+- El contrato no cambia: `EVENTS` sigue siendo `night_wedding` y `other`. ADR-0005 (el oráculo) y ADR-0009 (eventos `other`) se actualizaron para decir de dónde sale la aptitud.
+- Una base de stock construida antes de este cambio conserva la columna vieja y, en el seed, tiene `occasions` vacío: el agente no recomendaría nada para un casamiento de noche. Por eso una base es actual solo si las columnas de `products` son las de `SCHEMA` (`src/infra/stock_db.py`): `run.py` la reconstruye y `StockDB` la rechaza con el comando para hacerlo.
+- Un CSV con columnas que el catálogo no tiene, como uno exportado antes de este cambio, se importa sin ellas y con un aviso que las nombra.
 - Si algún día hace falta filtrar por ocasión en SQL, la lista pasa a una tabla `product_occasions(sku, occasion)` sin tocar `data/`.
 
 ## Alternativas consideradas

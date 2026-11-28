@@ -63,8 +63,20 @@ def extract_citations(text: str, contexts: Sequence[Context]) -> list[str]:
 
 
 def check_model_available(client: Any, model: str) -> None:
-    """Fail with the available models when ``model`` is not one of them (the Class 5 check)."""
-    available = sorted(m.id for m in client.models.list().data)
+    """Fail with the available models when ``model`` is not one of them (the Class 5 check).
+
+    A Groq API error while listing them (no connection, a rejected key) is an
+    ``LLMConfigurationError`` too, naming the SDK's error: callers see one error type,
+    whatever the SDK raised. Any other error is not Groq's answer and propagates as it is.
+    """
+    import groq
+
+    try:
+        models = client.models.list()
+    except groq.APIError as error:
+        raise LLMConfigurationError(
+            f"could not list Groq's models to check {model!r}: {type(error).__name__}: {error}") from error
+    available = sorted(m.id for m in models.data)
     if model not in available:
         raise LLMConfigurationError(f"model {model!r} is not available on Groq; available models: {available}")
 

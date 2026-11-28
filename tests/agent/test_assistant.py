@@ -37,6 +37,7 @@ from src.infra.config import ROOT, load_settings
 from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError, documents_from_seed
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
+from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
 
 EXPECTED_DECISIONS = {
@@ -259,9 +260,21 @@ class AssistantTest(unittest.TestCase):
 
     def test_a_failing_llm_falls_back_to_rules_and_templates(self):
         assistant = self.make(FakeLLM(fail=True))
-        _, turns = self.converse(assistant, SCENARIOS[0])
+        state, turns = self.converse(assistant, SCENARIOS[0])
         self.assertEqual([t.decision for t in turns], EXPECTED_DECISIONS["success"])
         self.assertGreater(turns[-1].usage.get("llm_errors", 0), 0)
+        self.assertIn("groq is down", state["details"]["llm_error"])
+
+    def test_with_groq_unreachable_auto_answers_as_the_offline_assistant(self):
+        """Not closed: like ``make``'s assistants, it shares the class's index folder."""
+        from src.agent import OutfitAssistant
+
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqUnreachable):
+            assistant = OutfitAssistant(settings=self.settings, mode="auto")
+        _, turns = self.converse(assistant, SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        self.assertEqual([t.response for t in turns], [t.response for t in offline])
+        self.assertEqual([t.usage.get("llm_errors", 0) for t in turns], [0] * len(turns))
 
     def test_a_timed_out_explanation_falls_back_to_the_template(self):
         """A Groq call that hits the timeout raises; the turn still recommends, with the offline wording."""
@@ -352,7 +365,7 @@ class AdminLLMModeTest(unittest.TestCase):
         SettingsStore(self.settings.storage_dir / "admin_settings.json").update("llm", {"mode": "on"})
         running = self.start().describe()
         self.assertEqual((running["llm"], running["llm_mode"]), ("offline", "on"))
-        self.assertIn("GROQ_API_KEY", running["llm_error"])
+        self.assertIn("GROQ_API_KEY", running["llm_unavailable"])
 
     def test_on_from_the_argument_or_the_environment_still_fails_at_startup(self):
         with self.assertRaises(LLMConfigurationError):
@@ -368,18 +381,17 @@ class AdminLLMModeTest(unittest.TestCase):
         with self.assertRaises(LLMConfigurationError):
             assistant.reload(strict_llm=True)
         after = assistant.describe()
-        self.assertEqual([after[k] for k in ("llm", "llm_mode", "llm_error")],
-                         [before[k] for k in ("llm", "llm_mode", "llm_error")])
+        self.assertEqual([after[k] for k in ("llm", "llm_mode", "llm_unavailable")],
+                         [before[k] for k in ("llm", "llm_mode", "llm_unavailable")])
         self.assertEqual(replies.clarify(["event"], wedding_pending=True), question)
 
     def test_a_catalog_rebuild_that_fails_on_the_llm_keeps_the_stock_base_open(self):
-        import groq
-
         assistant = self.start()
-        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqUnreachable), \
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "AGENT_LLM": "on"}), \
+                mock.patch("groq.Groq", GroqUnreachable), \
                 mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
                            lambda _, texts: constant_embedding(texts)), \
-                self.assertRaises(groq.APIConnectionError):
+                self.assertRaises(LLMConfigurationError):
             assistant.reload(rebuild=True)
         self.assertEqual(assistant.stock_db.describe()["products"], 17)
 
@@ -395,17 +407,71 @@ class AdminLLMModeTest(unittest.TestCase):
         self.assertEqual(assistant.llm.client._client.timeout, 12.5)
 
 
-class GroqUnreachable:
-    """Stands in for groq.Groq: listing the models fails as the SDK does without a connection."""
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class GroqUnreachableTest(unittest.TestCase):
+    """A GROQ_API_KEY that cannot be used at startup: auto runs offline and says why; on still refuses to start."""
 
-    def __init__(self, **_):
-        self.models = self
+    def setUp(self):
+        """The folder's cleanup is registered first, so it runs last: after every assistant has closed its files."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "AGENT_LLM": ""}))
+        self.settings = offline_storage(Path(tmp.name))
 
-    def list(self):
-        import groq
-        import httpx
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
 
-        raise groq.APIConnectionError(request=httpx.Request("GET", "https://api.groq.com/openai/v1/models"))
+    def start(self, **kwargs):
+        from src.agent import OutfitAssistant
+
+        assistant = OutfitAssistant(settings=self.settings, **kwargs)
+        self.addCleanup(assistant.close)
+        return assistant
+
+    def test_auto_starts_offline_and_says_why_when_groq_cannot_be_used(self):
+        for fake, cause in ((GroqUnreachable, "APIConnectionError"), (GroqRejectsKey, "AuthenticationError")):
+            with self.subTest(cause), mock.patch("groq.Groq", fake):
+                running = self.start(mode="auto").describe()
+                self.assertEqual((running["llm"], running["llm_mode"]), ("offline", "auto"))
+                self.assertIn(cause, running["llm_unavailable"])
+
+    def test_on_from_the_argument_or_the_environment_still_fails_at_startup(self):
+        with mock.patch("groq.Groq", GroqUnreachable):
+            with self.assertRaises(LLMConfigurationError):
+                self.start(mode="on")
+            with mock.patch.dict(os.environ, {"AGENT_LLM": "on"}), self.assertRaises(LLMConfigurationError):
+                self.start()
+
+    def test_a_settings_reload_while_groq_is_unreachable_applies_them_offline(self):
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            assistant = self.start(mode="auto")
+        assistant.admin.update("llm", {"temperature": 0.4})
+        with mock.patch("groq.Groq", GroqUnreachable):
+            assistant.reload()
+        running = assistant.describe()
+        self.assertEqual((running["llm"], running["temperature"]), ("offline", 0.4))
+        self.assertIn("APIConnectionError", running["llm_unavailable"])
+
+    def test_a_reload_once_groq_is_back_uses_the_llm_again(self):
+        with mock.patch("groq.Groq", GroqUnreachable):
+            assistant = self.start(mode="auto")
+        with mock.patch("src.rag.generator.check_model_available"):
+            assistant.reload()
+        running = assistant.describe()
+        self.assertEqual((running["llm"], running["llm_unavailable"]), ("groq", None))
+
+    def test_auto_starts_offline_whatever_building_the_client_raises(self):
+        with mock.patch("src.rag.generator.check_model_available"), \
+                mock.patch("langchain_groq.ChatGroq", side_effect=ValueError("unsupported option")):
+            running = self.start(mode="auto").describe()
+        self.assertEqual(running["llm"], "offline")
+        self.assertIn("ValueError: unsupported option", running["llm_unavailable"])
+
+    def test_on_still_raises_whatever_building_the_client_raises(self):
+        with mock.patch("src.rag.generator.check_model_available"), \
+                mock.patch("langchain_groq.ChatGroq", side_effect=ValueError("unsupported option")), \
+                self.assertRaises(ValueError):
+            self.start(mode="on")
 
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")

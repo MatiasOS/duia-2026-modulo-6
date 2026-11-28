@@ -50,7 +50,7 @@ Además de los 6 slots, el estado guarda lo que el usuario dijo y moldea la elec
 | Variable | Valor por defecto | Efecto |
 | --- | --- | --- |
 | `GROQ_API_KEY` | — | Habilita el LLM |
-| `AGENT_LLM` | `auto` | `auto`: LLM si hay clave. `on`: exige el LLM; si el «on» viene de la administración y no se puede usar, arranca offline y `describe()` dice por qué en `llm_error`. `off`: nunca lo usa |
+| `AGENT_LLM` | `auto` | `auto`: LLM si hay clave. `on`: exige el LLM; si el «on» viene de la administración y no se puede usar, arranca offline y `describe()` dice por qué en `llm_unavailable`. `off`: nunca lo usa |
 | `AGENT_MODEL` | `qwen/qwen3.8-27b` | Modelo del agente (también se lee `GROQ_MODEL`) |
 | `GROQ_TEMPERATURE`, `GROQ_MAX_TOKENS` | `0`, `1024` | Parámetros del modelo |
 | `GROQ_TIMEOUT` | `30` | Segundos que puede tardar una llamada a Groq; al vencer, el turno responde con la plantilla. No se edita desde la administración |

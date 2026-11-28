@@ -18,6 +18,7 @@ from src.rag.generator import (
     extract_citations,
 )
 from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION
+from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 
 SETTINGS = LLMSettings(model="fake/model", temperature=0.0, max_tokens=256)
 GUIDE = Context(id="GUIA-07", kind="guide", text="Casamiento de noche: saco oscuro con camisa clara.", score=0.7)
@@ -136,6 +137,18 @@ class ModelCheckTest(unittest.TestCase):
         message = str(caught.exception)
         self.assertIn("qwen/qwen3.8-27b", message)
         self.assertIn("['a/one', 'b/two']", message)
+
+    def test_groq_unreachable_or_rejecting_the_key_is_a_configuration_error_naming_the_cause(self):
+        for fake, cause in ((GroqUnreachable, "APIConnectionError"), (GroqRejectsKey, "AuthenticationError")):
+            with self.subTest(cause):
+                with self.assertRaises(LLMConfigurationError) as caught:
+                    check_model_available(fake(), "qwen/qwen3.8-27b")
+                self.assertIn(cause, str(caught.exception))
+
+    def test_an_error_that_is_not_groqs_is_not_relabelled(self):
+        client = SimpleNamespace(models=SimpleNamespace(list=mock.Mock(side_effect=RuntimeError("bug"))))
+        with self.assertRaises(RuntimeError):
+            check_model_available(client, "qwen/qwen3.8-27b")
 
     def test_building_the_model_without_a_key_explains_where_to_put_it(self):
         with mock.patch.object(generator, "read_api_key", return_value=None):

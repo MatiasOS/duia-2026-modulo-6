@@ -112,21 +112,28 @@ def wait_for_api(seconds: int = 120) -> bool:
 
 
 def start_session(user_id) -> None:
-    """Start a conversation for ``user_id``; the address (``?chat=``) restores it after a reload.
+    """Start a conversation for ``user_id`` in this tab only.
 
-    Without a conversation the page cannot go on, so a failure shows why and stops the run. The
-    notice goes to ``alerts``, at the top of the main area, also when the sidebar calls this: a
-    collapsed sidebar would hide it.
+    The API stores it with its first message (``stored_session_id``), so a page opened, a
+    profile tried or a «Nueva conversación» left without writing leaves no empty session
+    behind. ``session_id`` is ``None`` until then, and the address has no ``?chat=``.
     """
-    try:
-        session = api("POST", "/sessions", json={"user_id": user_id})
-    except requests.RequestException as error:
-        alerts.error(failure_notice(error), title="No pude empezar una conversación")
-        st.stop()
-    st.session_state.session_id = session["session_id"]
+    st.session_state.session_id = None
     st.session_state.user_id = user_id
     st.session_state.history = []
-    st.query_params["chat"] = session["session_id"]
+    st.query_params.pop("chat", None)
+
+
+def stored_session_id() -> str:
+    """The conversation's id in the API, created with its first message.
+
+    The id goes to the address (``?chat=``), so a reload restores the conversation from then on.
+    """
+    if st.session_state.session_id is None:
+        session = api("POST", "/sessions", json={"user_id": st.session_state.user_id})
+        st.session_state.session_id = session["session_id"]
+        st.query_params["chat"] = session["session_id"]
+    return st.session_state.session_id
 
 
 def restore_session(session_id: str) -> bool:
@@ -185,7 +192,7 @@ def send(message: str) -> bool:
     resent on its own. A turn whose id does not follow the last one shown reveals such a turn,
     and the whole history is reloaded.
     """
-    session_id = st.session_state.session_id
+    session_id = stored_session_id()
     try:
         record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
     except requests.RequestException as error:
@@ -422,7 +429,6 @@ if not wait_for_api(5):
 texts = server_info().get("assistant", {})
 st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
 st.caption(texts.get("description", ""))
-alerts = st.container()
 
 info = server_info()
 profiles = {u["id"]: u for u in users()}

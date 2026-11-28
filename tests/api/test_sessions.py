@@ -57,6 +57,25 @@ class SessionStoreTest(unittest.TestCase):
         self.assertEqual([c["session_id"] for c in listed], [newer, older])
         self.assertEqual((listed[0]["title"], listed[0]["user_id"], listed[0]["turns"]), ("segundo pedido", "U-2041", 1))
 
+    def test_a_conversation_is_listed_however_many_empty_sessions_came_after_it(self):
+        saved = self.store.create("U-2041", new_state("U-2041"))
+        self.store.run_turn(saved, step("hola"))
+        for _ in range(60):
+            self.store.create(None, new_state())
+        self.assertEqual([c["session_id"] for c in self.store.list()], [saved])
+
+    def test_the_limit_counts_only_conversations_with_turns(self):
+        """Empty sessions between conversations do not take places in the list."""
+        _, dos, tres = (self._conversation_followed_by_empty_sessions(m) for m in ("uno", "dos", "tres"))
+        self.assertEqual([c["session_id"] for c in self.store.list(limit=2)], [tres, dos])
+
+    def _conversation_followed_by_empty_sessions(self, message):
+        session = self.store.create(None, new_state())
+        self.store.run_turn(session, step(message))
+        for _ in range(3):
+            self.store.create(None, new_state())
+        return session
+
     def test_an_unknown_session_is_an_error(self):
         with self.assertRaises(UnknownSession):
             self.store.history("nope")

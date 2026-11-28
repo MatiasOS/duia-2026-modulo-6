@@ -79,7 +79,7 @@ Hay más entradas en la página: cambio de preferencia (color verde y $230.000),
 
 **Talles y respuestas cortas.** Si mencionás un casamiento sin horario, el chat pregunta si es de día o de noche antes de recomendar. Los sacos, pantalones y zapatos van por número y las camisas por letra (XS, S, M, L, XL, XXL). Si el asistente pregunta el talle de camisa, alcanza con contestar «m», «talle m» o «mediana». Si un talle no tiene stock, ofrece los talles disponibles; si te pasás del presupuesto, muestra las combinaciones más económicas.
 
-**Las conversaciones se guardan** en `storage/full/conversations.db` con el catálogo de instalación y en `storage/conversations.db` con `--seed` y aparecen en la lista «Conversaciones» del panel izquierdo: un clic retoma cualquiera. La dirección de la página lleva el id (`?chat=…`): si recargás la página o reiniciás `run.py`, la conversación sigue donde estaba. «Nueva conversación» abre otra y deja la anterior guardada en su dirección.
+**Las conversaciones se guardan** en `storage/full/conversations.db` con el catálogo de instalación y en `storage/conversations.db` con `--seed` y aparecen en la lista «Conversaciones» del panel izquierdo: un clic retoma cualquiera. Una conversación se guarda con su primer mensaje: desde ahí la dirección de la página lleva el id (`?chat=…`), y si recargás la página o reiniciás `run.py`, la conversación sigue donde estaba. «Nueva conversación» abre otra y deja la anterior en la lista. Abrir la página, cambiar de cliente o tocar «Nueva conversación» sin escribir nada no guarda una conversación vacía.
 
 Otras formas de acceso:
 

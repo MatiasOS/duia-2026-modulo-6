@@ -4,6 +4,8 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest import mock
 
+import httpx
+
 from eval.contract import Context
 from src.rag import generator
 from src.rag.config import LLMSettings
@@ -156,7 +158,7 @@ class ModelCheckTest(unittest.TestCase):
 
 
 class TimeoutTest(unittest.TestCase):
-    """Every Groq client ``build_llm`` creates gives up after ``settings.timeout`` seconds.
+    """The chat model ``build_llm`` returns gives up after ``settings.timeout`` seconds.
 
     ``llm.client._client`` is the Groq SDK client that ``ChatGroq`` sends every request
     through: its ``timeout`` is what the HTTP calls wait at most. ``None`` there means
@@ -170,10 +172,19 @@ class TimeoutTest(unittest.TestCase):
             llm = build_llm(settings)
         return llm, check.call_args.args[0]
 
-    def test_both_groq_clients_wait_at_most_the_configured_timeout(self):
-        llm, model_check = self.build(replace(SETTINGS, timeout=12.5))
+    def test_the_chat_model_waits_at_most_the_configured_timeout(self):
+        llm, _ = self.build(replace(SETTINGS, timeout=12.5))
         self.assertEqual(llm.client._client.timeout, 12.5)
-        self.assertEqual(model_check.timeout, 12.5)
+
+    def test_the_model_check_still_gives_up_connecting_within_5_seconds(self):
+        """The startup check keeps the SDK's short connect limit.
+
+        It runs under the assistant's lock on every reload, and the SDK retries it twice:
+        with a 30 s connect limit an unreachable Groq would hold every conversation for
+        about 90 s instead of about 16 s.
+        """
+        _, model_check = self.build(replace(SETTINGS, timeout=30.0))
+        self.assertLessEqual(httpx.Timeout(model_check.timeout).connect, 5.0)
 
     def test_the_default_settings_never_wait_without_limit(self):
         llm, _ = self.build(SETTINGS)

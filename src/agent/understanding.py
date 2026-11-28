@@ -229,6 +229,7 @@ def validate(reading: rules.Reading, message: str) -> rules.Reading:
         g: d for g, d in reading.own_garments.items() if g in ("trousers", "shoes", "shirt", "jacket") and d
     }
     clean.wedding_without_time = reading.wedding_without_time
+    clean.event_refers_back = bool(reading.event_refers_back)
     clean.time_of_day = reading.time_of_day
     clean.excluded_colors = [c for c in dict.fromkeys(_valid_color(c) for c in reading.excluded_colors) if c]
     clean.optional_shirt = reading.optional_shirt if isinstance(reading.optional_shirt, bool) else None
@@ -261,6 +262,7 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
 
     merged = rules.Reading(
         wedding_without_time=by_rules.wedding_without_time,
+        event_refers_back=by_rules.event_refers_back,
         time_of_day=by_rules.time_of_day,
     )
     sources: dict[str, str] = {}
@@ -332,7 +334,9 @@ def apply(
 ) -> Understanding:
     """Accumulate ``reading`` over what was understood in earlier turns.
 
-    A time of day answers a pending "¿de día o de noche?". Asking for light colors ("algo claro"
+    A follow-up that only names the known event ("para el casamiento", "la fiesta") keeps it.
+    A time of day answers a pending "¿de día o de noche?", and said of a known wedding ("al final
+    la fiesta es de día") it changes it. Asking for light colors ("algo claro"
     after "saco negro") drops the dark color asked before. A rejected color stays rejected until
     the user asks for it; asking for a color the user had rejected lifts the rejection, and
     rejecting the current color clears it. A shirt the user has is not one to buy. Trousers and
@@ -348,14 +352,20 @@ def apply(
     )
     descriptions = dict(own_descriptions)
 
-    if reading.event is not None:
-        context.event = reading.event
-        event_text = reading.event_text if reading.event == "other" else ""
+    known_wedding = not wedding_pending and (
+        previous.event == "night_wedding"
+        or (previous.event == "other" and re.search(rules.WEDDING, rules.plain(event_text)) is not None))
+    names_known_event = reading.event_refers_back and (previous.event is not None or wedding_pending)
+    new_event = None if names_known_event else reading.event
+
+    if new_event is not None:
+        context.event = new_event
+        event_text = reading.event_text if new_event == "other" else ""
         wedding_pending = False
-    elif reading.wedding_without_time:
+    elif reading.wedding_without_time and not known_wedding:
         context.event, event_text = None, ""
         wedding_pending = True
-    elif wedding_pending and reading.time_of_day:
+    elif (wedding_pending or (known_wedding and names_known_event)) and reading.time_of_day:
         if reading.time_of_day == "night":
             context.event, event_text = "night_wedding", ""
         else:

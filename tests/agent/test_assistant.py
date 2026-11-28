@@ -189,6 +189,15 @@ class AssistantTest(unittest.TestCase):
         state, turn = self.offline.run_turn(state, "52")
         self.assertEqual((turn.decision, turn.context.sizes), ("recommend", {"jacket": 52}))
 
+    def test_a_follow_up_that_names_the_wedding_keeps_it(self):
+        state = self.offline.new_state(None)
+        state, turn = self.offline.run_turn(state, "Casamiento de noche en enero, saco talle 50, hasta $280.000")
+        self.assertEqual(turn.context.event, "night_wedding")
+        state, turn = self.offline.run_turn(state, "Para el casamiento, ¿tenés algo en azul?")
+        self.assertIn(turn.decision, ("recommend", "ask_change"))
+        self.assertEqual((turn.context.event, turn.context.color), ("night_wedding", "azul"))
+        self.assertFalse(state["wedding_pending"])
+
     def test_an_exceeded_budget_offers_the_cheapest_combinations(self):
         state = self.offline.new_state(None)
         state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco 50 y camisa M, hasta $150.000")

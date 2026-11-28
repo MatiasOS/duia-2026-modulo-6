@@ -44,7 +44,30 @@ OTHER_EVENT_WORDS = (
 """Events the catalog does not model: the user's words are kept to search the guides."""
 WEDDING = r"\b(casamiento|boda|civil)\b"
 NIGHT = r"\b(noche|nocturn[oa])\b"
-DAYTIME = r"\b(d[ií]a|mañana|manana|mediod[ií]a|tarde)\b"
+DAYTIME = (r"\b(?:(?:de|durante\s+el)\s+dia|diurn[oa]|(?:a|por|de|en|durante)\s+la\s+(?:manana|tarde)"
+           r"|al?\s+mediodia|de\s+tarde)\b")
+"""A time-of-day phrase: "de día", "a la mañana", "en la tarde", "al mediodía", "de tarde".
+
+A bare "mañana", "tarde" or "día" is usually a date or a delay ("es mañana", "llego tarde",
+"el día 20"), and so is "de mañana" ("el casamiento de mañana"), so they do not count.
+Matched against ``plain`` text.
+"""
+DAYTIME_ANSWER = r"(?:(?:es\s+)?de\s+)?(?:dia|manana|mediodia|tarde)"
+"""A first clause that is only a day word ("Día, en enero", "Tarde."): it answers "¿de día o de noche?".
+
+"Es mañana" and "es tarde" are a date and a delay, not an answer.
+"""
+REFERENCE = r"\b(?:el|la|los|las|del|al|ese|esa|esos|esas|este|esta|estos|estas)\s+$"
+"""A definite article or demonstrative right before an event word: "la fiesta", "ese evento".
+
+Possessives are left out: "mi fiesta de egresados" is a new event, not the one already said.
+"""
+GENERIC_EVENT_WORDS = frozenset({"fiesta", "evento", "cena", "celebracion", "festejo"})
+"""Catch-all words that can name any event: with ``REFERENCE`` they name the event already said.
+
+Fixed here, not in the admin's vocabulary: the words added there name specific events
+("bautismo", "quinceañero"), which are a change of event even after "el". Accent-free, as ``plain``.
+"""
 
 SHIRT_SIZES = ("XXL", "XL", "XS", "S", "M", "L")
 
@@ -82,6 +105,11 @@ class Reading:
     """Garment -> the user's description of it."""
     wedding_without_time: bool = False
     """"un casamiento" with no time of day: ask, do not guess."""
+    event_refers_back: bool = False
+    """"la fiesta", "el evento": a generic event word with a definite article or demonstrative.
+
+    It names the event already said, not a new one. Only the rules reader sets it.
+    """
     time_of_day: Optional[str] = None
     """``"night"`` or ``"day"``: answers a pending wedding question."""
     excluded_colors: list = field(default_factory=list)
@@ -119,12 +147,16 @@ def parse_money(raw: str) -> Optional[int]:
 def _event(message: str, reading: Reading) -> None:
     """The event and time of day the message names.
 
-    A wedding without a time of day is flagged, not guessed: the agent asks.
+    A wedding without a time of day is flagged, not guessed: the agent asks. Another event is
+    read from the first word of ``OTHER_EVENT_WORDS`` the message has. When every event word in
+    the message is a catch-all one after an article ("la fiesta", "el evento"), the message
+    refers back to the event already said (``Reading.event_refers_back``).
     """
     text = plain(message)
+    first_clause = " ".join(re.sub(r"[^\w\s]", " ", re.split(r"[,.;!?\n]", text)[0]).split())
     if re.search(NIGHT, text):
         reading.time_of_day = "night"
-    elif re.search(DAYTIME, text):
+    elif re.search(DAYTIME, text) or re.fullmatch(DAYTIME_ANSWER, first_clause):
         reading.time_of_day = "day"
     if re.search(WEDDING, text):
         if re.search(NIGHT, text):
@@ -136,12 +168,15 @@ def _event(message: str, reading: Reading) -> None:
             return
         reading.wedding_without_time = True
         return
-    for word in OTHER_EVENT_WORDS:
-        found = re.search(rf"\b{re.escape(plain(word))}\b", text)
-        if found:
-            reading.event = "other"
-            reading.event_text = _phrase_from(message, found.start())
-            return
+    named = [(plain(word), found) for word in OTHER_EVENT_WORDS
+             if (found := re.search(rf"\b{re.escape(plain(word))}\b", text))]
+    if not named:
+        return
+    reading.event = "other"
+    reading.event_text = _phrase_from(message, named[0][1].start())
+    reading.event_refers_back = all(
+        word in GENERIC_EVENT_WORDS and re.search(REFERENCE, text[:found.start()]) for word, found in named
+    )
 
 
 def _phrase_from(message: str, start: int) -> str:
@@ -475,7 +510,7 @@ The contract's events stay night_wedding / other; for "other" the agent looks th
 ``OCCASION_PATTERNS`` and keeps the products that declare it.
 """
 OCCASION_PATTERNS = (
-    ("day_wedding", r"\b(?:casamiento|boda|civil)\b.*\b(?:dia|manana|mediodia|tarde)\b"),
+    ("day_wedding", rf"{WEDDING}.*{DAYTIME}"),
     ("cocktail", r"\b(?:coctel|cocktail|after(?:\s+office)?|vernissage)\b"),
     ("office", r"\b(?:oficina|entrevista|trabajo|reunion)\b"),
     ("formal", r"\b(?:gala|etiqueta|black\s+tie|cena\s+formal|graduacion|egresados)\b"),

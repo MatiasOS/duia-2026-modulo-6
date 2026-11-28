@@ -388,10 +388,38 @@ ALTERNATIVE = (
 )
 
 
+CHOICE = r"\b(?:me quedo|elijo|prefiero|vamos con|quiero (?:el|la|los)|conserva|mantene|deja)\b"
+"""A verb that chooses among the products shown: "me quedo con", "elijo", "vamos con"."""
+NOT_A_CHOICE = r"\b(?:no\s+(?:sea|quiero)|otr[oa]s?|distint[oa]s?|diferentes?)\b"
+"""Words that turn a choice verb into a rejection or a request for something else.
+
+"Prefiero que el saco no sea azul" rejects a color; "prefiero otro color de saco" asks for another jacket.
+"""
+
+
+def choice_clauses(message: str) -> list[str]:
+    """The clauses of ``message`` (as ``plain`` text) that choose a product.
+
+    A clause ends at a comma, a period, a semicolon, "!", "?" or a line break, so in "me quedo
+    con el saco, pero mostrame otras camisas" the first clause still chooses. It chooses when it
+    has a ``CHOICE`` verb, no ``NOT_A_CHOICE`` word and is not a question: "¿me quedo con el
+    saco?" asks, it does not choose. A question opens with "¿" or closes with "?".
+    """
+    chosen = []
+    for clause, end in re.findall(r"([^,.;!?\n]*)([,.;!?\n]|$)", plain(message)):
+        if "¿" in clause or end == "?":
+            continue
+        if re.search(CHOICE, clause) and not re.search(NOT_A_CHOICE, clause):
+            chosen.append(clause)
+    return chosen
+
+
 def option_focus(message: str) -> Optional[str]:
     text = plain(message)
     for garment, noun in GARMENT_NOUNS:
-        if re.search(rf"\b(?:opciones?\s+de\s+|alternativas?\s+de\s+|otr[oa]s?\s+|distint[oa]s?\s+|(?:cambiar|cambia|cambiame)\s+(?:(?:el|la|los)\s+)?){noun}", text):
+        if re.search(rf"\b(?:opciones?\s+de\s+|alternativas?\s+de\s+"
+                     rf"|(?:otr[oa]s?|distint[oa]s?)\s+color(?:es)?\s+(?:de|para)\s+(?:(?:el|la|los|las)\s+)?"
+                     rf"|otr[oa]s?\s+|distint[oa]s?\s+|(?:cambiar|cambia|cambiame)\s+(?:(?:el|la|los)\s+)?){noun}", text):
             return garment
         if re.search(rf"\b(?:que|cual(?:es)?)\s+{noun}\s+(?:(?:combin\w*|queda\w*|va[n]?)\s+con|tene[sn]|hay|recomenda[sn])\b", text):
             return garment

@@ -69,5 +69,43 @@ class RejectedColorTest(unittest.TestCase):
         self.assertEqual(update["understanding"].excluded_colors, ["azul", "negro"])
 
 
+@unittest.skipIf(langgraph is None, "langgraph is not installed")
+class ChoiceTest(unittest.TestCase):
+    """Only a clause that chooses fixes a product: not one that rejects, asks for another or asks."""
+
+    def test_rejecting_the_only_jacket_shown_does_not_fix_it(self):
+        for message in ("Prefiero que el saco no sea azul, puedo subir a $400.000", "Prefiero otro color de saco"):
+            with self.subTest(message=message):
+                self.assertEqual(understand_turn(message, ONE_JACKET)["details"]["locked_products"], {})
+
+    def test_a_rejection_or_a_question_fixes_no_jacket(self):
+        for message, options in (("Prefiero que el saco no sea azul. ¿Hay algo en verde oscuro?", TWO_JACKETS),
+                                 ("¿Me quedo con el saco?", ONE_JACKET)):
+            with self.subTest(message=message):
+                self.assertEqual(understand_turn(message, options)["details"]["locked_products"], {})
+
+    def test_a_jacket_in_a_rejected_color_is_never_fixed(self):
+        update = understand_turn("Prefiero el saco, que no sea azul", ONE_JACKET)
+        self.assertEqual(update["details"]["locked_products"], {})
+
+    def test_another_color_of_jacket_asks_for_another_jacket(self):
+        update = understand_turn("Prefiero otro color de saco", ONE_JACKET, locked={"jacket": "SAC-1"})
+        self.assertEqual(update["details"]["locked_products"], {})
+        self.assertEqual(update["details"]["option_focus"], "jacket")
+        self.assertTrue(update["understanding"].alternative)
+
+    def test_real_choices_still_fix_the_product(self):
+        cases = (
+            ("Me quedo con SAC-1", ONE_JACKET, {"jacket": "SAC-1"}),
+            ("Elijo la opción 2", TWO_JACKETS, {"jacket": "SAC-2", "shirt": "CAM-1"}),
+            ("Vamos con el saco lino verde", TWO_JACKETS, {"jacket": "SAC-2"}),
+            ("Me quedo con el saco", ONE_JACKET, {"jacket": "SAC-1"}),
+            ("Me quedo con el saco, pero mostrame otras camisas", ONE_JACKET, {"jacket": "SAC-1"}),
+        )
+        for message, options, locked in cases:
+            with self.subTest(message=message):
+                self.assertEqual(understand_turn(message, options)["details"]["locked_products"], locked)
+
+
 if __name__ == "__main__":
     unittest.main()

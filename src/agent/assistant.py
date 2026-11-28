@@ -9,11 +9,18 @@ the API and the Streamlit page all drive it through these two methods.
 
 The LLM is optional by design (``AGENT_LLM``):
 
-* ``auto`` (default): use Groq when ``GROQ_API_KEY`` is set, run offline otherwise;
-* ``on``: require Groq. ``AGENT_LLM=on`` or ``mode="on"`` fail at startup without a key or with a
-  model Groq no longer serves. The admin page's ``on`` is checked when it is saved; if it cannot run
-  at a later start, the assistant starts offline and ``describe()["llm_unavailable"]`` says why;
+* ``auto`` (default): use Groq when ``GROQ_API_KEY`` is set and Groq can be used; run offline
+  otherwise, with ``describe()["llm_unavailable"]`` saying why when a key was set;
+* ``on``: require Groq. ``AGENT_LLM=on`` or ``mode="on"`` fail at startup without a key, with a
+  model Groq no longer serves, or when Groq cannot be reached or rejects the key. The admin page's
+  ``on`` is checked when it is saved; if it cannot run at a later start, the assistant starts
+  offline and ``describe()["llm_unavailable"]`` says why;
 * ``off``: never call the LLM (rules + templates; the benchmark is reproducible offline).
+
+An assistant that fell back stays offline until the next ``reload()`` or restart. It does not
+retry on each turn: that would be a network call under the turn lock. The model check keeps the
+SDK's limits (5 s to connect, 60 s to read, 2 retries), so a start without network can take a
+while before it falls back.
 
 With the LLM on, it reads the message (``understand_request``) and writes the
 explanation (``generate_response``). Decisions, stock, prices and citations do

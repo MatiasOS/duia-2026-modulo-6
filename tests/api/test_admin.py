@@ -27,6 +27,7 @@ from src.admin import settings as admin_settings
 from src.api.scenarios import SCENARIOS
 from src.infra.config import ROOT
 from src.infra.stock_db import build_stock_db
+from tests.groq_fakes import GroqUnreachable
 from tests.storage import constant_embedding, model_download_fails, offline_storage, seed_copy
 
 UNEMBEDDABLE = "Saco de prueba que el modelo no puede embeber."
@@ -117,6 +118,14 @@ class AdminSettingsSaveTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue(any("retired/model" in e for e in self.errors(response)), self.errors(response))
         self.assertFalse(self.file.exists())
+
+    def test_saving_on_while_groq_is_unreachable_is_refused_with_the_cause(self):
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqUnreachable):
+            response = self.save_llm(mode="on")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("APIConnectionError" in e for e in self.errors(response)), self.errors(response))
+        self.assertFalse(self.file.exists())
+        self.assertEqual(self.assistant.describe()["llm"], "offline")
 
     def test_with_an_admin_on_offline_other_sections_save_but_the_llm_form_explains(self):
         self.assistant.admin.update("llm", {"mode": "on"})

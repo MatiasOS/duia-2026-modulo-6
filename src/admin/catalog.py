@@ -73,7 +73,7 @@ class Catalog:
         return self._write({"catalog.json": groups})
 
     def save_guides(self, guides: list[dict]) -> list[str]:
-        clean = [{"id": str(g.get("id", "")).strip(), "text": str(g.get("text", "")).strip()} for g in guides]
+        clean = [{"id": _stripped(g.get("id")), "text": _stripped(g.get("text"))} for g in guides]
         return self._write({"guides.json": {"guides": clean}})
 
     def upsert_product(self, product: dict) -> list[str]:
@@ -162,6 +162,11 @@ class Catalog:
         product["image"] = f"/images/{sku}{extension}"
         self.upsert_product(product)
         return product["image"]
+
+
+def _stripped(value: object) -> object:
+    """A text without surrounding spaces; any other value as it came, for the validator to judge."""
+    return value.strip() if isinstance(value, str) else value
 
 
 def _clean_product(product: dict) -> dict:

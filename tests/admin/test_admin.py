@@ -162,6 +162,47 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaises(CatalogError):
             self.catalog.save_guides(guides + [{"id": "mal", "text": ""}])
 
+    def test_a_product_with_a_null_or_non_string_text_is_refused_and_nothing_written(self):
+        before = (self.data / "catalog.json").read_bytes()
+        for field in ("name", "description"):
+            for value in (None, 123):
+                with self.subTest(field=field, value=value):
+                    products = self.catalog.products()
+                    products[0][field] = value
+                    with self.assertRaises(CatalogError) as raised:
+                        self.catalog.save_products(products)
+                    self.assertTrue(any(field in e for e in raised.exception.errors))
+                    self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+
+    def test_a_guide_with_a_null_text_is_refused_not_saved_as_none(self):
+        before = (self.data / "guides.json").read_bytes()
+        guides = self.catalog.guides()
+        guides[0]["text"] = None
+        with self.assertRaises(CatalogError):
+            self.catalog.save_guides(guides)
+        self.assertEqual((self.data / "guides.json").read_bytes(), before)
+        self.assertNotIn("None", [g["text"] for g in self.catalog.guides()])
+
+    def test_removing_every_guide_is_refused(self):
+        before = (self.data / "guides.json").read_bytes()
+        with self.assertRaises(CatalogError):
+            self.catalog.save_guides([])
+        self.assertEqual((self.data / "guides.json").read_bytes(), before)
+
+    def test_a_malformed_profiles_file_refuses_a_save_with_catalog_error(self):
+        profiles = json.loads((self.data / "profiles.json").read_text(encoding="utf-8"))
+        profiles["users"][0]["price_range"] = [100000]
+        (self.data / "profiles.json").write_text(json.dumps(profiles), encoding="utf-8")
+        before = (self.data / "guides.json").read_bytes()
+        with self.assertRaises(CatalogError) as raised:
+            self.catalog.save_guides(self.catalog.guides())
+        self.assertTrue(any("price_range" in e for e in raised.exception.errors))
+        self.assertEqual((self.data / "guides.json").read_bytes(), before)
+
+    def test_guide_ids_and_texts_are_saved_stripped(self):
+        self.catalog.save_guides(self.catalog.guides() + [{"id": " GUIA-20 ", "text": "  Gala: smoking negro.  "}])
+        self.assertIn({"id": "GUIA-20", "text": "Gala: smoking negro."}, self.catalog.guides())
+
     def test_stock_text(self):
         self.assertEqual(parse_stock("48:1; 50:3"), {"48": 1, "50": 3})
         self.assertEqual(json.dumps(parse_stock("m:2")), '{"M": 2}')

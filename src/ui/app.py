@@ -229,6 +229,16 @@ def keep_typed() -> None:
     st.session_state.typed = st.session_state.prompt
 
 
+def keep_profile(default: str) -> None:
+    """Hand the profile selector its value on every run, ``default`` the first time.
+
+    A run that stops before the sidebar (the API not answering) leaves the selector undrawn and
+    the browser forgets its choice, while the conversation keeps its client; assigning the key
+    before the selector is drawn makes the browser show that client again after «Reintentar».
+    """
+    st.session_state.profile = st.session_state.get("profile", default)
+
+
 def stop_without_api() -> None:
     """Say the API does not answer, keep the message typed in this run and stop the page.
 
@@ -405,8 +415,9 @@ st.set_page_config(page_title="Asistente de vestuario", page_icon="🤵", layout
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 if not wait_for_api(5):
     with st.spinner(f"Esperando la API en {API_URL} (la primera carga del modelo de embeddings tarda)…"):
-        if not wait_for_api(120):
-            stop_without_api()
+        api_answers = wait_for_api(120)
+    if not api_answers:
+        stop_without_api()
 
 texts = server_info().get("assistant", {})
 st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
@@ -421,8 +432,7 @@ if "session_id" not in st.session_state and st.query_params.get("chat"):
     if not restore_session(st.query_params["chat"]):
         st.query_params.pop("chat", None)
         st.warning("No encontré esa conversación guardada; empezá una nueva.")
-if "profile" not in st.session_state:
-    st.session_state.profile = "U-2041" if "U-2041" in profiles else NEW_USER
+keep_profile("U-2041" if "U-2041" in profiles else NEW_USER)
 
 to_open = st.session_state.pop("open_session", None)
 if to_open is not None and not restore_session(to_open):

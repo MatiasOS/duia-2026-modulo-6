@@ -150,7 +150,14 @@ class OutfitAssistant:
         return llm, llm_error
 
     def reload(self, rebuild: bool = False, strict_llm: bool = False) -> None:
-        """Apply admin changes: settings only, or (``rebuild``) the catalog and guides as well."""
+        """Apply admin changes: settings only, or (``rebuild``) the catalog and guides as well.
+
+        A rebuild that raises still leaves the stock base open, so the chat keeps answering:
+        ``build_stock_db`` swaps the file in whole, so the file on disk is the new base or the
+        previous one. The error reaches the caller, and the base and the index may then hold
+        different catalogs; a caller that needs them to agree with ``data/`` rebuilds again
+        (the admin API does, after putting ``data/`` back).
+        """
         with self._lock:
             if rebuild:
                 from src.infra import seed_data
@@ -160,9 +167,11 @@ class OutfitAssistant:
                 products = seed_data.load_products(self.settings.data_dir)
                 guides = seed_data.load_guides(self.settings.data_dir)
                 self.stock_db.close()
-                build_stock_db(self.settings.stock_db_path, products)
-                self.retriever.index.rebuild(documents_from_seed(products, guides))
-                self.stock_db = StockDB(self.settings.stock_db_path)
+                try:
+                    build_stock_db(self.settings.stock_db_path, products)
+                    self.retriever.index.rebuild(documents_from_seed(products, guides))
+                finally:
+                    self.stock_db = StockDB(self.settings.stock_db_path)
             self.load(strict_llm=strict_llm)
 
     def describe(self) -> dict:

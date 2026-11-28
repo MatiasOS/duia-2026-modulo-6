@@ -9,7 +9,9 @@ ground truth, which ``src/`` never reads.
 ``AdminLLMModeTest`` starts the assistant on storage built without the model
 (``tests/storage.py``): it checks how the LLM mode is resolved, not the answers.
 """
+import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from dataclasses import replace
@@ -35,7 +37,7 @@ from src.infra.config import ROOT, load_settings
 from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError, documents_from_seed
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
-from tests.storage import constant_embedding, failed_build_storage, offline_storage
+from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
 
 EXPECTED_DECISIONS = {
     "success": ["clarify", "recommend", "recommend"],
@@ -418,6 +420,39 @@ class StartOnUnbuiltIndexTest(unittest.TestCase):
             with self.assertRaises(IndexNotBuiltError) as raised:
                 OutfitAssistant(settings=settings, mode="off")
         self.assertIn("python -m src.infra.build", str(raised.exception))
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class FailedRebuildTest(unittest.TestCase):
+    """A catalog rebuild that raises: the error reaches the caller and the stock base stays open for the chat."""
+
+    def setUp(self):
+        """The folder's cleanup is registered first, so it runs last: after the assistant has closed its files."""
+        from src.agent import OutfitAssistant
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        self.data = seed_copy(Path(tmp.name) / "data")
+        self.assistant = OutfitAssistant(settings=offline_storage(Path(tmp.name) / "storage", data_dir=self.data))
+        self.addCleanup(self.assistant.close)
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
+
+    def test_a_catalog_the_stock_base_rejects_leaves_the_previous_base_open(self):
+        catalog = json.loads((self.data / "catalog.json").read_text(encoding="utf-8"))
+        catalog["jackets"][0]["name"] = None
+        (self.data / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.assistant.reload(rebuild=True)
+        self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
+
+    def test_an_index_rebuild_that_fails_leaves_the_stock_base_open(self):
+        with mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                        lambda _, texts: model_download_fails(texts)), self.assertRaises(OSError):
+            self.assistant.reload(rebuild=True)
+        self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
 
 
 if __name__ == "__main__":

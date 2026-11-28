@@ -6,7 +6,9 @@ Every change is validated before it is written; a catalog change rebuilds the
 stock base and the RAG index, and the running assistant picks it up at once.
 A settings change the assistant cannot run with (the LLM mode ``on`` without
 ``GROQ_API_KEY``, say) is put back and answered with 400: the file and the
-running assistant stay as they were.
+running assistant stay as they were. So is a catalog change the storage cannot be
+rebuilt from: ``data/`` gets back the files it replaced, the storage is rebuilt
+from them, and the 400 names the error.
 """
 from __future__ import annotations
 
@@ -55,10 +57,29 @@ def build_router(get_assistant: Callable[[], Any]) -> APIRouter:
         return Catalog(settings.data_dir, settings.storage_dir)
 
     settings_lock = threading.Lock()
+    catalog_lock = threading.Lock()
 
-    def changed(warnings: list[str], rebuild: bool = True, **extra) -> dict:
-        get_assistant().reload(rebuild=rebuild)
-        return {"ok": True, "warnings": warnings, **extra}
+    def rebuilt(write: Callable[[Catalog], dict]) -> dict:
+        """Write a catalog change and rebuild the storage from it; if the rebuild fails, put data/ back.
+
+        ``write`` saves through the given ``Catalog`` and returns the answer's fields. When the
+        rebuild raises, the files the write replaced are restored and the storage is rebuilt from
+        them, so data/, the stock base and the index agree again; then a ``CatalogError`` (400)
+        names the error. If that second rebuild fails too, its error propagates: the cause is
+        not the change, and the stock base stays open anyway. One change at a time, so a restore
+        never puts files back over another tab's save.
+        """
+        with catalog_lock:
+            assistant, edited = get_assistant(), catalog()
+            fields = write(edited)
+            try:
+                assistant.reload(rebuild=True)
+            except Exception as error:
+                edited.restore_backup()
+                assistant.reload(rebuild=True)
+                raise CatalogError([f"the catalog was not saved: rebuilding the stock base and the index failed "
+                                    f"({type(error).__name__}: {error})"]) from error
+            return {"ok": True, **fields}
 
     def applied(change: Callable[[], Any], strict_llm: bool = False) -> dict:
         """Write a settings change and apply it; if the assistant cannot run with it, put the file back.
@@ -91,18 +112,18 @@ def build_router(get_assistant: Callable[[], Any]) -> APIRouter:
 
     @router.put("/catalog/products")
     def save_products(body: Products) -> dict:
-        return guarded(lambda: changed(catalog().save_products(body.products)))
+        return guarded(lambda: rebuilt(lambda c: {"warnings": c.save_products(body.products)}))
 
     @router.put("/catalog/guides")
     def save_guides(body: Guides) -> dict:
-        return guarded(lambda: changed(catalog().save_guides(body.guides)))
+        return guarded(lambda: rebuilt(lambda c: {"warnings": c.save_guides(body.guides)}))
 
     @router.post("/catalog/import")
     def import_csv(body: CsvImport) -> dict:
-        def run():
-            count, warnings = catalog().import_csv(body.csv, body.mode)
-            return changed(warnings, imported=count)
-        return guarded(run)
+        def write(c: Catalog) -> dict:
+            count, warnings = c.import_csv(body.csv, body.mode)
+            return {"warnings": warnings, "imported": count}
+        return guarded(lambda: rebuilt(write))
 
     @router.get("/catalog/export")
     def export_csv() -> Response:
@@ -111,10 +132,9 @@ def build_router(get_assistant: Callable[[], Any]) -> APIRouter:
 
     @router.post("/catalog/products/{sku}/image")
     def upload_image(sku: str, body: Image) -> dict:
-        def run():
-            path = catalog().save_image(sku, body.content_type, body.data_base64)
-            return changed([], image=path)
-        return guarded(run)
+        def write(c: Catalog) -> dict:
+            return {"warnings": [], "image": c.save_image(sku, body.content_type, body.data_base64)}
+        return guarded(lambda: rebuilt(write))
 
     @router.get("/settings")
     def read_settings() -> dict:

@@ -4,6 +4,8 @@
 ``guides.json`` there, after validating the result (``src/infra/validate.py``)
 and keeping a copy of the previous files in ``storage/backups/<time>/``. Then the
 stock base and the RAG index are rebuilt, as ``python -m src.infra.build`` does.
+If that rebuild fails, the API puts the replaced files back from that copy
+(``Catalog.restore_backup``).
 
 A product's ``image`` is an http(s) URL or ``/images/<file>``, a file uploaded
 from the admin and kept in ``storage/images/`` (served by the API).
@@ -50,6 +52,8 @@ class Catalog:
         self.data_dir = Path(data_dir)
         self.storage_dir = Path(storage_dir)
         self.images_dir = self.storage_dir / "images"
+        self._last_backup: dict[str, Path] = {}
+        """The files the last write replaced: name in ``data/`` -> its copy in ``storage/backups/``."""
 
     def _read(self, name: str) -> dict:
         return json.loads((self.data_dir / name).read_text(encoding="utf-8"))
@@ -99,7 +103,17 @@ class Catalog:
             shutil.copy(self.data_dir / name, backup / name)
             (self.data_dir / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
                                               encoding="utf-8")
+        self._last_backup = {name: backup / name for name in files}
         return report.warnings
+
+    def restore_backup(self) -> None:
+        """Put back in ``data/`` the files this catalog's last write replaced, from their backup copies.
+
+        Only those files: two saves in the same second share a backup folder. The API calls it
+        when the storage cannot be rebuilt from a saved change.
+        """
+        for name, copy in self._last_backup.items():
+            shutil.copy(copy, self.data_dir / name)
 
     def export_csv(self) -> str:
         out = io.StringIO()

@@ -305,6 +305,19 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(turns_shown(at), ["primero", "segundo"])
         self.assertEqual(notices(at), "")
 
+    def test_a_conversation_that_cannot_be_stored_keeps_the_message(self):
+        self.api.fail_new_session = True
+        at = send(self.open_page(), MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertIn("500", "\n".join(error.value for error in at.main.error))
+        self.assertIn(MESSAGE, shown(at))
+        self.assertNotIn("refresh", button_keys(at))
+        self.api.fail_new_session = False
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(at.query_params["chat"], "s1")
+
     def test_a_prepared_entry_that_fails_midway_names_the_message(self):
         self.api.message_failures = [None, 500]
         at = self.open_page().button(key="scenario-demo").click().run()

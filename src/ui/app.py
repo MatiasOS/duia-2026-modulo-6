@@ -190,9 +190,14 @@ def send(message: str) -> bool:
     means another tab moved the conversation on, so its turns are reloaded; a 404 means it is
     gone, so a new one starts. After a timeout the API may still save the turn, so nothing is
     resent on its own. A turn whose id does not follow the last one shown reveals such a turn,
-    and the whole history is reloaded.
+    and the whole history is reloaded. The first message also stores the conversation; when
+    that fails there is no conversation yet, so «Actualizar» has nothing to show.
     """
-    session_id = stored_session_id()
+    try:
+        session_id = stored_session_id()
+    except requests.RequestException as error:
+        remember_failure(message, failure_notice(error), timed_out=False)
+        return False
     try:
         record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
     except requests.RequestException as error:

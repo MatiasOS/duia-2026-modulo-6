@@ -32,10 +32,10 @@ from src.agent import replies
 from src.api.scenarios import SCENARIOS
 from src.infra import seed_data
 from src.infra.config import ROOT, load_settings
-from src.infra.corpus_index import CorpusIndex, documents_from_seed
+from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError, documents_from_seed
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
-from tests.storage import constant_embedding, offline_storage
+from tests.storage import constant_embedding, failed_build_storage, offline_storage
 
 EXPECTED_DECISIONS = {
     "success": ["clarify", "recommend", "recommend"],
@@ -366,6 +366,20 @@ class GroqUnreachable:
         import httpx
 
         raise groq.APIConnectionError(request=httpx.Request("GET", "https://api.groq.com/openai/v1/models"))
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class StartOnUnbuiltIndexTest(unittest.TestCase):
+    """The state a failed build leaves: the assistant refuses to start instead of answering no_evidence to everything."""
+
+    def test_an_index_left_by_a_failed_build_stops_the_start(self):
+        from src.agent import OutfitAssistant
+
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = failed_build_storage(Path(tmp))
+            with self.assertRaises(IndexNotBuiltError) as raised:
+                OutfitAssistant(settings=settings, mode="off")
+        self.assertIn("python -m src.infra.build", str(raised.exception))
 
 
 if __name__ == "__main__":

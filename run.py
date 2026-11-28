@@ -1,6 +1,7 @@
 """Start everything with one command: ``python run.py``.
 
-1. Builds the storage (SQLite stock base + Chroma RAG index) if it is missing.
+1. Builds the storage (SQLite stock base + Chroma RAG index) if it is missing,
+   empty or left by a failed build.
 2. Starts the API with the agent and the RAG (FastAPI, http://localhost:8000).
 3. Waits until the API is ready (the embedding model is loaded), then starts the
    page (Streamlit, http://localhost:8501) on another port.
@@ -24,13 +25,10 @@ ROOT = Path(__file__).resolve().parent
 
 def storage_ready() -> bool:
     sys.path.insert(0, str(ROOT))
+    from src.infra import build
     from src.infra.config import load_settings
 
-    from src.infra.stock_db import schema_is_current
-
-    settings = load_settings()
-    return (settings.stock_db_path.is_file() and schema_is_current(settings.stock_db_path)
-            and (settings.chroma_dir / "chroma.sqlite3").is_file())
+    return build.storage_ready(load_settings())
 
 
 def wait_until_ready(url: str, process: subprocess.Popen, seconds: int) -> bool:

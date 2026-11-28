@@ -55,6 +55,10 @@ def _read_json(path) -> dict:
 
 class OutfitAssistant:
     def __init__(self, settings: Optional[Settings] = None, llm: Any = None, mode: Optional[str] = None) -> None:
+        """Open the storage; refuse to start on an index that is missing, empty or built with another model.
+
+        The error names the fix: ``python -m src.infra.build``.
+        """
         from src.admin.settings import SettingsStore
 
         self.settings = settings or load_settings()
@@ -66,6 +70,7 @@ class OutfitAssistant:
         self.llm = None
         self._llm_key = None
         try:
+            self.retriever.index.count()
             self.load()
         except Exception:
             self.close()

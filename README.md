@@ -34,7 +34,7 @@ Si ya tenés el repositorio original, entrá a `duia-2026-modulo-6` y empezá en
 
 Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 
-1. Construye la base de stock (`storage/full/outfit.db`) y el índice RAG (`storage/full/chroma/`) si no existen. Para reconstruirlos: `python run.py --rebuild`.
+1. Construye la base de stock (`storage/full/outfit.db`) y el índice RAG (`storage/full/chroma/`) si no existen o quedaron incompletos, por ejemplo tras un build cortado. Para reconstruirlos: `python run.py --rebuild`.
 2. Levanta la **API con el agente y el RAG** en <http://localhost:8000>.
 3. Cuando la API está lista (modelo de embeddings cargado), levanta la **página** en <http://localhost:8501>.
 

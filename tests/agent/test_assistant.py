@@ -57,8 +57,11 @@ class FakeResponse:
 class FakeLLM:
     """Stands in for ChatGroq: structured output for the reader, text for the generator."""
 
-    def __init__(self, extraction=None, text="Combina con tu pantalón negro (GUIA-12).", fail=False):
+    def __init__(self, extraction=None, text="Combina con tu pantalón negro (GUIA-12).", fail=False,
+                 generation_error=None):
+        """``fail`` breaks both uses of the model; ``generation_error`` is raised only when writing the explanation."""
         self.extraction, self.text, self.fail = extraction or {}, text, fail
+        self.generation_error = generation_error
 
     def with_structured_output(self, schema):
         outer = self
@@ -74,6 +77,8 @@ class FakeLLM:
     def invoke(self, messages):
         if self.fail:
             raise RuntimeError("groq is down")
+        if self.generation_error is not None:
+            raise self.generation_error
         return FakeResponse(self.text)
 
 
@@ -246,6 +251,19 @@ class AssistantTest(unittest.TestCase):
         _, turns = self.converse(assistant, SCENARIOS[0])
         self.assertEqual([t.decision for t in turns], EXPECTED_DECISIONS["success"])
         self.assertGreater(turns[-1].usage.get("llm_errors", 0), 0)
+
+    def test_a_timed_out_explanation_falls_back_to_the_template(self):
+        """A Groq call that hits the timeout raises; the turn still recommends, with the offline wording."""
+        import groq
+        import httpx
+
+        timeout = groq.APITimeoutError(request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"))
+        _, turns = self.converse(self.make(FakeLLM(generation_error=timeout)), SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertEqual(final.decision, "recommend")
+        self.assertEqual(final.usage["llm_errors"], 1)
+        self.assertEqual(final.response, offline[-1].response)
 
     def test_selected_outfit_stays_fixed_when_shopping_for_shirts_and_shoes(self):
         from src.agent import OutfitAssistant

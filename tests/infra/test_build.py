@@ -1,21 +1,32 @@
-"""Tests of ``storage_ready`` in src/infra/build.py: readiness is what the index holds, not which files exist."""
+"""Tests of src/infra/build.py: readiness is what the index holds, not which files exist, and invalid data builds nothing."""
+import io
+import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 try:
     import chromadb  # noqa: F401
 except ImportError:  # pragma: no cover
     chromadb = None
 
-from src.infra import seed_data
+from src.infra import build, seed_data
+from src.infra import config as infra_config
 from src.infra.build import storage_ready
 from src.infra.config import ROOT, load_settings
 from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import build_stock_db
-from tests.storage import constant_embedding, failed_build_storage, offline_storage
+from tests.infra.broken_data import BROKEN_DATA, break_data
+from tests.storage import constant_embedding, failed_build_storage, offline_storage, seed_copy
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    """Every file under ``root``, by relative path, with its bytes."""
+    return {str(path.relative_to(root)): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
 
 
 @unittest.skipIf(chromadb is None, "chromadb is not installed")
@@ -59,6 +70,23 @@ class StorageReadyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             settings = replace(offline_storage(Path(folder)), embedding_model="another/model")
             self.assertFalse(storage_ready(settings))
+
+
+@unittest.skipIf(chromadb is None, "chromadb is not installed")
+class BuildRefusesInvalidDataTests(unittest.TestCase):
+    def test_build_exits_1_and_leaves_the_storage_untouched_for_the_issue_cases(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage = offline_storage(Path(folder) / "storage").storage_dir
+            before = snapshot(storage)
+            for case in BROKEN_DATA:
+                with self.subTest(case):
+                    data = seed_copy(Path(folder) / case.replace(" ", "_"))
+                    break_data(data, case)
+                    env = {"DATA_DIR": str(data), "STORAGE_DIR": str(storage)}
+                    with mock.patch.dict(os.environ, env), mock.patch.object(infra_config, "_load_dotenv"), \
+                            redirect_stdout(io.StringIO()):
+                        self.assertEqual(build.main([]), 1)
+                    self.assertEqual(snapshot(storage), before)
 
 
 if __name__ == "__main__":

@@ -2,10 +2,13 @@
 
 The assistant runs on storage built without the embedding model (``tests/storage.py``) and
 with no ``GROQ_API_KEY``. The fakes are the Groq SDK, for a model Groq does not serve, and,
-for catalog saves, an embedder that fails on one marked text, as an offline model does.
+for catalog saves, an embedder that fails on one marked text, as an offline model does, and a
+stock base build that fails on one marked name, as SQLite does on a constraint. The validator
+refuses the data that broke the stock base for real (a null name), so the failure is marked.
 """
 import base64
 import os
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,10 +26,13 @@ except ImportError:  # pragma: no cover
 from src.admin import settings as admin_settings
 from src.api.scenarios import SCENARIOS
 from src.infra.config import ROOT
+from src.infra.stock_db import build_stock_db
 from tests.storage import constant_embedding, model_download_fails, offline_storage, seed_copy
 
 UNEMBEDDABLE = "Saco de prueba que el modelo no puede embeber."
 """A product description or guide text the fake embedder refuses."""
+UNSTORABLE = "Saco de prueba que la base de stock rechaza"
+"""A product name the fake stock base build refuses."""
 
 
 def embed_unless_marked(_, texts: list[str]) -> list[list[float]]:
@@ -34,6 +40,13 @@ def embed_unless_marked(_, texts: list[str]) -> list[list[float]]:
     if any(UNEMBEDDABLE in text for text in texts):
         return model_download_fails(texts)
     return constant_embedding(texts)
+
+
+def build_stock_db_unless_marked(path: Path, products: list[dict]) -> None:
+    """The real stock base build, except it fails as SQLite does on a product named ``UNSTORABLE``."""
+    if any(product.get("name") == UNSTORABLE for product in products):
+        raise sqlite3.IntegrityError("NOT NULL constraint failed: products.name")
+    build_stock_db(path, products)
 
 
 class GroqWithoutModels:
@@ -135,6 +148,7 @@ class AdminCatalogSaveTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": "", "ADMIN_PASSWORD": ""}))
         self.enterContext(mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__", embed_unless_marked))
+        self.enterContext(mock.patch("src.infra.stock_db.build_stock_db", build_stock_db_unless_marked))
         self.data = seed_copy(Path(tmp.name) / "data")
         self.assistant = OutfitAssistant(settings=offline_storage(Path(tmp.name) / "storage", data_dir=self.data))
         self.addCleanup(self.assistant.close)
@@ -161,7 +175,7 @@ class AdminCatalogSaveTest(unittest.TestCase):
     def test_a_catalog_that_breaks_the_stock_base_is_refused_and_data_is_kept(self):
         before = (self.data / "catalog.json").read_bytes()
         products = self.products()
-        products[0]["name"] = None
+        products[0]["name"] = UNSTORABLE
         response = self.client.put("/admin/catalog/products", json={"products": products})
         self.assertEqual(response.status_code, 400)
         self.assertTrue(any("products.name" in e for e in self.errors(response)), self.errors(response))
@@ -171,7 +185,7 @@ class AdminCatalogSaveTest(unittest.TestCase):
         """What /health reads works, and a turn that reaches the stock stage runs on the previous catalog."""
         products = self.products()
         first = dict(products[0])
-        products[0]["name"] = None
+        products[0]["name"] = UNSTORABLE
         self.assertEqual(self.client.put("/admin/catalog/products", json={"products": products}).status_code, 400)
         self.assistant.describe()
         self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
@@ -198,7 +212,7 @@ class AdminCatalogSaveTest(unittest.TestCase):
 
     def test_after_a_refused_save_a_valid_one_goes_through(self):
         products = self.products()
-        broken = [dict(products[0], name=None)] + products[1:]
+        broken = [dict(products[0], name=UNSTORABLE)] + products[1:]
         self.assertEqual(self.client.put("/admin/catalog/products", json={"products": broken}).status_code, 400)
         response = self.client.put("/admin/catalog/products", json={"products": products + [self.new_jacket()]})
         self.assertEqual(response.status_code, 200)

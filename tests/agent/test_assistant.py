@@ -61,25 +61,35 @@ class FakeLLM:
     """Stands in for ChatGroq: structured output for the reader, text for the generator."""
 
     def __init__(self, extraction=None, text="Combina con tu pantalón negro (GUIA-12).", fail=False,
-                 generation_error=None):
-        """``fail`` breaks both uses of the model; ``generation_error`` is raised only when writing the explanation."""
+                 generation_error=None, error=None):
+        """``fail`` breaks both uses of the model; ``generation_error`` is raised only when writing the explanation.
+
+        ``error`` is raised by both uses (reading the message and writing the explanation);
+        ``calls`` counts the requests made through either use.
+        """
         self.extraction, self.text, self.fail = extraction or {}, text, fail
-        self.generation_error = generation_error
+        self.generation_error, self.error, self.calls = generation_error, error, 0
 
     def with_structured_output(self, schema):
         outer = self
 
         class Structured:
             def invoke(self, messages):
+                outer.calls += 1
                 if outer.fail:
                     raise RuntimeError("groq is down")
+                if outer.error is not None:
+                    raise outer.error
                 return schema(**outer.extraction)
 
         return Structured()
 
     def invoke(self, messages):
+        self.calls += 1
         if self.fail:
             raise RuntimeError("groq is down")
+        if self.error is not None:
+            raise self.error
         if self.generation_error is not None:
             raise self.generation_error
         return FakeResponse(self.text)
@@ -288,6 +298,30 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(final.decision, "recommend")
         self.assertEqual(final.usage["llm_errors"], 1)
         self.assertEqual(final.response, offline[-1].response)
+
+    def test_a_daily_rate_limit_answers_like_the_offline_assistant_without_retrying(self):
+        """Groq out of daily tokens: one request per message read and per explanation, never retried nor slept.
+
+        The reader's and the generator's sleeps are recorded instead of slept, so a regression
+        that waits out the 13 minutes fails here at once rather than sleeping for real.
+        """
+        import groq
+        import httpx
+
+        text = ("Rate limit reached for model `qwen/qwen3.8-27b` on tokens per day (TPD): Limit 200000, Used 199412, "
+                "Requested 1104. Please try again in 13m25.152s. Need more tokens?")
+        request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+        llm = FakeLLM(error=groq.RateLimitError(text, response=httpx.Response(429, request=request), body=None))
+        assistant, sleeps = self.make(llm), []
+        assistant.llm_reader._sleep = assistant.generator._sleep = sleeps.append
+        _, turns = self.converse(assistant, SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        decisions = [t.decision for t in turns]
+        self.assertEqual(decisions, EXPECTED_DECISIONS["success"])
+        self.assertGreaterEqual(turns[-1].usage["llm_errors"], 1)
+        self.assertEqual(turns[-1].response, offline[-1].response)
+        self.assertEqual(sleeps, [])
+        self.assertEqual(llm.calls, len(turns) + decisions.count("recommend"))
 
     def test_selected_outfit_stays_fixed_when_shopping_for_shirts_and_shoes(self):
         from src.agent import OutfitAssistant

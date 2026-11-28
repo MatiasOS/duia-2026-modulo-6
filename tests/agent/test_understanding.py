@@ -4,7 +4,7 @@ from unittest import mock
 
 from eval.contract import RequestContext
 from src.agent import rules
-from src.agent.understanding import apply, combine, understand, validate
+from src.agent.understanding import LLMReader, apply, combine, understand, validate
 
 NIGHT_WEDDING = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, budget=280000)
 """What a first message like "casamiento de noche en enero, talle 50, hasta $280.000" leaves understood."""
@@ -313,6 +313,55 @@ class EventAcrossTurnsTest(unittest.TestCase):
 
         u = understand("La fiesta es en enero, ¿llegan a tiempo?", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
         self.assertEqual(u.context.event, "night_wedding")
+
+
+class RateLimitError(Exception):
+    """Named like the Groq SDK exception, with the status code the retry looks at."""
+
+    status_code = 429
+
+
+def limit(wait):
+    """A 429 worded as Groq words a daily-limit rejection, asking to wait ``wait`` (a Go duration)."""
+    return RateLimitError("Rate limit reached for model `qwen/qwen3.8-27b` on tokens per day (TPD): Limit 200000, "
+                          f"Used 199412, Requested 1104. Please try again in {wait}. Need more tokens?")
+
+
+class ScriptedLLM:
+    """Stands in for ChatGroq's structured output: each call raises the next error or fills the schema with the next dict."""
+
+    def __init__(self, *script):
+        self.script, self.calls = list(script), 0
+
+    def with_structured_output(self, schema):
+        outer = self
+
+        class Structured:
+            def invoke(self, messages):
+                outer.calls += 1
+                step = outer.script.pop(0)
+                if isinstance(step, Exception):
+                    raise step
+                return schema(**step)
+
+        return Structured()
+
+
+class LLMReaderTest(unittest.TestCase):
+    """The model's reading of a message keeps to the 429 wait budget of ``invoke_with_retries``."""
+
+    def test_a_daily_limit_raises_at_once_without_sleeping(self):
+        sleeps, llm = [], ScriptedLLM(limit("13m25.152s"))
+        with self.assertRaises(RateLimitError):
+            LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche, talle 52", RequestContext())
+        self.assertEqual((sleeps, llm.calls), ([], 1))
+
+    def test_a_short_wait_is_slept_and_the_message_read_again(self):
+        sleeps, llm = [], ScriptedLLM(limit("1.55s"), {"event": "night_wedding"})
+        reading = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
+        self.assertEqual(reading.event, "night_wedding")
+        self.assertEqual(len(sleeps), 1)
+        self.assertAlmostEqual(sleeps[0], 2.05)
 
 
 if __name__ == "__main__":

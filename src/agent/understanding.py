@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
-from typing import Any, Literal, Optional
+from typing import Any, Callable, Literal, Optional
 
 from eval.contract import RequestContext
 from src.agent import rules
@@ -119,8 +120,10 @@ def _schema():
 class LLMReader:
     """Reads a message with the agent model through LangChain structured output."""
 
-    def __init__(self, llm: Any) -> None:
+    def __init__(self, llm: Any, sleep: Callable[[float], None] = time.sleep) -> None:
+        """``sleep`` waits out a 429 before reading again, within ``invoke_with_retries``'s budget."""
         self._structured = llm.with_structured_output(_schema())
+        self._sleep = sleep
 
     def read(self, message: str, context: RequestContext, last_reply: str = "") -> rules.Reading:
         prompt = EXTRACTION_PROMPT.format(
@@ -131,7 +134,7 @@ class LLMReader:
         from src.rag.generator import invoke_with_retries
 
         extraction, _ = invoke_with_retries(lambda: self._structured.invoke([("system", prompt), ("human", message)]),
-                                            retries=2, default_wait=5.0)
+                                            retries=2, default_wait=5.0, sleep=self._sleep)
         reading = rules.Reading(
             event=extraction.event,
             event_text=(extraction.event_text or "").strip(),

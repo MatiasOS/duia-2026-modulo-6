@@ -19,9 +19,6 @@ from eval.seed import Seed
 
 SEARCHED_GARMENT = "jacket"
 
-FLAG_BY_EVENT = {"night_wedding": "fits_night_wedding"}
-"""Events the catalog can vouch for, and the product flag that does it."""
-
 NOTHING_IGNORED: frozenset[str] = frozenset()
 
 
@@ -33,8 +30,8 @@ def requested_types(ctx: dict) -> list[str]:
 def violated_constraints(product: dict, ctx: dict, ignore: frozenset[str] = NOTHING_IGNORED) -> list[str]:
     """Constraints (CONSTRAINTS order) the product violates under ``ctx``.
 
-    An event the catalog has no flag for cannot be vouched for, so every product violates
-    ``occasion`` there.
+    A product vouches for an event by listing it in its ``occasions``. ``other`` is never an
+    occasion, so every product violates ``occasion`` there.
     """
     violated = set()
 
@@ -51,10 +48,8 @@ def violated_constraints(product: dict, ctx: dict, ignore: frozenset[str] = NOTH
         violated.add("color")
 
     event = ctx.get("event")
-    if event is not None:
-        flag = FLAG_BY_EVENT.get(event)
-        if flag is None or not product.get(flag, False):
-            violated.add("occasion")
+    if event is not None and event not in product.get("occasions", []):
+        violated.add("occasion")
 
     season = ctx.get("season")
     if season and product["season"] != season:

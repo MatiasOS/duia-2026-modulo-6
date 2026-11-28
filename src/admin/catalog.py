@@ -12,10 +12,11 @@ from the admin and kept in ``storage/images/`` (served by the API).
 
 CSV format (one product per row, UTF-8, comma separated)::
 
-    id,type,name,color,color_name,price,stock,fits_night_wedding,season,description,image
-    SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,true,summer,"Saco de lino...",https://...
+    id,type,name,color,color_name,price,stock,season,description,image,occasions
+    SAC-0999,jacket,Saco lino negro,#111111,negro,199000,48:1;50:2,summer,"Saco de lino...",https://...,night_wedding;formal
 
-``stock`` is ``size:units`` pairs separated by ``;``.
+``stock`` is ``size:units`` pairs separated by ``;``, and ``occasions`` the occasions
+the product fits, also separated by ``;``.
 """
 from __future__ import annotations
 
@@ -32,8 +33,8 @@ from typing import Optional
 
 from src.infra.validate import validate
 
-CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "fits_night_wedding", "season",
-               "description", "image", "occasions")
+CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description", "image",
+               "occasions")
 GROUP_BY_TYPE = {"jacket": "jackets", "shirt": "shirts", "trousers": "trousers", "shoes": "shoes"}
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -122,7 +123,6 @@ class Catalog:
         for p in self.products():
             row = {k: p.get(k, "") for k in CSV_COLUMNS}
             row["stock"] = ";".join(f"{size}:{units}" for size, units in p["stock"].items())
-            row["fits_night_wedding"] = "true" if p.get("fits_night_wedding") else "false"
             row["occasions"] = ";".join(p.get("occasions", []))
             writer.writerow(row)
         return out.getvalue()
@@ -165,14 +165,12 @@ class Catalog:
 
 
 def _clean_product(product: dict) -> dict:
-    """Types as the seed has them (int price, dict stock, bool flag), dropping empty extras."""
+    """Types as the seed has them (int price, dict stock, occasions list), dropping empty extras."""
     clean = {k: product[k] for k in CSV_COLUMNS if k in product}
     if isinstance(clean.get("stock"), str):
         clean["stock"] = parse_stock(clean["stock"])
     if isinstance(clean.get("price"), str) and clean["price"].strip().isdigit():
         clean["price"] = int(clean["price"])
-    if isinstance(clean.get("fits_night_wedding"), str):
-        clean["fits_night_wedding"] = clean["fits_night_wedding"].strip().lower() in ("true", "1", "si", "sí", "yes")
     if not clean.get("image"):
         clean.pop("image", None)
     if isinstance(clean.get("occasions"), str):

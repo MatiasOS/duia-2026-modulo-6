@@ -292,7 +292,7 @@ class TurnGraph:
         understanding = state["understanding"]
         context = understanding.context
         wanted = set(requested_types(context))
-        occasion = rules.occasion_of(understanding.event_text) if context.event == "other" else None
+        occasion = state["details"]["occasion"]
         turn = state["turn"]
         items = []
         for sheet in state["retrieval"].sheets:

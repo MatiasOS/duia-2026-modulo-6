@@ -22,7 +22,6 @@ CREATE TABLE products (
     color_name         TEXT NOT NULL,
     color_hex          TEXT NOT NULL,
     price              INTEGER NOT NULL CHECK (price >= 0),
-    fits_night_wedding INTEGER NOT NULL CHECK (fits_night_wedding IN (0, 1)),
     season             TEXT NOT NULL,
     image              TEXT NOT NULL DEFAULT '',
     occasions          TEXT NOT NULL DEFAULT ''
@@ -55,7 +54,7 @@ def build_stock_db(db_path: Path, products: list[dict]) -> None:
         connection.executescript(SCHEMA)
         for product in products:
             connection.execute(
-                "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     product["id"],
                     product["type"],
@@ -63,7 +62,6 @@ def build_stock_db(db_path: Path, products: list[dict]) -> None:
                     product["color_name"],
                     product["color"],
                     product["price"],
-                    int(bool(product["fits_night_wedding"])),
                     product["season"],
                     product.get("image") or "",
                     ",".join(product.get("occasions") or []),
@@ -130,21 +128,20 @@ class StockDB:
         return {"stock": units, "price": price}
 
     def product(self, sku: str) -> dict[str, Any]:
-        """The catalog facts of a product (no stock): type, name, color, price, occasion and season.
+        """The catalog facts of a product (no stock): type, name, color, price, season and occasions.
 
         The agent judges a candidate's constraints with these facts, read from the
         structured base rather than from the free text of the product sheet.
         """
         row = self._connection.execute(
-            "SELECT sku, type, name, color_name, color_hex, price, fits_night_wedding, season, image, occasions "
+            "SELECT sku, type, name, color_name, color_hex, price, season, image, occasions "
             "FROM products WHERE sku = ?",
             (sku,),
         ).fetchone()
         if row is None:
             raise UnknownProductError(sku)
-        keys = ("id", "type", "name", "color_name", "color_hex", "price", "fits_night_wedding", "season", "image", "occasions")
+        keys = ("id", "type", "name", "color_name", "color_hex", "price", "season", "image", "occasions")
         product = dict(zip(keys, row))
-        product["fits_night_wedding"] = bool(product["fits_night_wedding"])
         product["occasions"] = [o for o in product["occasions"].split(",") if o]
         return product
 

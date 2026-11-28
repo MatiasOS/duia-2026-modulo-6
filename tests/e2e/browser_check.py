@@ -159,9 +159,10 @@ with sync_playwright() as p:
     page.get_by_role("tab", name="Importar / exportar").click()
     page.wait_for_timeout(800)
     csv_path = OUT / "nuevo.csv"
-    csv_path.write_text("id,type,name,color,color_name,price,stock,fits_night_wedding,season,description,image\n"
-                        "SAC-0999,jacket,Saco lino terracota,#B5552B,terracota,185000,50:2;52:1,true,summer,"
-                        "\"Saco de lino terracota, liviano y formal para casamiento de noche en verano.\",\n",
+    csv_path.write_text("id,type,name,color,color_name,price,stock,season,description,image,occasions\n"
+                        "SAC-0999,jacket,Saco lino terracota,#B5552B,terracota,185000,50:2;52:1,summer,"
+                        "\"Saco de lino terracota, liviano y formal para casamiento de noche en verano.\",,"
+                        "night_wedding;formal\n",
                         encoding="utf-8")
     page.locator('[role="tabpanel"]:visible input[type="file"]').set_input_files(str(csv_path))
     idle(page)

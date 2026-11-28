@@ -32,8 +32,7 @@ GUIDE_ID = re.compile(r"^GUIA-\d+$")
 PRODUCT_ID = re.compile(r"^[A-Z]{3}-\d{3,}$")
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SHIRT_SIZES = {"XS", "S", "M", "L", "XL", "XXL"}
-REQUIRED = ("id", "type", "name", "color", "color_name", "price", "stock", "fits_night_wedding", "season",
-            "description")
+REQUIRED = ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description")
 
 
 @dataclass
@@ -85,8 +84,6 @@ def _check_product(product: dict, report: Report) -> None:
                 report.errors.append(f"{pid}: shirt size {size!r} must be one of {sorted(SHIRT_SIZES)}")
     if product["season"] not in SEASONS:
         report.errors.append(f"{pid}: season {product['season']!r} not in {SEASONS}")
-    if not isinstance(product["fits_night_wedding"], bool):
-        report.errors.append(f"{pid}: fits_night_wedding must be true or false")
     if not HEX_COLOR.match(str(product["color"])):
         report.errors.append(f"{pid}: color must be #RRGGBB")
     if not str(product["color_name"]).strip() or str(product["color_name"]) != str(product["color_name"]).lower():

@@ -86,6 +86,14 @@ class BuildTest(unittest.TestCase):
         with StockDB(self.db_path) as stock_db:
             self.assertEqual(stock_db.describe()["products"], len(self.products))
 
+    def test_a_product_keeps_the_occasions_it_declares(self):
+        jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
+                  "color_name": "negro", "price": 199000, "stock": {"50": 2}, "season": "summer",
+                  "occasions": ["night_wedding", "formal"]}
+        build_stock_db(self.db_path, [jacket])
+        with StockDB(self.db_path) as stock_db:
+            self.assertEqual(stock_db.product("SAC-0999")["occasions"], ["night_wedding", "formal"])
+
     def test_a_failed_build_keeps_the_previous_base(self):
         """A failed build keeps the previous base.
 

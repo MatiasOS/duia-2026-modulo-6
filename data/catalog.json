@@ -8,7 +8,7 @@
       "color_name": "azul",
       "price": 219900,
       "stock": { "46": 2, "48": 4, "50": 0, "52": 1 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "summer",
       "description": "Saco de lino azul noche. Lino liviano para clima cálido, color oscuro formal apto para casamiento de noche. Combina con pantalón negro de vestir y camisa clara."
     },
@@ -20,7 +20,6 @@
       "color_name": "blanco",
       "price": 189000,
       "stock": { "48": 3, "50": 2, "52": 2 },
-      "fits_night_wedding": false,
       "season": "summer",
       "description": "Saco de lino blanco roto. Liviano para verano, pero el blanco total no se recomienda como invitado a un casamiento de noche."
     },
@@ -32,7 +31,7 @@
       "color_name": "azul",
       "price": 198500,
       "stock": { "48": 1, "50": 3, "52": 2, "56": 1 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "summer",
       "description": "Saco tropical azul marino. Tela tropical liviana para verano, color oscuro formal. Contraste ideal con pantalón negro de noche."
     },
@@ -44,7 +43,7 @@
       "color_name": "gris",
       "price": 134000,
       "stock": { "48": 2, "50": 0, "52": 1, "56": 1 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "summer",
       "description": "Saco de lino gris carbón. Lino liviano, gris oscuro que combina con pantalón negro de noche."
     },
@@ -56,7 +55,7 @@
       "color_name": "verde",
       "price": 189000,
       "stock": { "50": 2, "52": 1 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "summer",
       "description": "Saco mezcla de lino verde botella. Liviano para verano; los verdes profundos combinan con pantalón negro de noche."
     },
@@ -68,7 +67,6 @@
       "color_name": "beige",
       "price": 109900,
       "stock": { "46": 3, "48": 5, "50": 4, "52": 2 },
-      "fits_night_wedding": false,
       "season": "summer",
       "description": "Saco de algodón beige. Precio accesible, pero el beige no se recomienda con negro de noche."
     },
@@ -80,7 +78,7 @@
       "color_name": "bordó",
       "price": 259000,
       "stock": { "48": 1, "50": 1, "52": 1 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "winter",
       "description": "Saco de terciopelo bordó. Formal y oscuro, pero terciopelo de invierno: da calor en verano."
     },
@@ -92,7 +90,7 @@
       "color_name": "gris",
       "price": 112000,
       "stock": { "52": 2, "56": 2 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "winter",
       "description": "Saco de lana gris oscuro. Abrigado, apto para invierno; lana gruesa da calor en verano."
     },
@@ -104,7 +102,6 @@
       "color_name": "celeste",
       "price": 149900,
       "stock": { "46": 2, "48": 3, "50": 2, "52": 2, "54": 2 },
-      "fits_night_wedding": false,
       "season": "summer",
       "description": "Blazer de lino celeste. Fresco y claro, pensado para eventos de día al aire libre; demasiado claro para una ceremonia formal nocturna."
     },
@@ -116,7 +113,6 @@
       "color_name": "marrón",
       "price": 174000,
       "stock": { "48": 2, "50": 1, "54": 1 },
-      "fits_night_wedding": false,
       "season": "winter",
       "description": "Saco de tweed marrón. Abrigado y de textura rústica, para la oficina o salidas de día en invierno."
     },
@@ -128,7 +124,6 @@
       "color_name": "azul",
       "price": 129900,
       "stock": { "50": 3, "52": 2, "54": 1, "56": 2 },
-      "fits_night_wedding": false,
       "season": "summer",
       "description": "Saco sport de algodón azul francia, sin estructura. Informal, para after office o cóctel de día; no es formal para una ceremonia."
     },
@@ -140,7 +135,6 @@
       "color_name": "verde",
       "price": 158000,
       "stock": { "48": 1, "50": 2, "52": 1 },
-      "fits_night_wedding": false,
       "season": "winter",
       "description": "Saco de pana verde oliva. Abrigado e informal, para fines de semana de invierno."
     }
@@ -154,7 +148,7 @@
       "color_name": "blanco",
       "price": 54900,
       "stock": { "M": 12 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "summer",
       "description": "Camisa de lino-algodón blanca, clara y liviana, ideal con saco oscuro para casamiento de noche en verano."
     },
@@ -166,7 +160,7 @@
       "color_name": "blanco",
       "price": 38900,
       "stock": { "M": 7 },
-      "fits_night_wedding": true,
+      "occasions": ["night_wedding"],
       "season": "summer",
       "description": "Camisa de algodón blanca, más económica, clara y apta con saco oscuro."
     },
@@ -178,7 +172,6 @@
       "color_name": "estampado",
       "price": 46900,
       "stock": { "S": 4, "M": 6, "L": 5 },
-      "fits_night_wedding": false,
       "season": "summer",
       "description": "Camisa de lino con estampa tropical. Informal y fresca para la playa o un evento de día; no apta para una ceremonia formal."
     },
@@ -190,7 +183,6 @@
       "color_name": "bordó",
       "price": 42900,
       "stock": { "M": 5, "L": 4, "XL": 3 },
-      "fits_night_wedding": false,
       "season": "winter",
       "description": "Camisa de franela a cuadros. Abrigada e informal, para fines de semana de invierno."
     },
@@ -202,7 +194,6 @@
       "color_name": "celeste",
       "price": 35900,
       "stock": { "S": 3, "M": 4, "L": 4, "XL": 2 },
-      "fits_night_wedding": false,
       "season": "summer",
       "description": "Camisa de algodón celeste de manga corta. Informal, para la oficina en días de calor; la manga corta no va con saco de vestir."
     }

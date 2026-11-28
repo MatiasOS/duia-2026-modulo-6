@@ -43,16 +43,13 @@ OPTIONS_COUNT = 3
 Editable from the admin page.
 """
 
-FLAG_BY_EVENT = {"night_wedding": "fits_night_wedding"}
-"""Events the catalog vouches for, and the product flag that does it."""
-
 
 @dataclass
 class Item:
     """A retrieved product with what the stock tool and the base say about it."""
 
     facts: dict
-    """``StockDB.product()``: id, type, name, color_name, price, fits_night_wedding, season."""
+    """``StockDB.product()`` (id, type, name, color_name, price, season, occasions) plus ``fits_occasion``."""
     size: object
     """The size checked (the user's size for its garment)."""
     stock: int
@@ -113,9 +110,8 @@ def violations(item: Item, ctx: RequestContext, ignore: frozenset = frozenset(),
                excluded_colors: tuple = (), scoped_colors: Optional[dict[str, str]] = None) -> list[str]:
     """Constraints (in CONSTRAINTS order) the product violates on its own.
 
-    For an event without a catalog flag, the product fits when its ``occasions`` include the
-    one the user named (the stock stage marks it as ``fits_occasion``). A catalog without
-    occasions fits none.
+    The product fits the event when its ``occasions`` include the one the user named (the stock
+    stage marks it as ``fits_occasion``). A product without occasions fits none.
     """
     found = set()
     primary = item.type == next(iter(requested_types(ctx)), None)
@@ -128,11 +124,8 @@ def violations(item: Item, ctx: RequestContext, ignore: frozenset = frozenset(),
     color = (scoped_colors or {}).get(item.type, ctx.color if primary else None)
     if color and item.facts["color_name"] != color:
         found.add("color")
-    if ctx.event is not None:
-        flag = FLAG_BY_EVENT.get(ctx.event)
-        fits = item.facts.get(flag, False) if flag else item.facts.get("fits_occasion", False)
-        if not fits:
-            found.add("occasion")
+    if ctx.event is not None and not item.facts.get("fits_occasion", False):
+        found.add("occasion")
     if ctx.season and item.facts["season"] not in (ctx.season, "all"):
         found.add("season")
     return [c for c in CONSTRAINTS if c in found and c not in ignore]

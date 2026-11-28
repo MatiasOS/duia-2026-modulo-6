@@ -127,6 +127,15 @@ class AdminSettingsSaveTest(unittest.TestCase):
         self.assertFalse(self.file.exists())
         self.assertEqual(self.assistant.describe()["llm"], "offline")
 
+    def test_saving_the_temperature_while_groq_is_unreachable_applies_it_offline(self):
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqUnreachable):
+            response = self.save_llm(temperature=0.4)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(self.file.exists())
+        running = self.assistant.describe()
+        self.assertEqual((running["llm"], running["temperature"]), ("offline", 0.4))
+        self.assertIn("APIConnectionError", running["llm_unavailable"])
+
     def test_with_an_admin_on_offline_other_sections_save_but_the_llm_form_explains(self):
         self.assistant.admin.update("llm", {"mode": "on"})
         self.assistant.reload()

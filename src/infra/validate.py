@@ -15,12 +15,16 @@ What it checks:
   non-empty description (it is what the RAG indexes).
 * ``guides.json``: a non-empty ``"guides"`` list of objects with unique ``GUIA-``
   ids and a non-empty text; without guides no event has evidence.
-* ``popularity.json``: ``units_sold`` is an object; it only names products that exist.
-* ``profiles.json``: ``users`` is a list of objects; a ``price_range`` is two
-  numbers ``[min, max]`` and ``colors`` a list of names in the catalog.
+* ``popularity.json``: ``units_sold`` is an object of counts (integers >= 0);
+  it only names products that exist.
+* ``profiles.json``: ``users`` is a list of objects, each with an ``id``, a
+  ``purchases`` count, a ``price_range`` of two numbers ``[min, max]`` and
+  ``colors``, a list of names in the catalog: what the assistant, the ranking
+  and the chat page read.
 
-Malformed data is reported as an error, never raised: the admin shows the
-errors of a refused save, and the build prints them.
+A file that is missing, not UTF-8 or not JSON is an error too. Malformed data
+is reported, never raised: the admin shows the errors of a refused save, and
+the build prints them.
 """
 from __future__ import annotations
 
@@ -53,23 +57,31 @@ class Report:
         return not self.errors
 
 
-def _read(path: Path, report: Report):
+def _read_object(path: Path, report: Report) -> dict | None:
+    """The JSON object in ``path``, or ``None`` once the reason it is not one is in ``report``."""
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
     except FileNotFoundError:
         report.errors.append(f"{path.name}: missing")
+        return None
+    except UnicodeDecodeError:
+        report.errors.append(f"{path.name}: not UTF-8 text; save it again as UTF-8")
+        return None
     except json.JSONDecodeError as e:
         report.errors.append(f"{path.name}: invalid JSON at line {e.lineno}: {e.msg}")
-    return None
-
-
-def _read_object(path: Path, report: Report) -> dict | None:
-    data = _read(path, report)
-    if data is not None and not isinstance(data, dict):
+        return None
+    except ValueError as e:
+        report.errors.append(f"{path.name}: unreadable JSON: {e}")
+        return None
+    if not isinstance(data, dict):
         report.errors.append(f"{path.name}: the root must be a JSON object")
         return None
     return data
+
+
+def _is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 def _is_price_range(value: object) -> bool:
@@ -191,10 +203,13 @@ def validate(data_dir: Path) -> Report:
             report.errors.append(f"ids shared by a guide and a product: {sorted(guide_ids & set(products))}")
 
     if isinstance(popularity, dict):
-        units_sold = popularity.get("units_sold", {})
+        units_sold = popularity.get("units_sold")
         if not isinstance(units_sold, dict):
             report.errors.append("popularity.json: units_sold must be an object {sku: units}")
         else:
+            uncounted = sorted(sku for sku, units in units_sold.items() if not _is_count(units))
+            if uncounted:
+                report.errors.append(f"popularity.json: units_sold of {uncounted} must be integers >= 0")
             unknown = sorted(set(units_sold) - set(products))
             if unknown:
                 report.warnings.append(f"popularity.json: unknown products {unknown}")
@@ -204,7 +219,7 @@ def validate(data_dir: Path) -> Report:
 
     if isinstance(profiles, dict):
         colors = {p["color_name"] for p in products.values() if isinstance(p.get("color_name"), str)}
-        users = profiles.get("users", [])
+        users = profiles.get("users")
         if not isinstance(users, list):
             report.errors.append("profiles.json: users must be a list")
             users = []
@@ -213,10 +228,14 @@ def validate(data_dir: Path) -> Report:
                 report.errors.append(f"profiles.json: user {position} must be an object")
                 continue
             uid = user.get("id")
-            price_range = user.get("price_range")
-            if price_range is not None and not _is_price_range(price_range):
+            if not _is_text(uid):
+                uid = f"profiles.json: user {position}"
+                report.errors.append(f"{uid} needs an id")
+            if not _is_price_range(user.get("price_range")):
                 report.errors.append(f"{uid}: price_range must be [min, max]")
-            user_colors = user.get("colors", [])
+            if not _is_count(user.get("purchases")):
+                report.errors.append(f"{uid}: purchases must be an integer >= 0")
+            user_colors = user.get("colors")
             if not isinstance(user_colors, list) or not all(isinstance(c, str) for c in user_colors):
                 report.errors.append(f"{uid}: colors must be a list of color names")
                 continue

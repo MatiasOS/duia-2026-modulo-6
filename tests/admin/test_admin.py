@@ -199,6 +199,15 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(any("price_range" in e for e in raised.exception.errors))
         self.assertEqual((self.data / "guides.json").read_bytes(), before)
 
+    def test_a_profiles_file_that_is_not_utf8_refuses_a_save_with_catalog_error(self):
+        text = (self.data / "profiles.json").read_text(encoding="utf-8").replace('"azul"', '"bordó"', 1)
+        (self.data / "profiles.json").write_bytes(text.encode("latin-1"))
+        before = (self.data / "guides.json").read_bytes()
+        with self.assertRaises(CatalogError) as raised:
+            self.catalog.save_guides(self.catalog.guides())
+        self.assertTrue(any(e.startswith("profiles.json:") for e in raised.exception.errors))
+        self.assertEqual((self.data / "guides.json").read_bytes(), before)
+
     def test_guide_ids_and_texts_are_saved_stripped(self):
         self.catalog.save_guides(self.catalog.guides() + [{"id": " GUIA-20 ", "text": "  Gala: smoking negro.  "}])
         self.assertIn({"id": "GUIA-20", "text": "Gala: smoking negro."}, self.catalog.guides())

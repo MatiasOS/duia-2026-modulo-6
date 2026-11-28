@@ -111,9 +111,23 @@ class ValidateTest(unittest.TestCase):
 
     def test_a_file_whose_root_is_not_an_object_is_an_error_naming_it(self):
         for name in ("catalog.json", "guides.json", "popularity.json", "profiles.json"):
+            for content in ("[]", "null", "0", '""'):
+                with self.subTest(name, content=content):
+                    self.restore_seed()
+                    (self.data / name).write_text(content, encoding="utf-8")
+                    self.assertTrue(any(e.startswith(f"{name}:") for e in validate(self.data).errors))
+
+    def test_a_file_that_cannot_be_read_as_json_is_an_error_naming_it(self):
+        """A file saved as Latin-1 by a Windows editor, or a number too long for Python to parse."""
+        unreadable = (
+            ("guides.json", json.dumps({"guides": [{"id": "GUIA-07", "text": "Saco bordó"}]},
+                                       ensure_ascii=False).encode("latin-1")),
+            ("profiles.json", ('{"users": [], "purchases": ' + "9" * 5000 + "}").encode("utf-8")),
+        )
+        for name, content in unreadable:
             with self.subTest(name):
                 self.restore_seed()
-                (self.data / name).write_text("[]", encoding="utf-8")
+                (self.data / name).write_bytes(content)
                 self.assertTrue(any(e.startswith(f"{name}:") for e in validate(self.data).errors))
 
     def test_guides_json_without_a_non_empty_guide_list_is_an_error(self):
@@ -151,15 +165,44 @@ class ValidateTest(unittest.TestCase):
                 self.assertFalse(report.ok)
                 self.assertTrue(any(fragment in e for e in report.errors), report.errors)
 
-    def test_a_profile_without_price_range_is_still_valid(self):
-        self.edit("profiles.json", lambda p: p["users"][0].pop("price_range"))
-        self.assertTrue(validate(self.data).ok)
-
-    def test_popularity_units_sold_must_be_an_object(self):
-        for value in (5, ["SAC-0417"]):
-            with self.subTest(value=value):
+    def test_a_profile_without_a_field_the_assistant_reads_is_an_error(self):
+        """The assistant keys profiles by id; ranking reads price_range and colors; the chat page shows purchases."""
+        cases = (
+            ("users", lambda p: p.pop("users")),
+            ("user 1", lambda p: p["users"][0].pop("id")),
+            ("user 1", lambda p: p["users"][0].update(id=["U-2041"])),
+            ("user 1", lambda p: p["users"][0].update(id="  ")),
+            ("price_range", lambda p: p["users"][0].pop("price_range")),
+            ("price_range", lambda p: p["users"][0].update(price_range=None)),
+            ("colors", lambda p: p["users"][0].pop("colors")),
+            ("colors", lambda p: p["users"][0].update(colors=None)),
+            ("purchases", lambda p: p["users"][0].pop("purchases")),
+            ("purchases", lambda p: p["users"][0].update(purchases="14")),
+            ("purchases", lambda p: p["users"][0].update(purchases=-1)),
+        )
+        for fragment, change in cases:
+            with self.subTest(fragment, change=change):
                 self.restore_seed()
-                self.edit("popularity.json", lambda p: p.update(units_sold=value))
+                self.edit("profiles.json", change)
+                report = validate(self.data)
+                self.assertFalse(report.ok)
+                self.assertTrue(any(fragment in e for e in report.errors), report.errors)
+
+    def test_popularity_needs_units_sold_as_whole_units_per_product(self):
+        """Ranking divides by the largest units_sold, so every value is a count."""
+        cases = (
+            lambda p: p.update(units_sold=5),
+            lambda p: p.update(units_sold=["SAC-0417"]),
+            lambda p: p.pop("units_sold"),
+            lambda p: p["units_sold"].update({"SAC-0417": "3"}),
+            lambda p: p["units_sold"].update({"SAC-0417": None}),
+            lambda p: p["units_sold"].update({"SAC-0417": True}),
+            lambda p: p["units_sold"].update({"SAC-0417": -1}),
+        )
+        for change in cases:
+            with self.subTest(change=change):
+                self.restore_seed()
+                self.edit("popularity.json", change)
                 self.assertTrue(any(e.startswith("popularity.json:") for e in validate(self.data).errors))
 
     def test_the_full_catalog_is_valid(self):

@@ -85,12 +85,28 @@ def wait_for_api(seconds: int = 120) -> bool:
 
 
 def start_session(user_id) -> None:
-    """Start a conversation for ``user_id``; the address (``?chat=``) restores it after a reload."""
-    session = api("POST", "/sessions", json={"user_id": user_id})
-    st.session_state.session_id = session["session_id"]
+    """Start a conversation for ``user_id`` in this tab only.
+
+    The API stores it with its first message (``stored_session_id``), so a page opened, a
+    profile tried or a «Nueva conversación» left without writing leaves no empty session
+    behind. ``session_id`` is ``None`` until then, and the address has no ``?chat=``.
+    """
+    st.session_state.session_id = None
     st.session_state.user_id = user_id
     st.session_state.history = []
-    st.query_params["chat"] = session["session_id"]
+    st.query_params.pop("chat", None)
+
+
+def stored_session_id() -> str:
+    """The conversation's id in the API, created with its first message.
+
+    The id goes to the address (``?chat=``), so a reload restores the conversation from then on.
+    """
+    if st.session_state.session_id is None:
+        session = api("POST", "/sessions", json={"user_id": st.session_state.user_id})
+        st.session_state.session_id = session["session_id"]
+        st.query_params["chat"] = session["session_id"]
+    return st.session_state.session_id
 
 
 def restore_session(session_id: str) -> bool:
@@ -126,7 +142,7 @@ def ago(timestamp: float) -> str:
 
 
 def send(message: str) -> None:
-    record = api("POST", f"/sessions/{st.session_state.session_id}/messages", json={"message": message})
+    record = api("POST", f"/sessions/{stored_session_id()}/messages", json={"message": message})
     st.session_state.history.append(record)
 
 

@@ -121,24 +121,20 @@ class SessionStore:
         """Recent conversations, newest first, for the page's sidebar.
 
         The title is the first message, so the user recognizes the conversation. An empty
-        conversation is not listed.
+        conversation is not listed and does not count toward ``limit``: the join keeps only
+        sessions with turns before the limit applies.
         """
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT s.id, s.user_id, s.updated_at, COUNT(t.turn_id), "
                 "(SELECT record FROM turns WHERE session_id = s.id ORDER BY turn_id LIMIT 1) "
-                "FROM sessions s LEFT JOIN turns t ON t.session_id = s.id "
+                "FROM sessions s JOIN turns t ON t.session_id = s.id "
                 "GROUP BY s.id ORDER BY s.updated_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        conversations = []
-        for session_id, user_id, updated_at, turns, first in rows:
-            if not turns:
-                continue
-            title = json.loads(first)["turn"]["user_input"] if first else ""
-            conversations.append({"session_id": session_id, "user_id": user_id, "updated_at": updated_at,
-                                  "turns": turns, "title": title})
-        return conversations
+        return [{"session_id": session_id, "user_id": user_id, "updated_at": updated_at, "turns": turns,
+                 "title": json.loads(first)["turn"]["user_input"]}
+                for session_id, user_id, updated_at, turns, first in rows]
 
     def delete(self, session_id: str) -> None:
         with closing(self._connect()) as db, db:

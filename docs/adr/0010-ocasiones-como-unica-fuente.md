@@ -18,7 +18,7 @@ El casamiento de noche quedó guardado dos veces: en el catálogo de instalació
 
 ## Consecuencias
 
-- Sumar una ocasión es agregarla al vocabulario (`src/agent/rules.py`, `src/infra/validate.py` y la página de administración) y declararla en los productos que sirven. Que el benchmark la evalúe como evento propio sigue siendo un cambio de contrato (`EVENTS`, regla 6 de `AGENTS.md`).
+- El vocabulario también tiene una sola fuente: `OCCASIONS` en `src/infra/validate.py`. Sumar una ocasión es agregarla ahí, con su patrón en `src/agent/rules.py` y su etiqueta en la página de administración (un test controla que la página ofrezca las mismas), y declararla en los productos que sirven. Que el benchmark la evalúe como evento propio sigue siendo un cambio de contrato (`EVENTS`, regla 6 de `AGENTS.md`).
 - En `data/catalog.json`, las 8 prendas aptas para casamiento de noche declaran `"occasions": ["night_wedding"]` y nada más. El seed lleva la misma información que antes y los esperados de `eval/fixtures/cases.json` no cambian.
 - El contrato no cambia: `EVENTS` sigue siendo `night_wedding` y `other`.
 - Si algún día hace falta filtrar por ocasión en SQL, la lista pasa a una tabla `product_occasions(sku, occasion)` sin tocar `data/`.

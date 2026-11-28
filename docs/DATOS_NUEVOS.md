@@ -67,7 +67,7 @@ Para que los usuarios nuevos lo vean ordenado por popularidad, agregá `"SAC-099
 
 Un evento nuevo es una ocasión más: no lleva columnas nuevas (ADR-0010). Para sumar, por ejemplo, un bautismo:
 
-1. Agregar `baptism` al vocabulario de ocasiones: `OCCASIONS` y `OCCASION_PATTERNS` en `src/agent/rules.py`, la lista de `src/infra/validate.py` y `OCCASION_LABEL` en `src/ui/pages/admin.py`.
+1. Agregar `baptism` a `OCCASIONS` en `src/infra/validate.py`, la lista única de ocasiones. Después, sumar su patrón en `OCCASION_PATTERNS` de `src/agent/rules.py` (cómo la nombra el usuario) y su etiqueta en `OCCASION_LABEL` de `src/ui/pages/admin.py`; un test controla que la página ofrezca las mismas ocasiones que acepta el validador.
 2. Declararla en `occasions` de los productos que sirven, desde el admin o en `data/full/catalog.json`.
 3. Escribir la guía del evento.
 

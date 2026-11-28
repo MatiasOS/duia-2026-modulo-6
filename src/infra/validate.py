@@ -9,7 +9,7 @@ What it checks:
 
 * ``catalog.json``: unique ids with the store's prefixes (``SAC-``, ``CAM-``),
   a known garment type, a positive integer price, stock as ``{size: units >= 0}``,
-  a known season, a boolean occasion flag, a ``#RRGGBB`` color and a description
+  a known season, occasions from ``OCCASIONS``, a ``#RRGGBB`` color and a description
   (it is what the RAG indexes).
 * ``guides.json``: unique ``GUIA-`` ids and a non-empty text.
 * ``popularity.json`` and ``profiles.json``: they only name products and colors
@@ -27,6 +27,12 @@ GARMENT_TYPES = ("jacket", "shirt", "trousers", "shoes")
 """The same as ``eval.contract.GARMENTS``."""
 SEASONS = ("summer", "winter", "all")
 """``eval.contract.SEASONS``, plus ``"all"`` for all-year footwear."""
+OCCASIONS = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
+"""The occasions a product can declare in its ``occasions`` list: the only source of which events it fits.
+
+The contract's events stay ``night_wedding`` / ``other``; for ``other`` the agent finds the occasion
+in the user's words (``src.agent.rules.OCCASION_PATTERNS``). ADR-0010.
+"""
 ID_PREFIX = {"jacket": "SAC-", "shirt": "CAM-", "trousers": "PAN-", "shoes": "ZAP-"}
 GUIDE_ID = re.compile(r"^GUIA-\d+$")
 PRODUCT_ID = re.compile(r"^[A-Z]{3}-\d{3,}$")
@@ -89,9 +95,8 @@ def _check_product(product: dict, report: Report) -> None:
     if not str(product["color_name"]).strip() or str(product["color_name"]) != str(product["color_name"]).lower():
         report.errors.append(f"{pid}: color_name must be a lowercase Spanish color (azul, verde...)")
     occasions = product.get("occasions", [])
-    known = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
-    if not isinstance(occasions, list) or any(o not in known for o in occasions):
-        report.errors.append(f"{pid}: occasions must be a list of {list(known)}")
+    if not isinstance(occasions, list) or any(o not in OCCASIONS for o in occasions):
+        report.errors.append(f"{pid}: occasions must be a list of {list(OCCASIONS)}")
     image = product.get("image")
     if image not in (None, "") and not re.match(r"^(https?://\S+|/images/[\w.-]+)$", str(image)):
         report.errors.append(f"{pid}: image must be an http(s) URL or an uploaded /images/<file>")

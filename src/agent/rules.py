@@ -503,12 +503,6 @@ def configure(vocabulary: dict, catalog_colors=()) -> None:
     OTHER_EVENT_WORDS = tuple(plain(w) for w in vocabulary.get("other_event_words", OTHER_EVENT_WORDS) if w.strip())
 
 
-OCCASIONS = ("night_wedding", "day_wedding", "cocktail", "office", "outdoor", "casual", "formal")
-"""Occasions a product can declare in its ``occasions`` list (data/full/catalog.json).
-
-The contract's events stay night_wedding / other; for "other" the agent looks the event up in
-``OCCASION_PATTERNS`` and keeps the products that declare it.
-"""
 OCCASION_PATTERNS = (
     ("day_wedding", rf"{WEDDING}.*{DAYTIME}"),
     ("cocktail", r"\b(?:coctel|cocktail|after(?:\s+office)?|vernissage)\b"),
@@ -517,7 +511,11 @@ OCCASION_PATTERNS = (
     ("outdoor", r"\b(?:aire\s+libre|campo|jardin|quinta|playa)\b"),
     ("casual", r"\b(?:salida|fin\s+de\s+semana|casual|cumpleanos|cumple|asado)\b"),
 )
-"""How users name each occasion in ``OCCASIONS``, as patterns over ``plain`` text."""
+"""How users name the occasions of ``src.infra.validate.OCCASIONS``, as patterns over ``plain`` text.
+
+The contract's events stay night_wedding / other; for "other" the agent looks the event up here
+and keeps the products that declare the occasion.
+"""
 
 
 def occasion_of(event_text: str):

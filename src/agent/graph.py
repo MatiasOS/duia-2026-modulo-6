@@ -120,6 +120,12 @@ class TurnGraph:
         return "generate_response" if state["decision"] in ("no_evidence", "clarify") else "profile"
 
     def understand_request(self, state: TurnState) -> dict:
+        """Read the message over the conversation, and the products it chooses.
+
+        ``understand`` takes every color as the jacket's. When the turn is about another garment
+        ("¿Qué camisas tenés en azul?"), the color is that garment's: the jacket keeps the color
+        and the rejections it had, plus any rejection this message adds.
+        """
         conversation = state["conversation"]
         result = understand(
             state["message"],
@@ -143,6 +149,8 @@ class TurnGraph:
             if color:
                 scoped_colors[focus] = color
                 result.context.color = conversation["context"].color
+                rejected = conversation.get("excluded_colors", [])
+                result.excluded_colors = [*rejected, *(c for c in result.excluded_colors if c not in rejected)]
             elif rules.wants_light_colors(state["message"]):
                 scoped_colors.pop(focus, None)
                 result.context.color = conversation["context"].color

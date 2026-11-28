@@ -460,6 +460,19 @@ class GroqUnreachableTest(unittest.TestCase):
         running = assistant.describe()
         self.assertEqual((running["llm"], running["llm_unavailable"]), ("groq", None))
 
+    def test_auto_starts_offline_whatever_building_the_client_raises(self):
+        with mock.patch("src.rag.generator.check_model_available"), \
+                mock.patch("langchain_groq.ChatGroq", side_effect=ValueError("unsupported option")):
+            running = self.start(mode="auto").describe()
+        self.assertEqual(running["llm"], "offline")
+        self.assertIn("ValueError: unsupported option", running["llm_unavailable"])
+
+    def test_on_still_raises_whatever_building_the_client_raises(self):
+        with mock.patch("src.rag.generator.check_model_available"), \
+                mock.patch("langchain_groq.ChatGroq", side_effect=ValueError("unsupported option")), \
+                self.assertRaises(ValueError):
+            self.start(mode="on")
+
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
 class StartOnUnbuiltIndexTest(unittest.TestCase):

@@ -41,7 +41,7 @@ from src.infra.config import Settings, load_settings
 from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import StockDB
 from src.rag.config import load_llm_settings, read_api_key
-from src.rag.generator import Generator, LLMConfigurationError, build_llm
+from src.rag.generator import Generator, build_llm
 from src.rag.prompt import PROMPT_VERSION
 from src.rag.retriever import Retriever
 
@@ -140,7 +140,8 @@ class OutfitAssistant:
 
         An ``on`` from the argument or ``AGENT_LLM`` that cannot build the client raises, and so does
         the admin page's ``on`` when ``strict_llm``. Otherwise the admin page's ``on``, like ``auto``,
-        falls back to offline with the reason: a setting edited from the page never stops the start.
+        falls back to offline with the reason, whatever building the client raised: a setting edited
+        from the page, or a Groq that cannot be used, never stops the start.
         """
         llm, unavailable = self._llm_given, None
         if llm is None and mode != "off" and (mode == "on" or read_api_key()):
@@ -149,11 +150,11 @@ class OutfitAssistant:
             else:
                 try:
                     llm = build_llm(llm_settings)
-                except LLMConfigurationError as error:
+                except Exception as error:
                     from_admin = self._mode_given is None and not os.environ.get("AGENT_LLM")
                     if mode == "on" and (strict_llm or not from_admin):
                         raise
-                    llm, unavailable = None, str(error)
+                    llm, unavailable = None, f"{type(error).__name__}: {error}"[:300]
         return llm, unavailable
 
     def reload(self, rebuild: bool = False, strict_llm: bool = False) -> None:

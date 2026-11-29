@@ -80,7 +80,7 @@ class Understanding:
     wants_shirt: bool = False
     """The user wants to buy a shirt too."""
     wanted: dict = field(default_factory=dict)
-    """Trousers/shoes -> the user wants to buy them."""
+    """Jacket/trousers/shoes -> whether the user wants to buy it."""
     sources: dict = field(default_factory=dict)
     """Slot -> ``"rules"`` or ``"llm"``: who supplied the value this turn."""
     llm_used: bool = False

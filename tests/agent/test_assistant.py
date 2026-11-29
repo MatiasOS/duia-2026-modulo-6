@@ -33,11 +33,12 @@ from src.admin.settings import SettingsStore
 from src.agent import replies
 from src.agent.ranking import Item
 from src.api.scenarios import SCENARIOS
-from src.infra import manifest
+from src.infra import manifest, seed_data
 from src.infra.build import build_index, build_stock
 from src.infra.config import ROOT, load_settings
 from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError
 from src.infra.manifest import StorageMismatchError
+from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
 from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
@@ -734,6 +735,16 @@ class RebuiltStorageTest(unittest.TestCase):
         _, turn = self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
         self.assertIn("stock", [stage.name for stage in turn.stages])
         OutfitAssistant(settings=self.settings, mode="off").close()
+
+    def test_a_sheet_the_stock_base_lacks_names_the_mismatch_and_the_rebuild(self):
+        """The base is rebuilt without jackets under the running assistant, as a build from other data would leave it."""
+        self.assistant.stock_db.close()
+        build_stock_db(self.settings.stock_db_path,
+                       [product for product in seed_data.load_products(self.data) if product["type"] != "jacket"])
+        self.assistant.reload()
+        with self.assertRaises(StorageMismatchError) as raised:
+            self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
+        self.assertIn("python -m src.infra.build", str(raised.exception))
 
 
 if __name__ == "__main__":

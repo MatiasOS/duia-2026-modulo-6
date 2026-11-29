@@ -451,11 +451,14 @@ class ExtractionSchemaTest(unittest.TestCase):
     """
 
     def test_the_schema_accepts_every_garment_the_prompt_offers_to_buy(self):
-        line = next(line for line in EXTRACTION_PROMPT.splitlines() if line.startswith("- buy:"))
-        offered = set(re.findall(r"\b(jacket|shirt|trousers|shoes)\b", line))
-        self.assertTrue(offered)
+        line = next((line for line in EXTRACTION_PROMPT.splitlines() if line.startswith("- buy:")), None)
+        self.assertIsNotNone(line, "the extraction prompt has no '- buy:' line")
+        listed = re.search(r"BUY:\s*([^.]+)\.", line)
+        self.assertIsNotNone(listed, "the '- buy:' line does not list the garments after 'BUY:'")
+        offered = sorted(set(re.split(r",\s*|\s+or\s+", listed.group(1).strip())))
         accepted = set(_schema().model_json_schema()["properties"]["buy"]["items"]["enum"])
-        self.assertLessEqual(offered, accepted)
+        self.assertLessEqual(set(offered), accepted)
+        self.assertEqual(_schema()(buy=offered).buy, offered)
 
     def test_a_jacket_to_buy_keeps_the_rest_of_the_reading(self):
         """The size in words and the paraphrased budget are only read by the model."""

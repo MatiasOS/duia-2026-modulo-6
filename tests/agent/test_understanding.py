@@ -1,11 +1,13 @@
 """understand_request: the rules, the validation of the LLM reading and the accumulated context."""
+import re
 import unittest
 from unittest import mock
 
 from eval.contract import RequestContext
 from src.agent import rules
 from src.agent.ranking import requested_types
-from src.agent.understanding import LLMReader, Understanding, apply, combine, understand, validate
+from src.agent.understanding import (EXTRACTION_PROMPT, LLMReader, Understanding, _schema, apply, combine, understand,
+                                     validate)
 
 NIGHT_WEDDING = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, budget=280000)
 """What a first message like "casamiento de noche en enero, talle 50, hasta $280.000" leaves understood."""
@@ -439,6 +441,41 @@ class LLMReaderTest(unittest.TestCase):
         self.assertEqual(reading.event, "night_wedding")
         self.assertEqual(len(sleeps), 1)
         self.assertAlmostEqual(sleeps[0], 2.05)
+
+
+class ExtractionSchemaTest(unittest.TestCase):
+    """The schema the model fills accepts what the extraction prompt offers it.
+
+    The model gets both: if it follows the prompt with a value the schema rejects, the whole
+    reading is dropped and only the rules answer.
+    """
+
+    def test_the_schema_accepts_every_garment_the_prompt_offers_to_buy(self):
+        line = next((line for line in EXTRACTION_PROMPT.splitlines() if line.startswith("- buy:")), None)
+        self.assertIsNotNone(line, "the extraction prompt has no '- buy:' line")
+        listed = re.search(r"BUY:\s*([^.]+)\.", line)
+        self.assertIsNotNone(listed, "the '- buy:' line does not list the garments after 'BUY:'")
+        offered = sorted(set(re.split(r",\s*|\s+or\s+", listed.group(1).strip())))
+        accepted = set(_schema().model_json_schema()["properties"]["buy"]["items"]["enum"])
+        self.assertLessEqual(set(offered), accepted)
+        self.assertEqual(_schema()(buy=offered).buy, offered)
+
+    def test_a_jacket_to_buy_keeps_the_rest_of_the_reading(self):
+        """The size in words and the paraphrased budget are only read by the model."""
+        message = "Me invitaron a una boda nocturna en diciembre, busco un saco, uso el cincuenta, gasto 250 lucas"
+        llm = ScriptedLLM({"event": "night_wedding", "season": "summer", "jacket_size": 50, "budget": 250000,
+                           "buy": ["jacket"]})
+        result = understand(message, RequestContext(), {}, "", False, llm_reader=LLMReader(llm))
+        self.assertEqual((result.context.sizes, result.context.budget), ({"jacket": 50}, 250000))
+        self.assertEqual((result.llm_used, result.llm_error), (True, ""))
+
+    def test_a_jacket_the_model_reads_as_a_purchase_is_wanted(self):
+        """The rules miss a purchase without a purchase verb; the model's reading fills it."""
+        message = "Para la boda me gustaría estrenar un saco"
+        self.assertFalse(understand(message, RequestContext(), {}, "", False).wanted.get("jacket"))
+        llm = ScriptedLLM({"buy": ["jacket"]})
+        result = understand(message, RequestContext(), {}, "", False, llm_reader=LLMReader(llm))
+        self.assertIs(result.wanted.get("jacket"), True)
 
 
 if __name__ == "__main__":

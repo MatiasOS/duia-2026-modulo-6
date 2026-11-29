@@ -80,7 +80,7 @@ class Understanding:
     wants_shirt: bool = False
     """The user wants to buy a shirt too."""
     wanted: dict = field(default_factory=dict)
-    """Trousers/shoes -> the user wants to buy them."""
+    """Jacket/trousers/shoes -> whether the user wants to buy it."""
     sources: dict = field(default_factory=dict)
     """Slot -> ``"rules"`` or ``"llm"``: who supplied the value this turn."""
     llm_used: bool = False
@@ -104,7 +104,7 @@ def _schema():
         jacket_size: Optional[int] = None
         trousers_size: Optional[int] = None
         shoe_size: Optional[int] = None
-        buy: list[Literal["shirt", "trousers", "shoes"]] = Field(default_factory=list)
+        buy: list[Literal["jacket", "shirt", "trousers", "shoes"]] = Field(default_factory=list)
         shirt_size: Optional[str] = None
         budget: Optional[int] = None
         color: Optional[str] = None

@@ -8,8 +8,8 @@ Two readers look at every message:
   la noche") but can infer what the user never said ("playa" -> summer).
 
 ``merge`` combines them slot by slot and **validates** the result before it
-reaches the context: values outside the closed vocabularies are dropped, a
-season needs a season word or a month in the message, sizes must look like
+reaches the context: values outside the closed vocabularies are dropped, every
+slot must be said in the message (``validate`` lists how), sizes must look like
 sizes, and a pattern match wins over the model on the formats patterns read
 exactly. What the user said in an earlier turn stays unless a new message
 changes it (the context is accumulated, as the contract asks).
@@ -194,6 +194,37 @@ def _mentions_season(message: str) -> bool:
     return any(re.search(rf"\b{w}\b", text) for w in words)
 
 
+def _says_shirt_size(size: str, text: str) -> bool:
+    """The letter as a whole word ("m"), or a word users say for that size ("mediana", "extra grande")."""
+    return bool(re.search(rf"\b{size.lower()}\b", text)) or any(
+        letter == size and re.search(rf"\b{re.escape(word)}\b", text) for word, letter in rules.SIZE_WORDS.items())
+
+
+def _says_color(color: str, text: str) -> bool:
+    """A word users say for ``color`` starts a word of the text, so plurals count ("azules", "grises")."""
+    return any(name == color and re.search(rf"\b{re.escape(word)}", text) for word, name in rules.COLOR_WORDS.items())
+
+
+def _says_amount(text: str) -> bool:
+    """An amount, in digits or in words: "doscientos mil", "250 lucas", "un millón", "medio palo"."""
+    return bool(re.search(r"\d|\b(?:mil|millon(?:es)?|lucas?|palos?)\b", text))
+
+
+def _shares_a_word(phrase: str, text: str) -> bool:
+    """The phrase is in the text as written, or they share a word: one starts the other.
+
+    Words count from four letters ("zapato" and "zapatos", "cumple" and "cumpleaños"): shorter
+    ones ("de", "la", "mi") are in every message, so they never decide. A short phrase still
+    counts as written ("un té", or "bar" added as an event word in the admin).
+    """
+    whole = rules.plain(phrase).strip()
+    if whole and re.search(rf"(?<!\w){re.escape(whole)}(?!\w)", text):
+        return True
+    said = re.findall(r"\w{4,}", text)
+    return any(word.startswith(other) or other.startswith(word)
+               for word in re.findall(r"\w{4,}", whole) for other in said)
+
+
 _TENS = dict([("treinta", 30), ("cuarenta", 40), ("cincuenta", 50), ("sesenta", 60)])
 _UNITS = dict([("uno", 1), ("dos", 2), ("tres", 3), ("cuatro", 4), ("cinco", 5), ("seis", 6), ("siete", 7),
                ("ocho", 8), ("nueve", 9)])
@@ -211,25 +242,39 @@ def _spelled_numbers(text: str) -> set:
 def validate(reading: rules.Reading, message: str) -> rules.Reading:
     """Drop what the closed vocabularies or the message itself do not support.
 
-    A numeric size must be in the message: the model copied "44" from its own prompt once. A
-    shirt to buy must be named.
+    Every slot must be said in the message: the model sees the earlier context in its prompt and
+    sometimes repeats it ("44" copied from its own prompt; a shirt size echoed after "mejor sin
+    camisa"). A season needs a season word or a month; a numeric size, its number in digits or
+    words; a shirt size, its letter or a word for it ("mediana"); a color, a word for it; a budget,
+    a number or an amount word ("mil", "lucas", "millón", "palo"); an event "other" and each
+    own-garment description, their text as written or a word in common ("cumple" for
+    "cumpleaños"); a shirt or garment to buy, its noun. The model's
+    ``night_wedding`` is not checked: it is there to read paraphrases of the event ("nos casamos
+    el sábado a las 21") that no word list covers.
     """
-    clean = rules.Reading(event_text=reading.event_text)
-    if reading.event in ("night_wedding", "other"):
+    text = rules.plain(message)
+    clean = rules.Reading(event_text=reading.event_text if _shares_a_word(reading.event_text, text) else "")
+    if reading.event == "night_wedding" or (reading.event == "other" and clean.event_text):
         clean.event = reading.event
     if reading.season in ("summer", "winter") and _mentions_season(message):
         clean.season = reading.season
-    text = rules.plain(message)
     for garment, size in reading.sizes.items():
         valid = _valid_size(garment, size)
-        if valid is not None and (garment == "shirt" or re.search(rf"\b{valid}\b", text)
-                                  or valid in _spelled_numbers(text)):
+        if valid is None:
+            continue
+        if garment == "shirt":
+            said = _says_shirt_size(valid, text)
+        else:
+            said = re.search(rf"\b{valid}\b", text) is not None or valid in _spelled_numbers(text)
+        if said:
             clean.sizes[garment] = valid
-    if isinstance(reading.budget, int) and reading.budget >= 1000:
+    if isinstance(reading.budget, int) and reading.budget >= 1000 and _says_amount(text):
         clean.budget = reading.budget
-    clean.color = _valid_color(reading.color)
+    color = _valid_color(reading.color)
+    clean.color = color if color and _says_color(color, text) else None
     clean.own_garments = {
-        g: d for g, d in reading.own_garments.items() if g in ("trousers", "shoes", "shirt", "jacket") and d
+        g: d for g, d in reading.own_garments.items()
+        if g in ("trousers", "shoes", "shirt", "jacket") and d and _shares_a_word(d, text)
     }
     clean.wedding_without_time = reading.wedding_without_time
     clean.event_refers_back = bool(reading.event_refers_back)
@@ -257,7 +302,8 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
 
     The model tends to copy the jacket size onto "mi pantalón": only a purchase the rules saw
     gets a trousers or shoes size from it. A garment the rules read as a purchase is not owned,
-    even when the model read it so.
+    even when the model read it so. The model's color is not the color asked for when either
+    reader read it as rejected in this message.
     """
     if by_llm is None:
         sources = {slot: "rules" for slot in _stated(by_rules)}
@@ -290,7 +336,9 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
             merged.event_text = by_llm.event_text or by_rules.event_text
     merged.season = pick("season", by_rules.season, by_llm.season)
     merged.budget = pick("budget", by_rules.budget, by_llm.budget)
-    merged.color = pick("color", by_rules.color, by_llm.color)
+    rejected = by_rules.excluded_colors + by_llm.excluded_colors
+    llm_color = by_llm.color if by_llm.color not in rejected else None
+    merged.color = pick("color", by_rules.color, llm_color)
     for garment in ("trousers", "shoes"):
         if not by_rules.wants.get(garment):
             by_llm.sizes.pop(garment, None)
@@ -459,8 +507,10 @@ def understand(
     """The stage: read the message with both readers, validate, merge and accumulate.
 
     An undated wedding that older conversations stored as a generic event is asked about again.
-    A short answer to the last question fills only what the message did not state. A failed LLM
-    call never breaks the turn: the rules still answer.
+    A short answer to the last question fills only what the message did not state. A jacket size
+    the model reads while the user is sizing another garment, in a message that does not name the
+    jacket, is dropped: the number is that garment's ("46" after "¿qué talle de pantalón?"). A
+    failed LLM call never breaks the turn: the rules still answer.
     """
     if previous.event == "other":
         event = rules.Reading()

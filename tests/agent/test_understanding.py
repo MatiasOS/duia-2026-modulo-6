@@ -23,6 +23,16 @@ def follow(previous: Understanding, message: str) -> Understanding:
                       wanted=previous.wanted)
 
 
+class FixedReader:
+    """Stands in for ``LLMReader``: the same reading for any message, as a model that repeats its prompt would."""
+
+    def __init__(self, **slots):
+        self.slots = slots
+
+    def read(self, message, context, last_reply=""):
+        return rules.Reading(**self.slots)
+
+
 class RulesTest(unittest.TestCase):
     def test_a_night_wedding_in_january_is_summer(self):
         reading = rules.read("Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.")
@@ -131,7 +141,39 @@ class ValidationTest(unittest.TestCase):
         self.assertEqual((clean.sizes, clean.color, clean.budget, clean.event), ({}, None, None, None))
 
     def test_a_color_is_mapped_to_the_catalog_name(self):
-        self.assertEqual(validate(rules.Reading(color="Verde oscuro"), "").color, "verde")
+        self.assertEqual(validate(rules.Reading(color="Verde oscuro"), "un saco verde oscuro").color, "verde")
+
+    def test_a_slot_the_message_does_not_say_is_dropped(self):
+        echo = rules.Reading(sizes={"shirt": "M"}, budget=280000, color="azul", event="other",
+                             event_text="cumpleaños", own_garments={"shoes": "zapatos marrones"})
+        clean = validate(echo, "dale, mostrame otra opción")
+        self.assertEqual((clean.sizes, clean.budget, clean.color, clean.event, clean.event_text, clean.own_garments),
+                         ({}, None, None, None, "", {}))
+        self.assertEqual(validate(rules.Reading(sizes={"shirt": "L"}), "una camisa xl").sizes, {})
+
+    def test_a_slot_the_message_says_in_other_words_is_kept(self):
+        said = rules.Reading(sizes={"shirt": "XL"}, budget=200000, color="azul", event="other",
+                             event_text="cóctel de la empresa", own_garments={"shoes": "zapato marrón"})
+        clean = validate(said, "Para un coctel, camisa extra grande, sacos azules, gasto doscientas lucas, "
+                               "con mis zapatos marrones")
+        self.assertEqual((clean.sizes, clean.budget, clean.color, clean.event, clean.own_garments),
+                         ({"shirt": "XL"}, 200000, "azul", "other", {"shoes": "zapato marrón"}))
+
+    def test_a_short_answer_still_fills_the_asked_slot(self):
+        for message, size in (("m", "M"), ("la mediana", "M"), ("2xl", "XXL")):
+            with self.subTest(message=message):
+                self.assertEqual(validate(rules.Reading(sizes={"shirt": size}), message).sizes, {"shirt": size})
+        self.assertEqual(validate(rules.Reading(budget=300000), "300 mil").budget, 300000)
+
+    def test_a_budget_said_in_words_is_kept(self):
+        for message, budget in (("tengo hasta un millón", 1000000), ("puedo gastar medio palo", 500000)):
+            with self.subTest(message=message):
+                self.assertEqual(validate(rules.Reading(budget=budget), message).budget, budget)
+
+    def test_a_short_event_word_from_the_admin_still_names_the_event(self):
+        with mock.patch.object(rules, "OTHER_EVENT_WORDS", ("bar",)):
+            u = understand("Vamos a un bar.", RequestContext(), {}, "", False)
+        self.assertEqual((u.context.event, u.event_text), ("other", "bar"))
 
 
 class GarmentsTest(unittest.TestCase):
@@ -392,6 +434,51 @@ class EventAcrossTurnsTest(unittest.TestCase):
 
         u = understand("La fiesta es en enero, ¿llegan a tiempo?", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
         self.assertEqual(u.context.event, "night_wedding")
+
+
+class LLMEchoTest(unittest.TestCase):
+    """A slot the model returns counts only when the message says it."""
+
+    def test_an_echoed_shirt_size_does_not_undo_dropping_the_shirt(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50, "shirt": "M"})
+        reader = FixedReader(sizes={"shirt": "M"}, wants_shirt=False)
+        u = understand("mejor sin camisa", previous, {}, "", False, wants_shirt=True, llm_reader=reader)
+        self.assertEqual((u.context.sizes, u.wants_shirt), ({"jacket": 50}, False))
+
+    def test_an_invented_event_is_not_understood(self):
+        reader = FixedReader(event="other", event_text="saludo")
+        u = understand("hola, ¿qué tal?", RequestContext(), {}, "", False, llm_reader=reader)
+        self.assertEqual((u.context.event, u.event_text), (None, ""))
+
+    def test_a_paraphrase_still_enters_through_the_llm(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50})
+        reader = FixedReader(sizes={"shirt": "M"}, budget=200000, color="verde")
+        u = understand("quiero una camisa mediana, hasta doscientos mil, que sea verde", previous, {}, "", False,
+                       llm_reader=reader)
+        self.assertEqual((u.context.sizes.get("shirt"), u.context.budget, u.context.color), ("M", 200000, "verde"))
+        self.assertEqual((u.sources["sizes.shirt"], u.sources["budget"], u.sources["color"]), ("llm", "llm", "llm"))
+
+    def test_a_color_the_user_rejects_stays_rejected_when_the_model_reads_it_as_asked(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50}, color="azul")
+        u = understand("Que no sea azul", previous, {}, "", False, llm_reader=FixedReader(color="azul"))
+        self.assertEqual((u.context.color, u.excluded_colors), (None, ["azul"]))
+
+    def test_a_color_only_the_model_reads_as_rejected_is_not_asked_for(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50}, color="azul")
+        reader = FixedReader(color="azul", excluded_colors=["azul"])
+        u = understand("el azul no me gusta", previous, {}, "", False, llm_reader=reader)
+        self.assertEqual((u.context.color, u.excluded_colors), (None, ["azul"]))
+
+    def test_a_clipped_event_word_still_names_the_event(self):
+        reader = FixedReader(event="other", event_text="cumpleaños")
+        u = understand("voy a un cumple", RequestContext(), {}, "", False, llm_reader=reader)
+        self.assertEqual((u.context.event, u.event_text), ("other", "cumpleaños"))
+
+    def test_a_size_answering_another_garment_is_not_the_jackets(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50})
+        u = understand("46", previous, {}, "", False, llm_reader=FixedReader(sizes={"jacket": 46}),
+                       pending=["trousers_size"], wanted={"trousers": True})
+        self.assertEqual(u.context.sizes, {"jacket": 50, "trousers": 46})
 
 
 class RateLimitError(Exception):

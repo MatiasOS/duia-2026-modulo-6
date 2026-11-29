@@ -12,6 +12,7 @@ except ImportError:  # pragma: no cover
     langgraph = None
 
 from eval.contract import RequestContext, Turn
+from src.agent import rules
 
 PRODUCTS = {
     "SAC-1": {"id": "SAC-1", "type": "jacket", "name": "Saco lino azul", "color_name": "azul"},
@@ -141,6 +142,30 @@ class NoCandidatesTest(unittest.TestCase):
                  "details": {"option_focus": None, "locked_products": {}, "scoped_colors": {}},
                  "turn": Turn(turn_id=1, user_input="")}
         self.assertEqual(graph.ranking(state)["decision"], "no_evidence")
+
+
+@unittest.skipIf(langgraph is None, "langgraph is not installed")
+class InventedEventTest(unittest.TestCase):
+    """An event the model reads in a message that names none is not an event: the turn asks for it."""
+
+    def test_a_greeting_the_model_reads_as_an_event_asks_for_the_event(self):
+        from src.agent.graph import TurnGraph
+
+        class Reader:
+            def read(self, *args):
+                return rules.Reading(event="other", event_text="saludo")
+
+        graph = TurnGraph(SimpleNamespace(llm_reader=Reader(), stock_db=SimpleNamespace(product=PRODUCTS.__getitem__)))
+        conversation = {
+            "context": RequestContext(), "own_descriptions": {}, "event_text": "", "wedding_pending": False,
+            "wants_shirt": False, "excluded_colors": [], "locked_products": {}, "last_options": [],
+        }
+        message = "hola, ¿qué tal?"
+        state = {"message": message, "conversation": conversation, "turn": Turn(turn_id=1, user_input=message),
+                 "usage": {}, "details": {}}
+        update = graph.understand_request(state)
+        self.assertEqual(update["decision"], "clarify")
+        self.assertIn("event", update["missing"])
 
 
 if __name__ == "__main__":

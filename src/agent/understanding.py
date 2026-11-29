@@ -8,8 +8,8 @@ Two readers look at every message:
   la noche") but can infer what the user never said ("playa" -> summer).
 
 ``merge`` combines them slot by slot and **validates** the result before it
-reaches the context: values outside the closed vocabularies are dropped, a
-season needs a season word or a month in the message, sizes must look like
+reaches the context: values outside the closed vocabularies are dropped, every
+slot must be said in the message (``validate`` lists how), sizes must look like
 sizes, and a pattern match wins over the model on the formats patterns read
 exactly. What the user said in an earlier turn stays unless a new message
 changes it (the context is accumulated, as the contract asks).
@@ -194,6 +194,30 @@ def _mentions_season(message: str) -> bool:
     return any(re.search(rf"\b{w}\b", text) for w in words)
 
 
+def _says_shirt_size(size: str, text: str) -> bool:
+    """The letter as a whole word ("m"), or a word users say for that size ("mediana", "extra grande")."""
+    return bool(re.search(rf"\b{size.lower()}\b", text)) or any(
+        letter == size and re.search(rf"\b{re.escape(word)}\b", text) for word, letter in rules.SIZE_WORDS.items())
+
+
+def _says_color(color: str, text: str) -> bool:
+    """A word users say for ``color`` starts a word of the text, so plurals count ("azules", "grises")."""
+    return any(name == color and re.search(rf"\b{re.escape(word)}", text) for word, name in rules.COLOR_WORDS.items())
+
+
+def _says_amount(text: str) -> bool:
+    """A number, in digits or as "mil" / "lucas" ("doscientos mil")."""
+    return bool(re.search(r"\d|\b(?:mil|lucas?)\b", text))
+
+
+def _shares_a_word(phrase: str, text: str) -> bool:
+    """A word of four or more letters of ``phrase`` starts a word of the text ("zapato" in "zapatos").
+
+    Shorter words ("de", "la", "mi") are in every message, so they never decide.
+    """
+    return any(re.search(rf"\b{re.escape(word)}", text) for word in re.findall(r"\w{4,}", rules.plain(phrase)))
+
+
 _TENS = dict([("treinta", 30), ("cuarenta", 40), ("cincuenta", 50), ("sesenta", 60)])
 _UNITS = dict([("uno", 1), ("dos", 2), ("tres", 3), ("cuatro", 4), ("cinco", 5), ("seis", 6), ("siete", 7),
                ("ocho", 8), ("nueve", 9)])
@@ -211,25 +235,38 @@ def _spelled_numbers(text: str) -> set:
 def validate(reading: rules.Reading, message: str) -> rules.Reading:
     """Drop what the closed vocabularies or the message itself do not support.
 
-    A numeric size must be in the message: the model copied "44" from its own prompt once. A
-    shirt to buy must be named.
+    Every slot must be said in the message: the model sees the earlier context in its prompt and
+    sometimes repeats it ("44" copied from its own prompt; a shirt size echoed after "mejor sin
+    camisa"). A season needs a season word or a month; a numeric size, its number in digits or
+    words; a shirt size, its letter or a word for it ("mediana"); a color, a word for it; a budget,
+    a number or "mil"/"lucas"; an event "other" and each own-garment description, a word of four
+    or more letters of their text; a shirt or garment to buy, its noun. The model's
+    ``night_wedding`` is not checked: it is there to read paraphrases of the event ("nos casamos
+    el sábado a las 21") that no word list covers.
     """
-    clean = rules.Reading(event_text=reading.event_text)
-    if reading.event in ("night_wedding", "other"):
+    text = rules.plain(message)
+    clean = rules.Reading(event_text=reading.event_text if _shares_a_word(reading.event_text, text) else "")
+    if reading.event == "night_wedding" or (reading.event == "other" and clean.event_text):
         clean.event = reading.event
     if reading.season in ("summer", "winter") and _mentions_season(message):
         clean.season = reading.season
-    text = rules.plain(message)
     for garment, size in reading.sizes.items():
         valid = _valid_size(garment, size)
-        if valid is not None and (garment == "shirt" or re.search(rf"\b{valid}\b", text)
-                                  or valid in _spelled_numbers(text)):
+        if valid is None:
+            continue
+        if garment == "shirt":
+            said = _says_shirt_size(valid, text)
+        else:
+            said = re.search(rf"\b{valid}\b", text) is not None or valid in _spelled_numbers(text)
+        if said:
             clean.sizes[garment] = valid
-    if isinstance(reading.budget, int) and reading.budget >= 1000:
+    if isinstance(reading.budget, int) and reading.budget >= 1000 and _says_amount(text):
         clean.budget = reading.budget
-    clean.color = _valid_color(reading.color)
+    color = _valid_color(reading.color)
+    clean.color = color if color and _says_color(color, text) else None
     clean.own_garments = {
-        g: d for g, d in reading.own_garments.items() if g in ("trousers", "shoes", "shirt", "jacket") and d
+        g: d for g, d in reading.own_garments.items()
+        if g in ("trousers", "shoes", "shirt", "jacket") and d and _shares_a_word(d, text)
     }
     clean.wedding_without_time = reading.wedding_without_time
     clean.event_refers_back = bool(reading.event_refers_back)

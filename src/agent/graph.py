@@ -27,7 +27,7 @@ from langgraph.graph import END, START, StateGraph
 from eval.contract import STOCK_TOOL, Product, Recommendation, Stage, ToolCall, Turn
 from src.agent import replies, rules
 from src.agent.ranking import Item, Preferences, combinations, rank, requested_types, violations
-from src.agent.understanding import understand
+from src.agent.understanding import Understanding, understand
 from src.infra.stock_db import UnknownProductError
 from src.rag.generator import extract_citations
 from src.rag.prompt import describe_product
@@ -35,6 +35,8 @@ from src.rag.prompt import describe_product
 
 THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
 """A reasoning model (Qwen3) may return its reasoning between these tags: it is not the answer."""
+SKU = r"\b[A-Z]{2,}-\d+\b"
+"""A product id as users type it ("SAC-0451"), matched against upper-cased text."""
 
 
 class TurnState(TypedDict, total=False):
@@ -120,6 +122,12 @@ class TurnGraph:
         return "generate_response" if state["decision"] in ("no_evidence", "clarify") else "profile"
 
     def understand_request(self, state: TurnState) -> dict:
+        """Read the message over the conversation, and the products it chooses.
+
+        ``understand`` takes every color as the jacket's. When the turn is about another garment
+        ("¿Qué camisas tenés en azul?"), the color is that garment's: the jacket keeps the color
+        and the rejections it had, plus any rejection this message adds.
+        """
         conversation = state["conversation"]
         result = understand(
             state["message"],
@@ -135,7 +143,7 @@ class TurnGraph:
             pending=conversation.get("pending", []),
             wanted=conversation.get("wanted", {}),
         )
-        focus, locked = self.selection(state, result.context)
+        focus, locked = self.selection(state, result)
         scoped_colors = dict(conversation.get("scoped_colors", {}))
         explicit_focus = rules.option_focus(state["message"])
         if focus and focus != next(iter(requested_types(conversation["context"])), None):
@@ -143,6 +151,8 @@ class TurnGraph:
             if color:
                 scoped_colors[focus] = color
                 result.context.color = conversation["context"].color
+                rejected = conversation.get("excluded_colors", [])
+                result.excluded_colors = [*rejected, *(c for c in result.excluded_colors if c not in rejected)]
             elif rules.wants_light_colors(state["message"]):
                 scoped_colors.pop(focus, None)
                 result.context.color = conversation["context"].color
@@ -163,7 +173,17 @@ class TurnGraph:
             update["missing"] = self.missing_slots(result.context, result.wants_shirt, result.wanted)
         return update
 
-    def selection(self, state: TurnState, context) -> tuple[Optional[str], dict]:
+    def selection(self, state: TurnState, understanding: Understanding) -> tuple[Optional[str], dict]:
+        """The garment in focus and the products the user fixed, among those offered last turn.
+
+        The user chooses with a SKU next to a choice verb ("me quedo con SAC-0451"), with an
+        option number ("elijo la opción 2") or by naming the garment in a clause that chooses
+        ("vamos con el saco mezcla lino negro"; ``rules.choice_clauses``). A clause that rejects,
+        asks for another or asks a question chooses nothing, not even a SKU it names
+        (``rules.declining_clauses``). A jacket in a rejected color is never fixed by naming the
+        garment, and one fixed in an earlier turn is released when its color is rejected.
+        """
+        context = understanding.context
         conversation = state["conversation"]
         message = state["message"]
         text = rules.plain(message)
@@ -175,34 +195,42 @@ class TurnGraph:
             locked.pop(explicit_focus, None)
         previous = conversation.get("last_options") or conversation.get("details", {}).get("options", [])
         products = {}
-        for sku in {item["id"] for combo in previous for item in combo}:
+        for sku in {item["id"] for combo in previous for item in combo} | set(locked.values()):
             try:
                 products[sku] = self.a.stock_db.product(sku)
             except UnknownProductError:
                 continue
-        selects = re.search(r"\b(?:me quedo|elijo|prefiero|vamos con|quiero (?:el|la|los)|conserva|mantene|deja)\b", text)
-        choices = re.findall(r"\b[A-Z]{2,}-\d+\b", message.upper()) if selects or message.strip().upper() in products else []
+        selects = re.search(rules.CHOICE, text)
+        declined = set(re.findall(SKU, " ".join(rules.declining_clauses(message)).upper()))
+        choices = []
+        if selects or message.strip().upper() in products:
+            choices = [sku for sku in re.findall(SKU, message.upper()) if sku not in declined]
         numbered = re.search(r"\b(?:me gusta|me quedo con|elijo|prefiero|quiero|vamos con)\s+(?:la\s+)?opcion\s+([1-9])\b", text)
         if not choices and numbered:
             index = int(numbered[1]) - 1
             if index < len(previous):
                 choices = [item["id"] for item in previous[index]]
-        if not choices and selects:
-            for garment, noun in rules.GARMENT_NOUNS:
-                if garment == explicit_focus or not re.search(noun, text):
-                    continue
-                candidates = [sku for sku in products if products[sku]["type"] == garment]
-                named = [sku for sku in candidates if rules.plain(products[sku]["name"]) in text]
-                if len(named) == 1:
-                    choices.extend(named)
-                    continue
-                color = context.color if garment == next(iter(requested_types(context)), None) else None
-                if color:
-                    candidates = [sku for sku in candidates if products[sku]["color_name"] == color]
-                if not candidates:
-                    continue
-                if len(candidates) == 1:
-                    choices.extend(candidates)
+        primary = next(iter(requested_types(context)), None)
+        rejected = [sku for sku in products
+                    if products[sku]["type"] == primary and products[sku]["color_name"] in understanding.excluded_colors]
+        locked = {garment: sku for garment, sku in locked.items() if sku not in rejected}
+        if not choices:
+            for clause in rules.choice_clauses(message):
+                for garment, noun in rules.GARMENT_NOUNS:
+                    if garment == explicit_focus or not re.search(noun, clause):
+                        continue
+                    candidates = [sku for sku in products if products[sku]["type"] == garment and sku not in rejected]
+                    named = [sku for sku in candidates if rules.plain(products[sku]["name"]) in clause]
+                    if len(named) == 1:
+                        choices.extend(named)
+                        continue
+                    color = context.color if garment == primary else None
+                    if color:
+                        candidates = [sku for sku in candidates if products[sku]["color_name"] == color]
+                    if not candidates:
+                        continue
+                    if len(candidates) == 1:
+                        choices.extend(candidates)
         for sku in choices:
             if sku in products:
                 garment = products[sku]["type"]

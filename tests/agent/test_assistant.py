@@ -178,6 +178,21 @@ class AssistantTest(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertNotEqual(self.seed.products[third]["color_name"], "verde")
 
+    def test_rejecting_a_color_and_asking_for_another_fixes_no_jacket(self):
+        scenario = next(s for s in SCENARIOS if s["id"] == "change")
+        state, turns = self.converse(self.offline, scenario)
+        self.assertFalse([t.response for t in turns if t.response.startswith("Mantengo tu selección")])
+        self.assertEqual(state["locked_products"], {})
+        self.assertEqual([p.id for p in turns[-1].recommendation.products], ["SAC-0451", "CAM-1150"])
+
+    def test_rejecting_the_only_jacket_shown_recommends_another_color(self):
+        state = self.offline.new_state(None)
+        state, _ = self.offline.run_turn(state, "Casamiento de noche en enero. Busco un saco talle 50, hasta $190.000.")
+        rejected = self.seed.products[state["last_options"][0][0]["id"]]["color_name"]
+        state, turn = self.offline.run_turn(state, f"Prefiero que el saco no sea {rejected}, puedo subir a $250.000")
+        self.assertEqual(turn.decision, "recommend")
+        self.assertNotEqual(self.seed.products[turn.recommendation.products[0].id]["color_name"], rejected)
+
     def test_an_optional_shirt_is_left_out_when_it_does_not_fit(self):
         scenario = next(s for s in SCENARIOS if s["id"] == "optional_shirt")
         _, turns = self.converse(self.offline, scenario)

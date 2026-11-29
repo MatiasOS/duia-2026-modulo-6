@@ -282,10 +282,16 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertTrue(second.wants_shirt)
                 self.assertEqual(requested_types(second.context), ["jacket", "shirt"])
 
-    def test_dropping_the_shirt_beats_its_size_in_one_message(self):
-        result = understand("Casamiento de noche, saco 50. Talle M, mejor sin camisa", RequestContext(), {}, "", False)
-        self.assertEqual(result.context.sizes, {"jacket": 50})
-        self.assertFalse(result.wants_shirt)
+    def test_rejecting_one_shirt_while_sizing_another_keeps_the_shirt(self):
+        first = understand("Casamiento de noche en enero, saco talle 50 y camisa M, hasta $300.000",
+                           RequestContext(), {}, "", False)
+        for message in ("No quiero la camisa celeste, mostrame una camisa M blanca",
+                        "Sin camisa celeste, una camisa M blanca"):
+            with self.subTest(message=message):
+                second = follow(first, message)
+                self.assertEqual(second.context.sizes, {"jacket": 50, "shirt": "M"})
+                self.assertTrue(second.wants_shirt)
+                self.assertEqual(requested_types(second.context), ["jacket", "shirt"])
 
 
 class EventAcrossTurnsTest(unittest.TestCase):

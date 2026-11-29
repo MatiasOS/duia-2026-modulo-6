@@ -345,7 +345,9 @@ def apply(
     rejecting the current color clears it. A garment is to buy when asked for or given a size, and
     then stops being the user's; one the same message says is theirs stays theirs. A shirt the user
     has needs a shirt size to become one to buy: the rules read any mention of a shirt as a wish
-    ("¿qué saco va con la camisa blanca?").
+    ("¿qué saco va con la camisa blanca?"). A shirt size also outweighs a drop in the same message,
+    since the rules read rejecting one shirt as dropping it ("no quiero la camisa celeste, una
+    camisa M blanca").
     """
     context = RequestContext(
         event=previous.event,
@@ -404,6 +406,8 @@ def apply(
     if reading.optional_shirt is not None:
         optional_shirt = reading.optional_shirt
     shirt_wish = reading.wants_shirt
+    if "shirt" in reading.sizes and shirt_wish is False:
+        shirt_wish = None
     if "shirt" in context.own_garments and "shirt" not in reading.sizes:
         shirt_wish = False
     wishes = {**reading.wants, **({} if shirt_wish is None else {"shirt": shirt_wish})}

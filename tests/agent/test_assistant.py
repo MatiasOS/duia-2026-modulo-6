@@ -40,6 +40,7 @@ from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError
 from src.infra.manifest import StorageMismatchError
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
+from src.rag.retriever import SHEETS_PER_GARMENT
 from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
 
@@ -146,6 +147,36 @@ class AssistantTest(unittest.TestCase):
                 checks = check_conformance(scenario["messages"], CaseTrace(scenario["id"], turns), self.seed)
                 failed = {name: c["detail"] for name, c in checks.items() if not c["passed"]}
                 self.assertEqual(failed, {})
+
+    def assert_scored_against_the_query(self, turn):
+        """Every source carries its similarity to ``retrieval_query`` (CONTRACT.md, ``Context.score``), once."""
+        search = self.offline.retriever.search
+        expected = {c.id: c.score for kind in ("sheet", "guide") for c in search(turn.retrieval_query, 100, kind=kind)}
+        for source in turn.retrieved_contexts:
+            with self.subTest(id=source.id):
+                self.assertEqual(source.score, expected[source.id])
+        ids = [c.id for c in turn.retrieved_contexts]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_a_pinned_product_the_query_missed_carries_its_similarity_to_the_query(self):
+        """A jacket chosen earlier that the new query no longer brings still enters, scored against that query."""
+        state = self.offline.new_state(None)
+        state, _ = self.offline.run_turn(state, "Casamiento de noche, quiero un saco talle 50")
+        jacket = state["details"]["options"][0][0]["id"]
+        state, _ = self.offline.run_turn(state, f"Me quedo con el {jacket}")
+        state, turn = self.offline.run_turn(state, "Ahora quiero también una camisa talle M")
+        self.assertEqual(state["locked_products"].get("jacket"), jacket)
+        closest = self.offline.retriever.search(turn.retrieval_query, SHEETS_PER_GARMENT, kind="sheet",
+                                                product_type="jacket")
+        self.assertNotIn(jacket, [c.id for c in closest])
+        self.assertIn(jacket, [c.id for c in turn.retrieved_contexts])
+        self.assert_scored_against_the_query(turn)
+
+    def test_a_cocktail_guide_carries_its_similarity_to_the_query(self):
+        """The cóctel guide enters through the event search and the lexical backup (``rules.OCCASION_PHRASE``)."""
+        _, turn = self.offline.run_turn(self.offline.new_state(None), "Es para un cóctel after office, saco talle 50")
+        self.assertIn("GUIA-15", [c.id for c in turn.retrieved_contexts])
+        self.assert_scored_against_the_query(turn)
 
     def test_a_recommendation_separates_own_garments_and_shows_ids_sizes_and_prices(self):
         _, turns = self.converse(self.offline, SCENARIOS[0])

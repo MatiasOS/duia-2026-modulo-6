@@ -277,6 +277,10 @@ class TurnGraph:
         A garment the user wants to buy that the catalog has no product of is not covered
         either. ``no_evidence`` takes precedence over ``clarify`` (ADR-0005), so its size is
         never asked.
+
+        A product the user fixed that the query did not bring, and the guide of the lexical
+        backup, enter scored against the turn's query, like every other source
+        (docs/CONTRACT.md, ``Context.score``).
         """
         understanding = state["understanding"]
         context = understanding.context
@@ -288,8 +292,9 @@ class TurnGraph:
         existing = {sheet.id for sheet in retrieval.sheets}
         for garment, sku in state["details"]["locked_products"].items():
             if sku not in existing:
-                matching = self.a.retriever.search(sku, 10000, kind="sheet", product_type=garment)
-                retrieval.sheets.extend(sheet for sheet in matching if sheet.id == sku)
+                sheet = self.a.retriever.find(retrieval.query, sku, "sheet", product_type=garment)
+                if sheet is not None:
+                    retrieval.sheets.append(sheet)
         occasion = rules.occasion_of(understanding.event_text) if context.event == "other" else None
         if not retrieval.has_evidence and occasion in rules.OCCASION_PHRASE:
             pattern = dict(rules.OCCASION_PATTERNS)[occasion]
@@ -299,7 +304,9 @@ class TurnGraph:
                 retrieval.has_evidence = True
                 retrieval.facet_guides["event"] = named[0]
                 if named[0].id not in {g.id for g in retrieval.guides}:
-                    retrieval.guides.append(named[0])
+                    guide = self.a.retriever.find(retrieval.query, named[0].id, "guide")
+                    if guide is not None:
+                        retrieval.guides.append(guide)
         turn = state["turn"]
         turn.retrieval_query = retrieval.query
         turn.retrieved_contexts = retrieval.contexts

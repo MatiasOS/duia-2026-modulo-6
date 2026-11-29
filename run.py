@@ -98,8 +98,9 @@ def stop(processes: list[subprocess.Popen]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Start the storage, the API and the page; return the exit code.
 
-    The full installation catalog (data/full/) is the default, each dataset with its own
-    generated storage; ``--seed`` uses the benchmark seed (data/).
+    The full installation catalog (data/full/) is the default; ``--seed`` uses the benchmark
+    seed (data/). Only ``DATA_DIR`` is set: the storage follows it (``src/infra/config.py``),
+    so each dataset runs on its own generated storage.
     """
     parser = argparse.ArgumentParser(description="Start the outfit assistant: API (agent + RAG) and page.")
     parser.add_argument("--api-port", type=int, default=int(os.environ.get("API_PORT", 8000)))
@@ -118,12 +119,7 @@ def main(argv: list[str] | None = None) -> int:
               "Set ADMIN_PASSWORD in .env, or leave --host at 127.0.0.1.", file=sys.stderr)
         return 2
 
-    if args.seed:
-        os.environ.setdefault("DATA_DIR", "data")
-        os.environ.setdefault("STORAGE_DIR", "storage")
-    else:
-        os.environ.setdefault("DATA_DIR", "data/full")
-        os.environ.setdefault("STORAGE_DIR", "storage/full")
+    os.environ.setdefault("DATA_DIR", "data" if args.seed else "data/full")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     if args.offline:

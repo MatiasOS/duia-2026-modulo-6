@@ -15,9 +15,10 @@ from typing import NamedTuple, Optional
 from unittest import mock
 
 import run
+from src.infra import config
 
-LAUNCH_VARIABLES = ("ADMIN_PASSWORD", "API_PORT", "UI_PORT")
-"""Variables each test sets itself: the shell's values would move the ports or the password check."""
+LAUNCH_VARIABLES = ("ADMIN_PASSWORD", "API_PORT", "UI_PORT", "DATA_DIR", "STORAGE_DIR")
+"""Variables each test sets itself: the shell's values would move the ports, the password check or the dataset."""
 
 
 class Launch(NamedTuple):
@@ -63,6 +64,15 @@ class RunMainTest(unittest.TestCase):
             code = run.main(list(argv))
         started = {call.args[0][2]: (call.args[0], call.kwargs["env"]) for call in popen.call_args_list}
         return Launch(code, started.get("uvicorn"), started.get("streamlit"), wait, build, stderr.getvalue())
+
+    def test_each_dataset_runs_on_its_own_storage(self):
+        """The API process resolves the storage of the dataset it runs: an exported DATA_DIR=data no longer gets storage/full."""
+        for argv, environ, storage in (((), {}, "storage/full"), (("--seed",), {}, "storage"),
+                                       ((), {"DATA_DIR": "data"}, "storage")):
+            with self.subTest(argv=argv, environ=environ):
+                launch = self.launch(*argv, environ=environ)
+                with mock.patch.dict(os.environ, launch.api[1], clear=True), mock.patch.object(config, "_load_dotenv"):
+                    self.assertEqual(config.load_settings().storage_dir, config.ROOT / storage)
 
     def test_listens_on_localhost_by_default(self):
         launch = self.launch()

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import hashlib
 import json
 import os
 import threading
@@ -160,6 +161,30 @@ def apply(settings: dict) -> None:
     ranking.NEGOTIABILITY = tuple(rk["negotiability"])
     ranking.OPTIONS_COUNT = int(settings["recommendations"]["count"])
     rules.configure(settings["rules"])
+
+
+def altered_sections(settings: dict) -> list[str]:
+    """The sections of ``settings`` whose value differs from the code's, in ``SECTIONS`` order.
+
+    Unlike ``SettingsStore.changed_sections`` (what the file holds), a section saved
+    untouched from the page does not count: it runs the code's values.
+    """
+    base = defaults()
+    return [section for section in SECTIONS if settings[section] != base[section]]
+
+
+def prompt_hash(settings: dict) -> str:
+    """A short fingerprint of the two prompts in ``settings``: the same prompts give the same hash on every start."""
+    prompts = settings["prompts"]
+    text = prompts["answer_system"] + "\0" + prompts["extraction"]
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def prompt_version(settings: dict) -> str:
+    """``PROMPT_VERSION`` while the prompts are the ones written in the code; with ``+custom`` once the page replaced one."""
+    if settings["prompts"] == defaults()["prompts"]:
+        return prompt.PROMPT_VERSION
+    return f"{prompt.PROMPT_VERSION}+custom"
 
 
 class SettingsStore:

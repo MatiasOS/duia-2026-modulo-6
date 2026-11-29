@@ -80,6 +80,13 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(self.store.path.exists())
         self.assertEqual(self.store.changed_sections(), [])
 
+    def test_only_values_that_differ_from_the_code_count_as_altered(self):
+        """A section saved untouched is still listed as saved, but it does not alter a run."""
+        self.store.update("replies", admin_settings.defaults()["replies"])
+        self.store.update("llm", {"temperature": 0.4})
+        self.assertEqual(admin_settings.altered_sections(self.store.effective()), ["llm"])
+        self.assertEqual(self.store.changed_sections(), ["llm", "replies"])
+
     def test_rules_learn_catalog_colors_and_admin_words(self):
         vocabulary = self.store.effective()["rules"]
         vocabulary["color_words"]["bordeaux"] = "bordó"

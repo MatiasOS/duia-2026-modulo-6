@@ -530,6 +530,78 @@ class AdminLLMModeTest(unittest.TestCase):
 
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class DescribeTest(unittest.TestCase):
+    """What ``describe()`` records about the prompts and the admin settings a run used."""
+
+    def setUp(self):
+        """The folder's cleanup is registered first, so it runs last: after every assistant has closed its files."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        self.settings = offline_storage(Path(tmp.name))
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
+
+    def start(self):
+        from src.agent import OutfitAssistant
+
+        assistant = OutfitAssistant(settings=self.settings, mode="off")
+        self.addCleanup(assistant.close)
+        return assistant
+
+    def running_with_prompts(self, **prompts) -> dict:
+        """``describe()`` after saving ``prompts`` from the admin page and reloading."""
+        assistant = self.start()
+        assistant.admin.update("prompts", prompts)
+        assistant.reload()
+        return assistant.describe()
+
+    def repo_hash(self) -> str:
+        assistant = self.start()
+        running = assistant.describe()
+        assistant.close()
+        return running["prompt_hash"]
+
+    def test_the_repo_prompts_give_the_same_hash_on_every_start(self):
+        first = self.start()
+        running = first.describe()
+        first.close()
+        again = self.start().describe()
+        self.assertRegex(running["prompt_hash"], r"^[0-9a-f]{12}$")
+        self.assertEqual(again["prompt_hash"], running["prompt_hash"])
+        self.assertEqual(running["prompt_version"], "rag-v1")
+        self.assertEqual(running["admin_overrides"], [])
+
+    def test_a_different_answer_prompt_changes_the_hash_and_the_version(self):
+        repo = self.repo_hash()
+        running = self.running_with_prompts(answer_system="Answer in one word.")
+        self.assertNotEqual(running["prompt_hash"], repo)
+        self.assertEqual(running["prompt_version"], "rag-v1+custom")
+        self.assertEqual(running["admin_overrides"], ["prompts"])
+
+    def test_a_different_extraction_prompt_changes_the_hash(self):
+        repo = self.repo_hash()
+        answer = self.running_with_prompts(answer_system="Answer in one word.")["prompt_hash"]
+        extraction = admin_settings.defaults()["prompts"]["extraction"] + "\nBe terse."
+        running = self.running_with_prompts(answer_system=admin_settings.defaults()["prompts"]["answer_system"],
+                                            extraction=extraction)
+        self.assertNotIn(running["prompt_hash"], {repo, answer})
+        self.assertEqual(running["prompt_version"], "rag-v1+custom")
+
+    def test_saving_the_prompts_untouched_does_not_mark_the_run(self):
+        repo = self.repo_hash()
+        assistant = self.start()
+        assistant.admin.update("prompts", admin_settings.defaults()["prompts"])
+        assistant.reload()
+        running = assistant.describe()
+        self.assertEqual(running["prompt_hash"], repo)
+        self.assertEqual(running["prompt_version"], "rag-v1")
+        self.assertEqual(running["admin_overrides"], [])
+        self.assertEqual(assistant.admin.changed_sections(), ["prompts"])
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
 class GroqUnreachableTest(unittest.TestCase):
     """A GROQ_API_KEY that cannot be used at startup: auto runs offline and says why; on still refuses to start."""
 

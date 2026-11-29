@@ -42,7 +42,6 @@ from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import StockDB
 from src.rag.config import load_llm_settings, read_api_key
 from src.rag.generator import Generator, build_llm
-from src.rag.prompt import PROMPT_VERSION
 from src.rag.retriever import Retriever
 
 LLM_MODES = ("auto", "on", "off")
@@ -183,7 +182,15 @@ class OutfitAssistant:
             self.load(strict_llm=strict_llm)
 
     def describe(self) -> dict:
-        """How the assistant is running: shown by the API, the page and recorded with the benchmark."""
+        """How the assistant is running: shown by the API, the page and recorded with the benchmark.
+
+        The prompts and the admin overrides come from the settings the last ``load()`` applied:
+        ``prompt_hash`` tells two prompt texts apart, ``prompt_version`` says whether the page
+        replaced the code's prompts, and ``admin_overrides`` lists only the sections whose value
+        differs from the code's.
+        """
+        from src.admin import settings as admin_settings
+
         return {
             "llm": "groq" if self.llm is not None else "offline",
             "llm_mode": self.mode,
@@ -191,9 +198,10 @@ class OutfitAssistant:
             "agent_model": self.llm_settings.model,
             "temperature": self.llm_settings.temperature,
             "max_tokens": self.llm_settings.max_tokens,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": admin_settings.prompt_version(self.effective),
+            "prompt_hash": admin_settings.prompt_hash(self.effective),
             "embedding_model": self.settings.embedding_model,
-            "admin_overrides": self.admin.changed_sections(),
+            "admin_overrides": admin_settings.altered_sections(self.effective),
         }
 
     def new_state(self, user_id: Optional[str] = None) -> dict:

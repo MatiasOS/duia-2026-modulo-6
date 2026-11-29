@@ -37,6 +37,7 @@ from typing import Any, Optional
 from eval.contract import RequestContext, Turn
 from src.agent.graph import TurnGraph
 from src.agent.understanding import LLMReader
+from src.infra import build, manifest
 from src.infra.config import Settings, load_settings
 from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import StockDB
@@ -62,9 +63,11 @@ def _read_json(path) -> dict:
 
 class OutfitAssistant:
     def __init__(self, settings: Optional[Settings] = None, llm: Any = None, mode: Optional[str] = None) -> None:
-        """Open the storage; refuse to start on an index that is missing, empty or built with another model.
+        """Open the storage; refuse to start on an index that is missing, empty or built with another model,
+        or on a storage built from other data than ``DATA_DIR`` (``StorageMismatchError``, from its manifest).
 
-        The error names the fix: ``python -m src.infra.build``.
+        The error names the fix: ``python -m src.infra.build``. The assistant never rebuilds by itself:
+        a reader that wrote the storage would hide which data it was built from.
         """
         from src.admin.settings import SettingsStore
 
@@ -78,6 +81,7 @@ class OutfitAssistant:
         self._llm_key = None
         try:
             self.retriever.index.count()
+            manifest.check(self.settings)
             self.load()
         except Exception:
             self.close()
@@ -165,19 +169,16 @@ class OutfitAssistant:
         previous one. The error reaches the caller, and the base and the index may then hold
         different catalogs; a caller that needs them to agree with ``data/`` rebuilds again
         (the admin API does, after putting ``data/`` back).
+
+        Each part is recorded in the storage manifest once it is built, so the next start accepts
+        a rebuild that finished and names the part that did not.
         """
         with self._lock:
             if rebuild:
-                from src.infra import seed_data
-                from src.infra.corpus_index import documents_from_seed
-                from src.infra.stock_db import build_stock_db
-
-                products = seed_data.load_products(self.settings.data_dir)
-                guides = seed_data.load_guides(self.settings.data_dir)
                 self.stock_db.close()
                 try:
-                    build_stock_db(self.settings.stock_db_path, products)
-                    self.retriever.index.rebuild(documents_from_seed(products, guides))
+                    build.build_stock(self.settings)
+                    build.build_index(self.settings, self.retriever.index)
                 finally:
                     self.stock_db = StockDB(self.settings.stock_db_path)
             self.load(strict_llm=strict_llm)

@@ -1,9 +1,11 @@
 """Conformance checks: does a trace honor the contract and the seed?
 
 These need no ground truth. They verify the invariants of docs/CONTRACT.md on
-any trace: one turn per message, closed vocabularies, canonical stages, and
-that every recommended product is real and was verified through the stock
-tool (AGENTS.md hard rule 4).
+any trace whose fields have the contract's types: one turn per message, closed
+vocabularies, canonical stages, and that every recommended product is real and
+was verified through the stock tool (AGENTS.md hard rule 4). A value of another
+type makes a rule raise; the benchmark records that repetition as a malformed
+trace.
 """
 from __future__ import annotations
 

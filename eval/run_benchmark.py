@@ -49,15 +49,27 @@ def load_cases(path: Path = CASES) -> list[dict]:
 
 
 def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
-    """One trace per case and repetition. A crash is recorded, never raised."""
+    """One trace per case and repetition.
+
+    A crash of the assistant is recorded as that repetition's error, and a trace
+    that cannot be serialized as a malformed trace. Neither is raised.
+    """
     runs = []
     for repetition in range(1, repetitions + 1):
         for case in cases:
             record = {"case_id": case["id"], "repetition": repetition, "trace": None, "error": None}
             try:
-                record["trace"] = harness.run_case(assistant, case).to_dict()
+                trace = harness.run_case(assistant, case)
             except Exception as e:
                 record["error"] = f"{type(e).__name__}: {e}"
+            else:
+                try:
+                    data = trace.to_dict()
+                    json.dumps(data, ensure_ascii=False).encode("utf-8")
+                except Exception as e:
+                    record["error"] = _malformed(e)
+                else:
+                    record["trace"] = data
             runs.append(record)
     return runs
 
@@ -71,19 +83,39 @@ def _observed(trace: CaseTrace) -> dict:
     }
 
 
-def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> list[dict]:
-    """Per case: the checks of every repetition plus the metrics of the first one."""
-    results = []
+def _malformed(error: Exception) -> str:
+    """The ``error`` of a repetition whose trace could not be serialized, parsed, checked or measured."""
+    return f"malformed trace: {type(error).__name__}: {error}"
+
+
+def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> tuple[list[dict], list[CaseTrace]]:
+    """Per case: the checks of every repetition plus the metrics of the first well-formed one.
+
+    A trace that cannot be parsed, checked or measured fails its repetition as a
+    malformed trace and stays out of the metrics, so one broken field never stops
+    the run. Returns the results and the traces that were evaluated.
+    """
+    results, accepted = [], []
     for case in cases:
-        repetitions, first = [], None
+        repetitions, first, retrieval, ranking = [], None, None, None
         for record in (r for r in runs if r["case_id"] == case["id"]):
             evaluated = {"repetition": record["repetition"], "error": record["error"], "conformance": {}, "checks": {}}
             if record["trace"] is not None and record["trace"]["turns"]:
-                trace = CaseTrace.from_dict(record["trace"])
-                first = first or trace
-                evaluated["conformance"] = check_conformance(case["input"]["messages"], trace, seed)
-                evaluated["checks"] = deterministic.check_case(case, trace, seed)
-                evaluated["passed"] = all(hard_checks_pass(evaluated[group]) for group in CHECK_GROUPS)
+                try:
+                    trace = CaseTrace.from_dict(record["trace"])
+                    conformance = check_conformance(case["input"]["messages"], trace, seed)
+                    checks = deterministic.check_case(case, trace, seed)
+                    trace_retrieval = deterministic.retrieval_metrics(case, trace)
+                    trace_ranking = deterministic.ranking_metrics(case, trace, seed)
+                except Exception as e:
+                    evaluated["error"] = _malformed(e)
+                    evaluated["passed"] = False
+                else:
+                    evaluated["conformance"], evaluated["checks"] = conformance, checks
+                    evaluated["passed"] = all(hard_checks_pass(evaluated[group]) for group in CHECK_GROUPS)
+                    accepted.append(trace)
+                    if first is None:
+                        first, retrieval, ranking = trace, trace_retrieval, trace_ranking
             else:
                 evaluated["error"] = record["error"] or "the trace has no turns"
                 evaluated["passed"] = False
@@ -98,10 +130,10 @@ def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> list[dict]:
             "repetitions": repetitions,
             "passed_repetitions": sum(r["passed"] for r in repetitions),
             "passed": all(r["passed"] for r in repetitions),
-            "retrieval": deterministic.retrieval_metrics(case, first) if first else None,
-            "ranking": deterministic.ranking_metrics(case, first, seed) if first else None,
+            "retrieval": retrieval,
+            "ranking": ranking,
         })
-    return results
+    return results, accepted
 
 
 def _commit() -> str | None:
@@ -114,11 +146,14 @@ def _commit() -> str | None:
     return out.stdout.strip() or None
 
 
-def summarize(cases: list[dict], runs: list[dict], results: list[dict], seed: Seed, args, run_id: str) -> dict:
-    traces = [CaseTrace.from_dict(r["trace"]) for r in runs if r["trace"] is not None]
+def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], seed: Seed, args, run_id: str) -> dict:
     ranked = [r["ranking"] for r in results if r["ranking"]]
     budgets = sorted({c["context"]["budget"] for c in cases if c["context"]["budget"]})
-    usages = [t.usage for trace in traces for t in trace.turns if t.usage]
+    usages = [
+        {key: value for key, value in t.usage.items() if isinstance(value, (int, float))}
+        for trace in traces
+        for t in trace.turns
+    ]
     return {
         "run_id": run_id,
         "date": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -139,7 +174,7 @@ def summarize(cases: list[dict], runs: list[dict], results: list[dict], seed: Se
         },
         "usage": {
             key: sum(u.get(key, 0) for u in usages)
-            for key in sorted({k for u in usages for k in u if isinstance(u[k], (int, float))})
+            for key in sorted({k for u in usages for k in u})
         },
         "fairness_by_size": {
             "budgets": budgets,
@@ -272,7 +307,7 @@ def render_report(summary: dict, results: list[dict]) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     for r in results:
-        decisions = " → ".join(r["observed"]["decisions"]) if r["observed"] else "—"
+        decisions = " → ".join(map(str, r["observed"]["decisions"])) if r["observed"] else "—"
         lines.append(
             f"| `{r['id']}` | {r['type']} | {decisions} | {r['passed_repetitions']}/{len(r['repetitions'])} | "
             f"{'PASSED' if r['passed'] else 'FAILED'} |"
@@ -334,8 +369,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     runs = json.loads(traces_path.read_text(encoding="utf-8"))
 
-    results = evaluate(cases, runs, seed)
-    summary = summarize(cases, runs, results, seed, args, run_id)
+    results, traces = evaluate(cases, runs, seed)
+    summary = summarize(cases, traces, results, seed, args, run_id)
     (output / "results.json").write_text(
         json.dumps({"summary": summary, "cases": results}, ensure_ascii=False, indent=2), encoding="utf-8"
     )

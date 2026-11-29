@@ -498,8 +498,10 @@ def understand(
     """The stage: read the message with both readers, validate, merge and accumulate.
 
     An undated wedding that older conversations stored as a generic event is asked about again.
-    A short answer to the last question fills only what the message did not state. A failed LLM
-    call never breaks the turn: the rules still answer.
+    A short answer to the last question fills only what the message did not state. A jacket size
+    the model reads while the user is sizing another garment, in a message that does not name the
+    jacket, is dropped: the number is that garment's ("46" after "¿qué talle de pantalón?"). A
+    failed LLM call never breaks the turn: the rules still answer.
     """
     if previous.event == "other":
         event = rules.Reading()

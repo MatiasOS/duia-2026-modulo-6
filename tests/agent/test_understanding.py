@@ -453,6 +453,12 @@ class LLMEchoTest(unittest.TestCase):
         u = understand("Que no sea azul", previous, {}, "", False, llm_reader=FixedReader(color="azul"))
         self.assertEqual((u.context.color, u.excluded_colors), (None, ["azul"]))
 
+    def test_a_size_answering_another_garment_is_not_the_jackets(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50})
+        u = understand("46", previous, {}, "", False, llm_reader=FixedReader(sizes={"jacket": 46}),
+                       pending=["trousers_size"], wanted={"trousers": True})
+        self.assertEqual(u.context.sizes, {"jacket": 50, "trousers": 46})
+
 
 class RateLimitError(Exception):
     """Named like the Groq SDK exception, with the status code the retry looks at."""

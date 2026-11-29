@@ -68,6 +68,24 @@ class RankingTest(unittest.TestCase):
         self.assertFalse(result.chosen)
         self.assertIn(result.blocked_by, violations(items[0], ctx))
 
+    def test_a_requested_garment_without_candidates_names_no_constraint(self):
+        ctx = RequestContext(event="night_wedding", season="summer", sizes={"shoes": 42})
+        result = rank([], ctx, None, {})
+        self.assertEqual(result.unavailable, ["shoes"])
+        self.assertIsNone(result.blocked_by)
+        self.assertEqual(result.chosen, [])
+
+    def test_a_missing_garment_is_the_reason_even_when_other_candidates_break_something(self):
+        ctx = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50, "shoes": 42})
+        result = rank([jacket("WINTER", 150000, season="winter")], ctx, None, {})
+        self.assertEqual(result.unavailable, ["shoes"])
+        self.assertIsNone(result.blocked_by)
+
+    def test_blocking_constraint_refuses_a_garment_without_candidates(self):
+        ctx = RequestContext(event="night_wedding", season="summer", sizes={"shoes": 42})
+        with self.assertRaises(ValueError):
+            blocking_constraint([], [], ctx)
+
 
 class PreferencesTest(unittest.TestCase):
     """What Codex's version handled and the unified one keeps: rejected colors, optional shirt, another option."""

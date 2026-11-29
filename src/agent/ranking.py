@@ -86,6 +86,8 @@ class RankingResult:
     """Another option was asked and there is none."""
     options: list[list[Item]] = field(default_factory=list)
     """``chosen`` first, then other viable combinations."""
+    unavailable: list[str] = field(default_factory=list)
+    """Requested garments without a single candidate: nothing to offer, and no constraint to blame."""
 
 
 @dataclass
@@ -213,6 +215,10 @@ def blocking_constraint(items: list[Item], order: list[str], ctx: RequestContext
     those, the most negotiable is named. When no single relaxation is enough, the
     most negotiable *pair* that works is named (the first one goes to ``blocked_by``).
     Otherwise the constraint the candidates break most often is named.
+
+    Every requested garment needs at least one candidate: with none, no constraint explains
+    the block, so naming one would be a made-up reason (``rank`` reports those garments as
+    ``unavailable`` instead). Raises ``ValueError`` when no candidate breaks any constraint.
     """
     def relaxed(constraints) -> list:
         return combinations(items, order, ctx, frozenset(constraints), excluded_colors, garments, scoped_colors)
@@ -230,7 +236,10 @@ def blocking_constraint(items: list[Item], order: list[str], ctx: RequestContext
     for item in items:
         for c in violations(item, ctx, excluded_colors=excluded_colors, scoped_colors=scoped_colors):
             counts[c] += 1
-    return max(CONSTRAINTS, key=lambda c: (counts[c], -NEGOTIABILITY.index(c))), [], []
+    broken = [c for c in CONSTRAINTS if counts[c]]
+    if not broken:
+        raise ValueError("every requested garment needs at least one candidate")
+    return max(broken, key=lambda c: (counts[c], -NEGOTIABILITY.index(c))), [], []
 
 
 def pick_options(combos: list, count: int, focus: Optional[str] = None) -> list[list[Item]]:
@@ -253,7 +262,9 @@ def rank(items: list[Item], ctx: RequestContext, user: Optional[dict], popularit
     """Score the candidates, order them three ways and pick the combinations to offer.
 
     When nothing is viable, the optional garments ("y si alcanza una camisa") are dropped
-    before giving up.
+    before giving up. A requested garment without any candidate (the catalog has none) is
+    reported in ``unavailable``: nothing is chosen and no constraint is named, because none
+    of them is the reason.
     """
     prefs = prefs or Preferences()
     excluded = tuple(prefs.excluded_colors)
@@ -269,6 +280,9 @@ def rank(items: list[Item], ctx: RequestContext, user: Optional[dict], popularit
         context=[c.id for c in sorted(semantic, key=lambda c: -(c.context_score or 0.0))],
         hybrid=[c.id for c in sorted(semantic, key=lambda c: (not c.viable, -(c.hybrid_score or 0.0)))],
     )
+    unavailable = [garment for garment in garments if not any(item.type == garment for item in items)]
+    if unavailable:
+        return RankingResult(candidates, rankings, unavailable=unavailable)
     viable = combinations(items, rankings.hybrid, ctx, excluded_colors=excluded, garments=garments,
                           scoped_colors=prefs.scoped_colors)
     dropped: list[str] = []

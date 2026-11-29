@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import functools
-from typing import Optional
+from typing import Callable, Optional
 
 from eval import harness
 from eval.contract import CaseTrace, Turn
@@ -53,5 +53,33 @@ class Crasher:
         raise RuntimeError("no connection to the LLM")
 
 
+class Corrupter:
+    """Wraps the mock and breaks every turn of the first conversation it serves after ``arm``.
+
+    It returns a malformed trace instead of raising, so the benchmark sees the
+    output of a half-written agent. Unarmed, it is the mock.
+    """
+
+    def __init__(self) -> None:
+        self._mock = MockAssistant(seed())
+        self._corrupt: Optional[Callable[[Turn], None]] = None
+        self._conversations = 0
+
+    def arm(self, corrupt: Callable[[Turn], None]) -> None:
+        self._corrupt = corrupt
+        self._conversations = 0
+
+    def new_state(self, user_id: Optional[str] = None) -> dict:
+        self._conversations += 1
+        return {"conversation": self._conversations, "mock": self._mock.new_state(user_id)}
+
+    def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        mock_state, turn = self._mock.run_turn(state["mock"], message)
+        if self._corrupt is not None and state["conversation"] == 1:
+            self._corrupt(turn)
+        return {**state, "mock": mock_state}, turn
+
+
 spy = Spy()
 crasher = Crasher()
+corrupter = Corrupter()

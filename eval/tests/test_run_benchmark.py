@@ -3,9 +3,11 @@ import io
 import json
 import tempfile
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 
 from eval import run_benchmark
+from eval.contract import Turn
 from eval.tests import doubles
 
 
@@ -16,6 +18,45 @@ def run(*arguments: str) -> tuple[int, Path, str]:
     with contextlib.redirect_stdout(console):
         code = run_benchmark.main(["--output", str(output), "--run-id", "test", *arguments])
     return code, output, console.getvalue()
+
+
+def null_response(turn: Turn) -> None:
+    turn.response = None
+
+
+def sku_as_list(turn: Turn) -> None:
+    for call in turn.tool_calls:
+        call.arguments["sku"] = [call.arguments["sku"]]
+
+
+def null_tool_result(turn: Turn) -> None:
+    for call in turn.tool_calls:
+        call.result = None
+
+
+def unknown_stage_key(turn: Turn) -> None:
+    turn.stages = [{**asdict(stage), "model": "x"} for stage in turn.stages]
+
+
+def null_stage_duration(turn: Turn) -> None:
+    for stage in turn.stages:
+        stage.duration_ms = None
+
+
+def null_semantic_ranking(turn: Turn) -> None:
+    if turn.rankings is not None:
+        turn.rankings.semantic = None
+
+
+MALFORMED = [
+    ("response=None", null_response, "AttributeError"),
+    ("sku is a list", sku_as_list, "TypeError"),
+    ("result=None", null_tool_result, "TypeError"),
+    ("unknown Stage key", unknown_stage_key, "TypeError"),
+    ("duration_ms=None", null_stage_duration, "TypeError"),
+    ("rankings.semantic=None", null_semantic_ranking, "TypeError"),
+]
+"""Each corruption is applied to every turn of the first case; the exception it raises downstream."""
 
 
 class Benchmark(unittest.TestCase):
@@ -50,6 +91,50 @@ class Benchmark(unittest.TestCase):
         self.assertIn("RuntimeError: no connection to the LLM", console)
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(len(results["cases"]), 5)
+
+    def test_a_malformed_trace_fails_the_case_not_the_run(self):
+        for name, corrupt, exception in MALFORMED:
+            with self.subTest(name):
+                doubles.corrupter.arm(corrupt)
+                code, output, console = run("--assistant", "eval.tests.doubles:corrupter")
+                self.assertEqual(code, 1)
+                self.assertIn("RESULT: 4/5 cases passed", console)
+                self.assertTrue((output / "traces.json").exists())
+                results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+                broken, *others = results["cases"]
+                self.assertEqual(broken["id"], "typical_case")
+                repetition = broken["repetitions"][0]
+                self.assertFalse(repetition["passed"])
+                self.assertTrue(repetition["error"].startswith(f"malformed trace: {exception}: "), repetition["error"])
+                self.assertIsNone(broken["observed"])
+                self.assertIsNone(broken["retrieval"])
+                self.assertIsNone(broken["ranking"])
+                self.assertTrue(all(c["passed"] for c in others))
+                remaining_turns = sum(len(c["input"]["messages"]) for c in others)
+                self.assertEqual(results["summary"]["latency"]["measured_turns"]["n"], remaining_turns)
+                report = (output / "report.md").read_text(encoding="utf-8")
+                self.assertIn(f"**Error:** {repetition['error']}", report)
+
+    def test_a_non_string_decision_fails_the_case_and_still_renders(self):
+        doubles.corrupter.arm(lambda turn: setattr(turn, "decision", None))
+        code, output, console = run("--assistant", "eval.tests.doubles:corrupter")
+        self.assertEqual(code, 1)
+        self.assertIn("RESULT: 4/5 cases passed", console)
+        broken = json.loads((output / "results.json").read_text(encoding="utf-8"))["cases"][0]
+        self.assertIsNone(broken["repetitions"][0]["error"])
+        self.assertFalse(broken["repetitions"][0]["conformance"]["decision"]["passed"])
+        self.assertIn("None → None → None", (output / "report.md").read_text(encoding="utf-8"))
+
+    def test_metrics_come_from_the_first_well_formed_repetition(self):
+        doubles.corrupter.arm(null_response)
+        code, output, _ = run("--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        self.assertEqual(code, 1)
+        results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+        broken = results["cases"][0]
+        self.assertEqual(broken["passed_repetitions"], 1)
+        self.assertIsNotNone(broken["observed"])
+        all_turns = sum(len(c["input"]["messages"]) for c in results["cases"])
+        self.assertEqual(results["summary"]["latency"]["measured_turns"]["n"], 2 * all_turns - 3)
 
     def test_each_case_runs_once_per_repetition(self):
         doubles.spy.user_ids.clear()

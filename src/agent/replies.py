@@ -45,12 +45,19 @@ QUESTION_BY_SLOT = {
 
 
 def describe_violation(constraint: str, item: Item, ctx: RequestContext) -> str:
+    """Why ``item`` breaks ``constraint``, as a clause of the reply.
+
+    A color breaks the request when it is not the one asked (``ctx.color``) or when the user
+    rejected it; without a color asked, it was rejected.
+    """
     if constraint == "size":
         return f"no hay stock en talle {ctx.sizes.get(item.type)}"
     if constraint == "budget":
         return f"cuesta {money(item.price)}, más que tu presupuesto"
     if constraint == "color":
-        return f"es {item.facts['color_name']}, no {ctx.color}"
+        if ctx.color:
+            return f"es {item.facts['color_name']}, no {ctx.color}"
+        return f"es {item.facts['color_name']}, un color que descartaste"
     if constraint == "occasion":
         return "no es apto para la ocasión"
     if constraint == "season":

@@ -25,12 +25,13 @@ try:
 except ImportError:  # pragma: no cover
     langgraph = None
 
-from eval.contract import CaseTrace
+from eval.contract import CaseTrace, RequestContext
 from eval.metrics.conformance import check_conformance
 from eval.seed import load
 from src.admin import settings as admin_settings
 from src.admin.settings import SettingsStore
 from src.agent import replies
+from src.agent.ranking import Item
 from src.api.scenarios import SCENARIOS
 from src.infra import seed_data
 from src.infra.config import ROOT, load_settings
@@ -401,6 +402,21 @@ class AssistantTest(unittest.TestCase):
 
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class RepliesTest(unittest.TestCase):
+    """The replies on their own: no storage, no model."""
+
+    def test_a_rejected_color_is_named_as_rejected_not_as_none(self):
+        item = Item(facts={"id": "SAC-0388", "type": "jacket", "name": "Saco azul", "color_name": "azul",
+                           "season": "summer", "fits_occasion": True}, size=50, stock=3, price=198500)
+        rejected = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50})
+        text = replies.describe_violation("color", item, rejected)
+        self.assertEqual(text, "es azul, un color que descartaste")
+        reply = replies.recommendation([item], rejected, {}, "Combina.", [], excluded=(item, ["color"]))
+        self.assertNotIn("None", reply)
+        asked = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, color="verde")
+        self.assertEqual(replies.describe_violation("color", item, asked), "es azul, no verde")
+
+
 class AdminLLMModeTest(unittest.TestCase):
     """The LLM mode saved from the admin page, with no GROQ_API_KEY: it can never stop the assistant from starting."""
 

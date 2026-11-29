@@ -1,0 +1,332 @@
+"""The chat page (src/ui/app.py) survives a failing API: a notice instead of a traceback, and the
+message the person typed stays on screen to resend.
+
+The page runs in memory with Streamlit's ``AppTest``. ``requests.request`` is replaced by
+``FakeApi``, which answers like the real API (``src/api/server.py``) and fails on purpose.
+"""
+import json
+import threading
+import time
+import unittest
+from dataclasses import asdict
+from http import HTTPStatus
+from unittest import mock
+from urllib.parse import urlsplit
+
+import requests
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from eval.contract import Turn
+from src.infra.config import ROOT
+
+PAGE = ROOT / "src" / "ui" / "app.py"
+MESSAGE = "Casamiento a la noche, talle 50"
+SCENARIO = {"id": "demo", "title": "Demo", "user_id": None, "messages": ["uno", "dos", "tres"]}
+SAVE_THEN_TIME_OUT = "save-then-time-out"
+"""A ``message_failures`` entry: the API saves the turn, but the page stops waiting first."""
+ERROR_BODIES = {
+    500: b"Internal Server Error",
+    404: {"detail": "unknown session 's1'"},
+    409: {"detail": "the conversation advanced in another tab; reload it"},
+    422: {"detail": [{"type": "missing", "loc": ["body", "message"], "msg": "Field required"}]},
+}
+"""What the API answers for each status: FastAPI's own 500 is plain text, the rest JSON."""
+
+
+def response(status: int, body) -> requests.Response:
+    reply = requests.Response()
+    reply.status_code = status
+    reply.reason = HTTPStatus(status).phrase
+    reply.url = "http://localhost:8000"
+    if isinstance(body, bytes):
+        reply._content = body
+        reply.headers["Content-Type"] = "text/plain; charset=utf-8"
+    else:
+        reply._content = json.dumps(body).encode()
+        reply.headers["Content-Type"] = "application/json"
+    return reply
+
+
+def record(turn_id: int, message: str) -> dict:
+    """A saved turn, as ``POST /sessions/{id}/messages`` returns it."""
+    turn = Turn(turn_id=turn_id, user_input=message, response=f"Respuesta a {message}",
+                decision="clarify", missing=["sizes"])
+    return {"turn": asdict(turn), "details": {}}
+
+
+class FakeApi:
+    """The API the page talks to, in memory: it saves turns like the real one and fails on purpose.
+
+    ``message_failures`` is consumed one entry per message received: ``None`` answers normally,
+    a status answers with ``ERROR_BODIES[status]``, an exception is raised and
+    ``SAVE_THEN_TIME_OUT`` saves the turn and then raises ``requests.ReadTimeout``.
+    """
+
+    def __init__(self):
+        self.saved: dict[str, list[dict]] = {}
+        self.posted: list[str] = []
+        self.message_failures: list = []
+        self.fail_new_session = False
+        self.fail_history = False
+        self.fail_health = False
+
+    def save(self, session_id: str, message: str) -> dict:
+        """Add a turn on the server side, as another tab would."""
+        turns = self.saved[session_id]
+        turns.append(record(len(turns) + 1, message))
+        return turns[-1]
+
+    def request(self, method: str, url: str, **kwargs) -> requests.Response:
+        path = urlsplit(url).path
+        parts = path.strip("/").split("/")
+        body = kwargs.get("json") or {}
+        if method == "GET" and path == "/health":
+            if self.fail_health:
+                raise requests.ConnectionError("connection refused")
+            return response(200, {"status": "ok", "llm": None, "embedding_model": "fake",
+                                  "assistant": {"name": "Asistente"}})
+        if method == "GET" and path in ("/users", "/sessions"):
+            return response(200, [])
+        if method == "GET" and path == "/scenarios":
+            return response(200, [SCENARIO])
+        if method == "POST" and path == "/sessions":
+            return self.new_session(body["user_id"])
+        if method == "GET" and len(parts) == 2:
+            return self.history(parts[1])
+        if method == "POST" and len(parts) == 3 and parts[2] == "messages":
+            return self.message(parts[1], body["message"])
+        raise AssertionError(f"unexpected request {method} {path}")
+
+    def new_session(self, user_id) -> requests.Response:
+        if self.fail_new_session:
+            return response(500, ERROR_BODIES[500])
+        session_id = f"s{len(self.saved) + 1}"
+        self.saved[session_id] = []
+        return response(201, {"session_id": session_id, "user_id": user_id})
+
+    def history(self, session_id: str) -> requests.Response:
+        if self.fail_history:
+            raise requests.ConnectionError("connection refused")
+        return response(200, {"session_id": session_id, "user_id": None, "context": {},
+                              "own_descriptions": {}, "turns": self.saved[session_id]})
+
+    def message(self, session_id: str, message: str) -> requests.Response:
+        self.posted.append(message)
+        failure = self.message_failures.pop(0) if self.message_failures else None
+        if isinstance(failure, int):
+            return response(failure, ERROR_BODIES[failure])
+        if isinstance(failure, Exception):
+            raise failure
+        saved = self.save(session_id, message)
+        if failure == SAVE_THEN_TIME_OUT:
+            raise requests.ReadTimeout("read timed out (read timeout=180)")
+        return response(200, saved)
+
+
+class PageClock:
+    """``time.time`` and ``time.sleep`` where the page's sleeps return at once and move its clock on.
+
+    The page waits up to two minutes for the API; this makes that wait free. Only the page's
+    thread is affected: AppTest's own thread keeps the real clock, which its run timeout uses.
+    """
+
+    def __init__(self):
+        self.test_thread = threading.current_thread()
+        self.skipped = 0.0
+        self.real_time, self.real_sleep = time.time, time.sleep
+
+    def time(self) -> float:
+        on_page = threading.current_thread() is not self.test_thread
+        return self.real_time() + (self.skipped if on_page else 0.0)
+
+    def sleep(self, seconds: float) -> None:
+        if threading.current_thread() is self.test_thread:
+            self.real_sleep(seconds)
+        else:
+            self.skipped += seconds
+
+
+def send(at: AppTest, text: str) -> AppTest:
+    return at.chat_input[0].set_value(text).run()
+
+
+def turns_shown(at: AppTest) -> list[str]:
+    """The person's messages in the conversation shown, in order."""
+    return [message.markdown[0].value for message in at.chat_message if message.name == "user"]
+
+
+def notices(at: AppTest) -> str:
+    return "\n".join(error.value for error in at.error)
+
+
+def shown(at: AppTest) -> str:
+    """Every text on the page."""
+    elements = [*at.markdown, *at.code, *at.error, *at.warning, *at.info, *at.caption]
+    return "\n".join(str(element.value) for element in elements)
+
+
+def button_keys(at: AppTest) -> list:
+    return [button.key for button in at.button]
+
+
+class ChatPageApiErrorsTest(unittest.TestCase):
+    def setUp(self):
+        st.cache_data.clear()
+        self.api = FakeApi()
+        self.enterContext(mock.patch("requests.request", side_effect=self.api.request))
+
+    def open_page(self) -> AppTest:
+        return AppTest.from_file(str(PAGE), default_timeout=10).run()
+
+    def test_an_http_error_shows_a_notice_instead_of_a_traceback(self):
+        for status, detail in ((500, "Internal Server Error"), (422, "Field required")):
+            with self.subTest(status=status):
+                self.api.message_failures = [status]
+                at = send(self.open_page(), MESSAGE)
+                self.assertFalse(at.exception)
+                self.assertIn(str(status), notices(at))
+                self.assertIn(detail, notices(at))
+                self.assertIn(MESSAGE, shown(at))
+                self.assertEqual(turns_shown(at), [])
+                self.assertIn("resend", button_keys(at))
+
+    def test_an_unreachable_api_shows_a_notice_and_keeps_the_message(self):
+        for error in (requests.ConnectionError("connection refused"), requests.ConnectTimeout("connect timeout")):
+            with self.subTest(error=type(error).__name__):
+                self.api.message_failures = [error]
+                at = send(self.open_page(), MESSAGE)
+                self.assertFalse(at.exception)
+                self.assertIn("No responde la API", notices(at))
+                self.assertIn(MESSAGE, shown(at))
+                self.assertIn("resend", button_keys(at))
+                self.assertNotIn("refresh", button_keys(at))
+
+    def test_resend_sends_the_kept_message_without_retyping(self):
+        self.api.message_failures = [500]
+        at = send(self.open_page(), MESSAGE)
+        self.assertIn("resend", button_keys(at))
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(self.api.posted, [MESSAGE, MESSAGE])
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(notices(at), "")
+
+    def test_a_failure_stays_with_its_conversation(self):
+        self.api.message_failures = [500]
+        at = send(self.open_page(), MESSAGE)
+        self.assertIn(MESSAGE, shown(at))
+        new_conversation = next(button for button in at.sidebar.button if "Nueva conversación" in button.label)
+        at = new_conversation.click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(notices(at), "")
+        self.assertNotIn(MESSAGE, shown(at))
+
+    def test_a_409_reloads_the_history_and_keeps_the_message(self):
+        at = send(self.open_page(), "primero")
+        self.api.save("s1", "desde otra pestaña")
+        self.api.message_failures = [409]
+        at = send(at, MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero", "desde otra pestaña"])
+        self.assertIn("otra pestaña", notices(at))
+        self.assertIn(MESSAGE, shown(at))
+
+    def test_a_404_starts_a_new_conversation_and_keeps_the_message(self):
+        self.api.message_failures = [404]
+        at = send(self.open_page(), MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertNotIn("chat", at.query_params)
+        self.assertIn("ya no existe", notices(at))
+        self.assertIn(MESSAGE, shown(at))
+        at = at.button(key="resend").click().run()
+        self.assertEqual([saved["turn"]["user_input"] for saved in self.api.saved["s2"]], [MESSAGE])
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(at.query_params["chat"], "s2")
+
+    def test_a_timeout_is_not_resent_and_refresh_shows_the_saved_turn(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertEqual(self.api.posted, [MESSAGE])
+        self.assertEqual(turns_shown(at), [])
+        self.assertIn("Actualizar", notices(at))
+        at = at.button(key="refresh").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(notices(at), "")
+        self.assertEqual(self.api.posted, [MESSAGE])
+
+    def test_refresh_before_the_turn_is_saved_keeps_the_message(self):
+        at = send(self.open_page(), "sí")
+        self.api.message_failures = [requests.ReadTimeout("read timed out (read timeout=180)")]
+        at = send(at, "sí")
+        at = at.button(key="refresh").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["sí"])
+        self.assertIn("Actualizar", notices(at))
+        self.assertIn("refresh", button_keys(at))
+
+    def test_an_api_down_past_the_health_cache_keeps_the_message(self):
+        clock = PageClock()
+        self.enterContext(mock.patch("time.time", clock.time))
+        self.enterContext(mock.patch("time.sleep", clock.sleep))
+        at = self.open_page()
+        self.api.fail_health = True
+        st.cache_data.clear()
+        at = send(at, MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertIn("No responde la API", notices(at))
+        self.assertIn(MESSAGE, shown(at))
+        self.assertEqual(self.api.posted, [])
+        self.api.fail_health = False
+        at = at.button(key="retry").click().run()
+        self.assertIn(MESSAGE, shown(at))
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(self.api.posted, [MESSAGE])
+
+    def test_refresh_with_the_api_still_down_keeps_the_message(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), MESSAGE)
+        self.assertIn("refresh", button_keys(at))
+        self.api.fail_history = True
+        at = at.button(key="refresh").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn(MESSAGE, shown(at))
+        self.assertIn("refresh", button_keys(at))
+
+    def test_a_turn_id_gap_reloads_the_whole_history(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), "primero")
+        at = send(at, "segundo")
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero", "segundo"])
+        self.assertEqual(notices(at), "")
+
+    def test_a_conversation_that_cannot_be_stored_keeps_the_message(self):
+        self.api.fail_new_session = True
+        at = send(self.open_page(), MESSAGE)
+        self.assertFalse(at.exception)
+        self.assertIn("500", "\n".join(error.value for error in at.main.error))
+        self.assertIn(MESSAGE, shown(at))
+        self.assertNotIn("refresh", button_keys(at))
+        self.api.fail_new_session = False
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual(at.query_params["chat"], "s1")
+
+    def test_a_prepared_entry_that_fails_midway_names_the_message(self):
+        self.api.message_failures = [None, 500]
+        at = self.open_page().button(key="scenario-demo").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(self.api.posted, ["uno", "dos"])
+        self.assertEqual(turns_shown(at), ["uno"])
+        self.assertIn("mensaje 2 de 3", notices(at))
+        self.assertIn("dos", shown(at))
+
+
+if __name__ == "__main__":
+    unittest.main()

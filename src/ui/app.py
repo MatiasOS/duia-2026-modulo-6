@@ -58,6 +58,33 @@ def api(method: str, path: str, **kwargs):
     return response.json() if response.content else None
 
 
+def timed_out(error: requests.RequestException) -> bool:
+    """The API took the request but did not answer in time, so the turn may still be running.
+
+    A ``ConnectTimeout`` is also a ``ConnectionError``: that request never reached the API.
+    """
+    return isinstance(error, requests.Timeout) and not isinstance(error, requests.ConnectionError)
+
+
+def failure_notice(error: requests.RequestException) -> str:
+    """What failed in a request to the API, for the reader.
+
+    The detail of an HTTP error is the API's JSON ``detail``; FastAPI's own 500 is plain text.
+    """
+    if isinstance(error, requests.ConnectionError):
+        return f"No responde la API en {API_URL}."
+    if timed_out(error):
+        return "La API no respondió en 3 minutos."
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        reply = error.response
+        try:
+            detail = str(reply.json()["detail"])
+        except (ValueError, KeyError, TypeError):
+            detail = reply.text.strip() or reply.reason
+        return f"La API respondió {reply.status_code}: {detail}"
+    return f"Falló el pedido a la API ({type(error).__name__})."
+
+
 @st.cache_data(ttl=10, show_spinner=False)
 def server_info() -> dict:
     return api("GET", "/health")
@@ -123,6 +150,20 @@ def restore_session(session_id: str) -> bool:
     return True
 
 
+def reload_history(session_id: str) -> bool:
+    """Show the turns the API saved for ``session_id``; False if it could not be reached.
+
+    Unlike ``restore_session`` it leaves the profile alone, so it also works once the sidebar's
+    selector is drawn: Streamlit refuses to change a widget's key after the widget exists.
+    """
+    try:
+        saved = api("GET", f"/sessions/{session_id}")
+    except requests.RequestException:
+        return False
+    st.session_state.history = saved["turns"]
+    return True
+
+
 def conversations() -> list:
     try:
         return api("GET", "/sessions")
@@ -141,9 +182,115 @@ def ago(timestamp: float) -> str:
     return f"hace {minutes // (60 * 24)} d"
 
 
-def send(message: str) -> None:
-    record = api("POST", f"/sessions/{stored_session_id()}/messages", json={"message": message})
-    st.session_state.history.append(record)
+def send(message: str) -> bool:
+    """Send ``message`` and show its turn; True when the turn came back.
+
+    On a failure the message and a notice stay in ``failed_send``, tied to this conversation,
+    so the page can offer to resend it: ``st.chat_input`` does not give the text back. A 409
+    means another tab moved the conversation on, so its turns are reloaded; a 404 means it is
+    gone, so a new one starts. After a timeout the API may still save the turn, so nothing is
+    resent on its own. A turn whose id does not follow the last one shown reveals such a turn,
+    and the whole history is reloaded. The first message also stores the conversation; when
+    that fails there is no conversation yet, so «Actualizar» has nothing to show.
+    """
+    try:
+        session_id = stored_session_id()
+    except requests.RequestException as error:
+        remember_failure(message, failure_notice(error), timed_out=False)
+        return False
+    try:
+        record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
+    except requests.RequestException as error:
+        status = error.response.status_code if error.response is not None else None
+        notice = failure_notice(error)
+        if status == 409:
+            reload_history(session_id)
+            notice = "La conversación avanzó en otra pestaña y la recargué. Revisala antes de reenviar."
+        elif status == 404:
+            start_session(st.session_state.user_id)
+            notice = "Esa conversación ya no existe; empecé una nueva."
+        elif timed_out(error):
+            notice += " El turno puede seguir en curso: tocá «Actualizar» para ver si se guardó antes de reenviarlo."
+        remember_failure(message, notice, timed_out(error))
+        return False
+    st.session_state.pop("failed_send", None)
+    history = st.session_state.history
+    in_order = record["turn"]["turn_id"] == len(history) + 1
+    if in_order or not reload_history(session_id):
+        history.append(record)
+    return True
+
+
+def remember_failure(message: str, notice: str, timed_out: bool) -> None:
+    """Keep ``message`` in ``failed_send`` for the conversation shown, to offer it again.
+
+    ``turns_before`` is how many turns were shown then, so «Actualizar» looks for the message's
+    turn only among the ones the API saved afterwards: the same text may be an earlier turn.
+    """
+    st.session_state.failed_send = {"session_id": st.session_state.session_id, "message": message,
+                                    "notice": notice, "timed_out": timed_out,
+                                    "turns_before": len(st.session_state.history)}
+
+
+def keep_typed() -> None:
+    """Copy the submitted message out of ``st.chat_input`` before the run starts.
+
+    The widget gives the text back only in the run it was submitted, and that run stops before
+    reaching the widget when the API does not answer.
+    """
+    st.session_state.typed = st.session_state.prompt
+
+
+def keep_profile(default: str) -> None:
+    """Hand the profile selector its value on every run, ``default`` the first time.
+
+    A run that stops before the sidebar (the API not answering) leaves the selector undrawn and
+    the browser forgets its choice, while the conversation keeps its client; assigning the key
+    before the selector is drawn makes the browser show that client again after «Reintentar».
+    """
+    st.session_state.profile = st.session_state.get("profile", default)
+
+
+def stop_without_api() -> None:
+    """Say the API does not answer, keep the message typed in this run and stop the page.
+
+    The message waits in ``failed_send`` and stays on screen; «Reintentar» reruns the page,
+    which offers «Reenviar» once the API answers.
+    """
+    st.error(f"No responde la API en {API_URL}. Iniciala con `python run.py`.")
+    typed = st.session_state.pop("typed", None)
+    if typed and "session_id" in st.session_state:
+        remember_failure(typed, f"No responde la API en {API_URL}.", timed_out=False)
+    failed = st.session_state.get("failed_send")
+    if failed and failed["session_id"] == st.session_state.get("session_id"):
+        st.caption("Tu mensaje no se envió; vas a poder reenviarlo cuando la API responda:")
+        st.code(failed["message"], language=None, wrap_lines=True)
+    st.button("Reintentar", key="retry", icon=":material/refresh:")
+    st.stop()
+
+
+def render_failed_send() -> None:
+    """The message of this conversation whose turn did not come back, its notice and «Reenviar».
+
+    After a timeout «Actualizar» shows what the API saved; if the message's turn is among the
+    turns saved since the failure, there is nothing left to resend.
+    """
+    failed = st.session_state.get("failed_send")
+    if not failed or failed["session_id"] != st.session_state.session_id:
+        return
+    st.error(failed["notice"], title="El mensaje no tuvo respuesta")
+    st.code(failed["message"], language=None, wrap_lines=True)
+    with st.container(horizontal=True):
+        if st.button("Reenviar", key="resend", type="primary", icon=":material/send:"):
+            with st.spinner("Pensando…"):
+                send(failed["message"])
+            st.rerun()
+        if failed["timed_out"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
+            if reload_history(failed["session_id"]):
+                saved_since = st.session_state.history[failed["turns_before"]:]
+                if any(record["turn"]["user_input"] == failed["message"] for record in saved_since):
+                    st.session_state.pop("failed_send")
+            st.rerun()
 
 
 def render_context(context: dict) -> None:
@@ -280,9 +427,9 @@ st.set_page_config(page_title="Asistente de vestuario", page_icon="🤵", layout
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 if not wait_for_api(5):
     with st.spinner(f"Esperando la API en {API_URL} (la primera carga del modelo de embeddings tarda)…"):
-        if not wait_for_api(120):
-            st.error(f"No responde la API en {API_URL}. Iniciala con `python run.py`.")
-            st.stop()
+        api_answers = wait_for_api(120)
+    if not api_answers:
+        stop_without_api()
 
 texts = server_info().get("assistant", {})
 st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
@@ -296,8 +443,7 @@ if "session_id" not in st.session_state and st.query_params.get("chat"):
     if not restore_session(st.query_params["chat"]):
         st.query_params.pop("chat", None)
         st.warning("No encontré esa conversación guardada; empezá una nueva.")
-if "profile" not in st.session_state:
-    st.session_state.profile = "U-2041" if "U-2041" in profiles else NEW_USER
+keep_profile("U-2041" if "U-2041" in profiles else NEW_USER)
 
 to_open = st.session_state.pop("open_session", None)
 if to_open is not None and not restore_session(to_open):
@@ -308,8 +454,13 @@ if pending is not None:
     st.session_state.profile = pending["user_id"] or NEW_USER
     start_session(pending["user_id"])
     with st.spinner("Corriendo la conversación…"):
-        for message in pending["messages"]:
-            send(message)
+        total = len(pending["messages"])
+        for number, message in enumerate(pending["messages"], start=1):
+            if not send(message):
+                st.session_state.failed_send["notice"] = (
+                    f"Entrada preparada «{pending['title']}»: se cortó en el mensaje {number} de {total}. "
+                    + st.session_state.failed_send["notice"])
+                break
 
 def profile_label(option: str) -> str:
     if option == NEW_USER:
@@ -391,11 +542,15 @@ for index, record in enumerate(st.session_state.history):
                     send(f"Me quedo con {choice['id']}")
                     st.rerun()
 
+render_failed_send()
+
 if not st.session_state.history:
     st.info(texts.get("welcome") or "Escribí tu pedido o probá una entrada preparada del panel izquierdo.")
 
-prompt = st.chat_input("Ej.: Tengo un casamiento a la noche en enero, talle 50, hasta $280.000…")
-if prompt:
+st.chat_input("Ej.: Tengo un casamiento a la noche en enero, talle 50, hasta $280.000…",
+              key="prompt", on_submit=keep_typed)
+typed = st.session_state.pop("typed", None)
+if typed:
     with st.spinner("Pensando…"):
-        send(prompt)
+        send(typed)
     st.rerun()

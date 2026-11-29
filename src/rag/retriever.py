@@ -63,12 +63,18 @@ class Retrieval:
     query: str
     """The standalone query, for ``Turn.retrieval_query``."""
     sheets: list[Context] = field(default_factory=list)
+    """Each with its similarity to ``query``."""
     guides: list[Context] = field(default_factory=list)
+    """The guides closest to ``query``, plus the event and facet guides; each with its similarity to ``query``."""
     event_score: Optional[float] = None
     """Similarity of the event to its closest guide."""
     has_evidence: bool = False
     facet_guides: dict[str, Context] = field(default_factory=dict)
-    """Facet -> the guide that covers it (only facets whose closest guide clears ``FACET_THRESHOLD``)."""
+    """Facet -> the guide that covers it (only facets whose closest guide clears ``FACET_THRESHOLD``).
+
+    Each keeps its similarity to its own facet question, the one the threshold judged; ``guides``
+    holds the same guide scored against ``query``.
+    """
 
     @property
     def grounding_guides(self) -> list[Context]:
@@ -80,7 +86,7 @@ class Retrieval:
 
     @property
     def contexts(self) -> list[Context]:
-        """Every source retrieved, closest first -> Turn.retrieved_contexts."""
+        """Every source retrieved, closest to ``query`` first -> Turn.retrieved_contexts."""
         return sorted(self.sheets + self.guides, key=lambda c: -(c.score or 0.0))
 
 
@@ -161,6 +167,13 @@ class Retriever:
             for hit in self.index.search(query, k=k, kind=kind, product_type=product_type)
         ]
 
+    def find(
+        self, query: str, source_id: str, kind: str, product_type: Optional[str] = None
+    ) -> Optional[Context]:
+        """The source ``source_id`` with its similarity to ``query``; ``None`` when the index lacks it."""
+        hits = self.search(query, self.index.count(), kind=kind, product_type=product_type)
+        return next((hit for hit in hits if hit.id == source_id), None)
+
     def retrieve(
         self, context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = ()
     ) -> Retrieval:
@@ -181,13 +194,15 @@ class Retriever:
         for garment in garments_to_search(context):
             sheets += self.search(query, self.sheets_per_garment, kind="sheet", product_type=garment)
 
-        guides = self.search(query, self.guides_per_query, kind="guide")
+        ranked = self.search(query, self.index.count(), kind="guide")
+        guides = ranked[: self.guides_per_query]
+        by_query = {guide.id: guide for guide in ranked}
 
         event = event_phrase(context, event_text)
         event_hits = self.search(event, 1, kind="guide") if event else []
         event_score = event_hits[0].score if event_hits else None
         if event_hits and event_hits[0].id not in {g.id for g in guides}:
-            guides.append(event_hits[0])
+            guides.append(by_query[event_hits[0].id])
 
         evidence = has_evidence(event_score, self.evidence_threshold)
         facet_guides: dict[str, Context] = {}
@@ -199,7 +214,7 @@ class Retriever:
             if hits and (hits[0].score or 0.0) >= self.facet_threshold:
                 facet_guides[facet] = hits[0]
                 if hits[0].id not in {g.id for g in guides}:
-                    guides.append(hits[0])
+                    guides.append(by_query[hits[0].id])
 
         return Retrieval(
             query=query,

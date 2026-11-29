@@ -31,7 +31,7 @@ generator.check()    # al arrancar: falla si falta GROQ_API_KEY o si Groq ya no 
 # Etapa retrieval. `context` es el RequestContext que dejó understand_request.
 retrieval = retriever.retrieve(context, own_descriptions=["pantalón negro de vestir"])
 turn.retrieval_query = retrieval.query
-turn.retrieved_contexts = retrieval.contexts          # fichas y guías, la más cercana primero
+turn.retrieved_contexts = retrieval.contexts          # fichas y guías, de mayor a menor similitud con la consulta
 
 # ... profile, stock, ranking ...
 
@@ -52,6 +52,7 @@ La firma completa:
 | --- | --- | --- |
 | `Retriever.retrieve(context, event_text="", own_descriptions=())` → `Retrieval` | `query`, `sheets`, `guides`, `contexts`, `event_score`, `has_evidence` | `Turn.retrieval_query`, `Turn.retrieved_contexts` y la decisión `no_evidence` |
 | `Retriever.search(query, k, kind, product_type)` → `list[Context]` | `Context` del contrato, con `score` | consultas sueltas (la notebook) |
+| `Retriever.find(query, source_id, kind, product_type)` → `Context \| None` | una fuente con su similitud con `query` | el agente: el producto que el usuario fijó y la guía del respaldo léxico del evento |
 | `Generator.answer_with_context(question, contexts, facts=())` → `Answer` | `text`, `citations`, `model`, `temperature`, `prompt_version`, `usage` | `Turn.response`, `Turn.citations`, `Turn.usage`, `CaseTrace.meta` |
 | `Generator.check()` | — | arranque del agente |
 
@@ -68,7 +69,7 @@ La firma completa:
 7. **El prompt.** Reglas en inglés (regla 9 de `AGENTS.md`) que piden la respuesta en español rioplatense, usar solo las fuentes, citar con el id entre paréntesis y decir que no alcanza cuando no alcanza. El stock y el precio entran como *datos verificados* (resultado de `check_stock`), no de las fichas.
 8. **Las citas.** Son los ids que la respuesta menciona *y* que se recuperaron: el invariante 8 del contrato rechaza una cita que no se recuperó.
 9. **Sin fuentes, sin LLM.** `answer_with_context` con la lista vacía devuelve la respuesta fija de "sin evidencia" y no llama al modelo, como `ask_llm` de la notebook de Redis.
-10. **Guías por faceta (multi-consulta).** Además de las 3 guías de la consulta completa, se busca la guía más cercana a cada faceta del pedido con una pregunta corta: el evento ("casamiento de noche"), la temporada ("qué telas usar en verano") y cada prenda propia ("colores que combinan con pantalón negro de vestir"). Una faceta solo cuenta si su guía supera `FACET_THRESHOLD = 0,5`, y la del evento, solo si hay evidencia. Esas guías (`Retrieval.facet_guides` / `grounding_guides`) son las que el agente le da al LLM y cita. Ver la sección "Guías por faceta".
+10. **Guías por faceta (multi-consulta).** Además de las 3 guías de la consulta completa, se busca la guía más cercana a cada faceta del pedido con una pregunta corta: el evento ("casamiento de noche"), la temporada ("qué telas usar en verano") y cada prenda propia ("colores que combinan con pantalón negro de vestir"). Una faceta solo cuenta si su guía supera `FACET_THRESHOLD = 0,5`, y la del evento, solo si hay evidencia. Esas guías (`Retrieval.facet_guides` / `grounding_guides`) son las que el agente le da al LLM y cita. En `retrieved_contexts` cada una lleva su similitud con la consulta completa, no con su pregunta corta: la pregunta corta solo decide si la faceta cuenta. Por eso quedan abajo en la lista aunque sean las citadas. Ver la sección "Guías por faceta".
 11. **El modelo es una configuración.** `AGENT_MODEL` (o `GROQ_MODEL`), `GROQ_TEMPERATURE`, `GROQ_MAX_TOKENS` y `GROQ_TIMEOUT` (segundos por llamada, 30 por defecto) en `.env` (ver `.env.example`). Antes de la primera llamada se comprueba que el modelo exista en `models.list()`, como en Clase 5; si no está, falla con la lista de los disponibles y no cambia de modelo en silencio.
 
 ## Qué se midió

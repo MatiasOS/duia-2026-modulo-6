@@ -18,6 +18,7 @@ from src.infra import seed_data
 from src.infra.config import ROOT
 from src.infra.corpus_index import CorpusIndex, documents_from_seed
 from src.rag.retriever import (
+    Retrieval,
     Retriever,
     build_query,
     event_phrase,
@@ -124,11 +125,40 @@ class RetrieveTest(unittest.TestCase):
             with self.subTest(id=source.id):
                 self.assertEqual(self.seed.source_kind(source.id), source.kind)
 
-    def test_contexts_come_closest_first_and_are_the_sheets_plus_the_guides(self):
-        retrieval = self.retriever().retrieve(night_wedding())
+    def every_facet(self) -> Retrieval:
+        """One guide from the query, so the event and facet guides are added on top of it."""
+        retriever = self.retriever(guides_per_query=1, facet_threshold=-1.0, evidence_threshold=-1.0)
+        return retriever.retrieve(night_wedding(own_garments=["trousers"]))
+
+    def similarity_to(self, query: str) -> dict[str, float]:
+        return {c.id: c.score for kind in ("sheet", "guide") for c in self.retriever().search(query, 100, kind=kind)}
+
+    def test_every_source_carries_its_similarity_to_the_query_closest_first(self):
+        """``Context.score`` is the similarity to ``retrieval_query`` (CONTRACT.md), whatever search found it."""
+        retrieval = self.every_facet()
+        self.assertGreater(len(retrieval.guides), 1)
+        expected = self.similarity_to(retrieval.query)
+        for source in retrieval.contexts:
+            with self.subTest(id=source.id):
+                self.assertEqual(source.score, expected[source.id])
         scores = [c.score for c in retrieval.contexts]
         self.assertEqual(scores, sorted(scores, reverse=True))
+        ids = [c.id for c in retrieval.contexts]
+        self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(retrieval.contexts), len(retrieval.sheets) + len(retrieval.guides))
+
+    def test_a_facet_guide_keeps_the_score_of_its_own_question(self):
+        """``FACET_THRESHOLD`` judges the short question, so the facet keeps that question's score."""
+        season = self.every_facet().facet_guides["season"]
+        closest = self.retriever().search("qué telas usar en verano", 1, kind="guide")[0]
+        self.assertEqual((season.id, season.score), (closest.id, closest.score))
+
+    def test_find_scores_one_source_against_a_query(self):
+        query = "saco para casamiento de noche"
+        guide = self.retriever().search(query, 100, kind="guide")[-1]
+        found = self.retriever().find(query, guide.id, "guide")
+        self.assertEqual((found.id, found.kind, found.score), (guide.id, "guide", guide.score))
+        self.assertIsNone(self.retriever().find(query, "SAC-9999", "sheet"))
 
     def test_the_query_is_returned_for_the_trace(self):
         retrieval = self.retriever().retrieve(night_wedding())

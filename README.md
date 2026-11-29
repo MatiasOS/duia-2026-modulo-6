@@ -134,6 +134,8 @@ DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=off python eval/run_benchmark.py --a
 
 El benchmark corre los 5 casos que pide el enunciado (típico, dato faltante, evidencia insuficiente, restricción incumplida y cambio de preferencia). Por cada caso registra la entrada, el resultado esperado, la salida observada y cada check en `eval/results/<run_id>/`. El exit code es 0 solo si todos los casos aprueban. La [corrida offline de la v2](eval/results/v2-offline/report.md) aprobó los cinco casos en las tres repeticiones. En los dos casos con una opción viable, el orden semántico ubicó primero un producto viable en uno y el híbrido en ambos. En el caso de cambio de preferencia, los tres órdenes se calcularon sobre un único saco, porque la v2 interpretó la preferencia por verde como una selección.
 
+**Ajustes del panel de administración.** Lo que se guarda desde el panel vive en `admin_settings.json`, dentro del storage, y git lo ignora: una corrida que lo usa no se puede repetir desde el commit. Por eso, si el asistente corre con secciones del panel cuyos valores difieren de los del código, el benchmark no corre, las nombra y termina con exit code 2. Una sección guardada sin cambios no cuenta. Para correr igual, pasá `--allow-admin-overrides`: el reporte marca la corrida.
+
 Para repetir la evaluación con Groq, configurá `GROQ_API_KEY` en `.env` y ejecutá:
 
 ```bash

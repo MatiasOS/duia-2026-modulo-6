@@ -171,6 +171,33 @@ class Benchmark(unittest.TestCase):
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertTrue(all(len(c["repetitions"]) == 2 for c in results["cases"]))
 
+    def test_admin_overrides_refuse_the_run_naming_the_sections(self):
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            code, output, _ = run("--assistant", "eval.tests.doubles:altered")
+        self.assertEqual(code, 2)
+        self.assertIn("llm, prompts", errors.getvalue())
+        self.assertIn("--allow-admin-overrides", errors.getvalue())
+        self.assertFalse((output / "traces.json").exists())
+
+    def test_with_the_flag_admin_overrides_run_and_the_report_says_so(self):
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            code, output, _ = run("--assistant", "eval.tests.doubles:altered", "--allow-admin-overrides")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: running with admin overrides in llm, prompts", errors.getvalue())
+        results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(results["summary"]["admin_overrides"], ["llm", "prompts"])
+        self.assertIn("**Admin overrides: llm, prompts.**", (output / "report.md").read_text(encoding="utf-8"))
+
+    def test_an_assistant_without_admin_overrides_runs_unmarked(self):
+        """An assistant that reports a model but no ``admin_overrides`` runs as before."""
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            code, output, _ = run("--assistant", "eval.tests.doubles:unaltered")
+        self.assertEqual(code, 0)
+        self.assertEqual(errors.getvalue(), "")
+        results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(results["summary"]["admin_overrides"], [])
+        self.assertNotIn("Admin overrides", (output / "report.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,6 +80,25 @@ class Corrupter:
         return {**state, "mock": mock_state}, turn
 
 
+class Described:
+    """Wraps the mock and reports ``meta`` through ``describe()``, the way the real agent reports its settings."""
+
+    def __init__(self, meta: dict) -> None:
+        self._mock = MockAssistant(seed())
+        self._meta = meta
+
+    def new_state(self, user_id: Optional[str] = None) -> dict:
+        return self._mock.new_state(user_id)
+
+    def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        return self._mock.run_turn(state, message)
+
+    def describe(self) -> dict:
+        return dict(self._meta)
+
+
 spy = Spy()
 crasher = Crasher()
 corrupter = Corrupter()
+altered = Described({"agent_model": "mock", "admin_overrides": ["llm", "prompts"]})
+unaltered = Described({"agent_model": "mock"})

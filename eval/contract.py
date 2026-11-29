@@ -214,7 +214,11 @@ class CaseTrace:
     case_id: str
     turns: list[Turn] = field(default_factory=list)
     meta: dict = field(default_factory=dict)
-    """Run metadata: model, temperature, prompt version…"""
+    """Run metadata, copied from the assistant's ``describe()``: model, temperature, prompt version and hash…
+
+    The benchmark reads one key: ``admin_overrides``, the admin sections whose value differs
+    from the code's. A non-empty list refuses the run unless ``--allow-admin-overrides``.
+    """
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -125,5 +125,23 @@ class ChoiceTest(unittest.TestCase):
                 self.assertEqual(understand_turn(message, options)["details"]["locked_products"], locked)
 
 
+@unittest.skipIf(langgraph is None, "langgraph is not installed")
+class NoCandidatesTest(unittest.TestCase):
+    """A requested garment without candidates reaches ``ranking``: the turn says so, it asks for no change."""
+
+    def test_a_ranking_without_candidates_for_a_garment_is_no_evidence(self):
+        from src.agent.graph import TurnGraph
+
+        graph = TurnGraph(SimpleNamespace(llm_reader=None, popularity={}))
+        understanding = SimpleNamespace(
+            context=RequestContext(event="night_wedding", season="summer", sizes={"shoes": 42}),
+            excluded_colors=[], optional_shirt=False, alternative=False,
+        )
+        state = {"understanding": understanding, "conversation": {}, "items": [],
+                 "details": {"option_focus": None, "locked_products": {}, "scoped_colors": {}},
+                 "turn": Turn(turn_id=1, user_input="")}
+        self.assertEqual(graph.ranking(state)["decision"], "no_evidence")
+
+
 if __name__ == "__main__":
     unittest.main()

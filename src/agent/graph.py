@@ -3,10 +3,11 @@
     understand_request ──(no event yet)────────────────────────────┐
             │                                                      │
         retrieval ──(event not covered: no_evidence)───────────────┤
+            │      ──(garment not in catalog: no_evidence)─────────┤
             │      ──(jacket size missing: clarify)────────────────┤
          profile                                                    │
             │                                                      ▼
-          stock ──► ranking ──(recommend | ask_change)──► generate_response ──► END
+          stock ──► ranking ──(recommend | ask_change | no_evidence)──► generate_response ──► END
 
 The conditional edges are where the agent decides (``docs/CONTRACT.md``,
 Decisión; precedence of ADR-0005: ``no_evidence`` > ``clarify`` >
@@ -241,21 +242,27 @@ class TurnGraph:
         return focus, locked
 
     @staticmethod
+    def shopping_garments(context, wants_shirt: bool = False, wanted: Optional[dict] = None) -> list[str]:
+        """The garments the user is buying (asked for or sized, and not their own), jacket first."""
+        shopping = {garment for garment, requested in (wanted or {}).items() if requested}
+        if wants_shirt:
+            shopping.add("shirt")
+        shopping.update(requested_types(context))
+        shopping.difference_update(context.own_garments)
+        return [garment for garment in ("jacket", "shirt", "trousers", "shoes") if garment in shopping]
+
+    @staticmethod
     def missing_slots(context, wants_shirt: bool = False, wanted: Optional[dict] = None) -> list:
         """What to ask for: ``event``, then each missing size (jacket, shirt, trousers, shoes), then ``budget``.
 
         The contract's ``Turn.missing`` names slots; both sizes map to ``sizes``.
         """
         asks = [] if context.event is not None else ["event"]
-        shopping = {garment for garment, requested in (wanted or {}).items() if requested}
-        if wants_shirt:
-            shopping.add("shirt")
-        shopping.update(requested_types(context))
-        shopping.difference_update(context.own_garments)
+        shopping = TurnGraph.shopping_garments(context, wants_shirt, wanted)
         if not shopping:
             asks.append("garment")
-        for garment in ("jacket", "shirt", "trousers", "shoes"):
-            if garment in shopping and context.sizes.get(garment) is None:
+        for garment in shopping:
+            if context.sizes.get(garment) is None:
                 asks.append(f"{garment}_size")
         if any(a.endswith("_size") for a in asks) and context.budget is None:
             asks.append("budget")
@@ -266,7 +273,9 @@ class TurnGraph:
 
         When the embeddings miss an occasion that was recognized exactly (they place "cóctel"
         far from its own guide), a guide that names it is evidence: a lexical backup.
-        ``no_evidence`` takes precedence over ``clarify`` (ADR-0005).
+        A garment the user wants to buy that the catalog has no product of is not covered
+        either. ``no_evidence`` takes precedence over ``clarify`` (ADR-0005), so its size is
+        never asked.
         """
         understanding = state["understanding"]
         context = understanding.context
@@ -302,12 +311,23 @@ class TurnGraph:
         update: dict = {"retrieval": retrieval, "details": details}
         if not retrieval.has_evidence:
             update["decision"] = "no_evidence"
-        else:
-            asks = self.missing_slots(context, understanding.wants_shirt, understanding.wanted)
-            if "garment" in asks or any(a.endswith("_size") for a in asks):
-                update["decision"] = "clarify"
-                update["missing"] = asks
+            return update
+        shopping = self.shopping_garments(context, understanding.wants_shirt, understanding.wanted)
+        unavailable = self.garments_not_in_catalog(shopping, retrieval.query)
+        if unavailable:
+            update["decision"] = "no_evidence"
+            details["unavailable"] = unavailable
+            return update
+        asks = self.missing_slots(context, understanding.wants_shirt, understanding.wanted)
+        if "garment" in asks or any(a.endswith("_size") for a in asks):
+            update["decision"] = "clarify"
+            update["missing"] = asks
         return update
+
+    def garments_not_in_catalog(self, garments: list[str], query: str) -> list[str]:
+        """The garments the catalog has no product of: a sheet search filtered to the garment finds none."""
+        return [garment for garment in garments
+                if not self.a.retriever.search(query, 1, kind="sheet", product_type=garment)]
 
     def profile(self, state: TurnState) -> dict:
         user_id = state["conversation"]["user_id"]
@@ -353,6 +373,9 @@ class TurnGraph:
         turn = state["turn"]
         turn.candidates = ranked.candidates
         turn.rankings = ranked.rankings
+        if ranked.unavailable:
+            return {"ranked": ranked, "decision": "no_evidence",
+                    "details": {**state["details"], "unavailable": ranked.unavailable}}
         return {"ranked": ranked, "decision": "recommend" if ranked.chosen else "ask_change"}
 
     def generate_response(self, state: TurnState) -> dict:
@@ -369,7 +392,12 @@ class TurnGraph:
             turn.response = replies.clarify(asks, understanding.wedding_pending)
             details["pending"] = asks
         elif decision == "no_evidence":
-            turn.response = replies.no_evidence(understanding.event_text)
+            unavailable = details.get("unavailable")
+            if unavailable:
+                shopping = self.shopping_garments(context, understanding.wants_shirt, understanding.wanted)
+                turn.response = replies.not_in_catalog(unavailable, [g for g in shopping if g not in unavailable])
+            else:
+                turn.response = replies.no_evidence(understanding.event_text)
         elif decision == "ask_change":
             ranked = state["ranked"]
             turn.recommendation = Recommendation(

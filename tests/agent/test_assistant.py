@@ -250,6 +250,32 @@ class AssistantTest(unittest.TestCase):
         self.assertIn("queda afuera", turns[-1].response)
         self.assertNotIn(turns[-1].rankings.semantic[0], turns[-1].citations)
 
+    def test_shoes_the_catalog_lacks_are_named_instead_of_a_constraint(self):
+        message = "Casamiento de noche en enero, quiero comprar zapatos, calzo 42"
+        _, turns = self.converse(self.offline, {"user_id": None, "messages": [message]})
+        turn = turns[0]
+        self.assertEqual((turn.decision, turn.recommendation, turn.tool_calls), ("no_evidence", None, []))
+        self.assertIn("El catálogo no tiene zapatos", turn.response)
+        self.assertNotIn("presupuesto", turn.response)
+        checks = check_conformance([message], CaseTrace("shoes", turns), self.seed)
+        self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
+
+    def test_shoes_without_a_size_are_not_asked_a_size(self):
+        _, turns = self.converse(self.offline, {"user_id": None,
+                                                "messages": ["Casamiento de noche en enero, quiero comprar zapatos"]})
+        self.assertEqual((turns[0].decision, turns[0].missing), ("no_evidence", []))
+        self.assertIn("El catálogo no tiene zapatos", turns[0].response)
+
+    def test_a_missing_garment_offers_to_go_on_with_the_rest(self):
+        messages = ["Casamiento de noche en enero, saco talle 50 y zapatos, calzo 42", "sin zapatos"]
+        _, turns = self.converse(self.offline, {"user_id": None, "messages": messages})
+        self.assertEqual([t.decision for t in turns], ["no_evidence", "recommend"])
+        self.assertIn("seguir solo con el saco", turns[0].response)
+        self.assertIn("«sin zapatos»", turns[0].response)
+        self.assertEqual({self.seed.products[p.id]["type"] for p in turns[1].recommendation.products}, {"jacket"})
+        checks = check_conformance(messages, CaseTrace("rest", turns), self.seed)
+        self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
+
     def test_the_llm_writes_the_explanation_and_its_citations_count(self):
         assistant = self.make(FakeLLM(text="Para la noche, saco oscuro (GUIA-07) y con pantalón negro va el azul (GUIA-12)."))
         _, turns = self.converse(assistant, SCENARIOS[0])

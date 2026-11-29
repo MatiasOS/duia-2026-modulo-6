@@ -18,6 +18,8 @@ from src.rag.prompt import money
 EVENT_NAME = {"night_wedding": "un casamiento de noche"}
 SEASON_NAME = {"summer": "verano", "winter": "invierno"}
 GARMENT_NAME = {"jacket": "saco", "shirt": "camisa", "trousers": "pantalón", "shoes": "zapatos"}
+GARMENT_PLURAL = {"jacket": "sacos", "shirt": "camisas", "trousers": "pantalones", "shoes": "zapatos"}
+GARMENT_WITH_ARTICLE = {"jacket": "el saco", "shirt": "la camisa", "trousers": "el pantalón", "shoes": "los zapatos"}
 CONSTRAINT_NAME = {
     "size": "el talle (no hay stock en tu talle)",
     "budget": "el presupuesto",
@@ -89,6 +91,21 @@ def clarify(missing: Sequence[str], wedding_pending: bool = False) -> str:
 def no_evidence(event_text: str) -> str:
     event = f" «{event_text}»" if event_text else ""
     return NO_EVIDENCE_TEMPLATE.replace("{event}", event)
+
+
+def not_in_catalog(missing: Sequence[str], rest: Sequence[str]) -> str:
+    """The reply when the catalog has no product of a garment the user wants to buy.
+
+    ``missing`` are those garments; ``rest`` the other garments the user is shopping for. The
+    reply offers to go on with the rest, and says how: "sin zapatos" drops the garment.
+    """
+    plurals = [GARMENT_PLURAL.get(g, g) for g in missing]
+    text = f"El catálogo no tiene {' ni '.join(plurals)}."
+    if not rest:
+        return f"{text} ¿Querés que busque otra prenda?"
+    others = " y ".join(GARMENT_WITH_ARTICLE.get(g, g) for g in rest)
+    drop = " y ".join(f"sin {p}" for p in plurals)
+    return f"{text} Si querés seguir solo con {others}, decime «{drop}» y te muestro opciones."
 
 
 def ask_change(blocked_by: str, ctx: RequestContext, options: Sequence[tuple[Item, ...]],

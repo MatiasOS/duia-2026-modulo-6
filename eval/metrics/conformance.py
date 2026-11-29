@@ -181,6 +181,9 @@ def _sources(t: Turn, seed: Seed) -> list[str]:
             failures.append(f"{c.id} is not in the corpus")
         elif c.kind != kind:
             failures.append(f"{c.id} kind {c.kind!r}, it is {kind!r}")
+    scores = [c.score for c in t.retrieved_contexts if c.score is not None]
+    if any(later > earlier for earlier, later in zip(scores, scores[1:])):
+        failures.append("retrieved_contexts are not in descending score order")
     not_retrieved = [c for c in t.citations if c not in retrieved]
     if not_retrieved:
         failures.append(f"cites {not_retrieved} without retrieving them")

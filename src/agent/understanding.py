@@ -104,7 +104,7 @@ def _schema():
         jacket_size: Optional[int] = None
         trousers_size: Optional[int] = None
         shoe_size: Optional[int] = None
-        buy: list[Literal["shirt", "trousers", "shoes"]] = Field(default_factory=list)
+        buy: list[Literal["jacket", "shirt", "trousers", "shoes"]] = Field(default_factory=list)
         shirt_size: Optional[str] = None
         budget: Optional[int] = None
         color: Optional[str] = None

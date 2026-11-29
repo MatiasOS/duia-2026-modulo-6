@@ -40,7 +40,9 @@ Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 
 **Dos catálogos.** `python run.py` arranca con el **catálogo de instalación**: 200 prendas (50 sacos, 50 camisas, 50 pantalones y 50 pares de zapatos), de muchos colores (incluidos sacos negros y smokings), de día y de noche, con ocasiones (casamiento de noche o de día, cóctel, oficina…) y una foto cada una. Vive en `data/full/` y se genera con `python -m src.infra.demo_catalog`. Las fotos son de Pexels, de uso libre (pexels.com/license). El benchmark sigue usando el **set chico** de `data/` (17 prendas), porque sus esperados están escritos prenda por prenda. Para levantar la página con ese set: `python run.py --seed`. Cada catálogo tiene su carpeta generada: `storage/full/` y `storage/`.
 
-`Ctrl+C` detiene los dos procesos. Opciones: `--offline` (no usa el LLM aunque haya clave), `--api-port`, `--ui-port` y `--api-only`.
+`Ctrl+C` detiene los dos procesos. Opciones: `--offline` (no usa el LLM aunque haya clave), `--api-port`, `--ui-port`, `--api-only` y `--host`.
+
+**Solo en esta máquina.** La API y la página escuchan en `127.0.0.1`: desde otra máquina de la red no responden. Para mostrar la demo a otras máquinas de la red: `python run.py --host 0.0.0.0`.
 
 ### Servicios y configuración
 

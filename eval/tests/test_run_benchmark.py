@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from dataclasses import asdict
@@ -197,6 +199,58 @@ class Benchmark(unittest.TestCase):
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(results["summary"]["admin_overrides"], [])
         self.assertNotIn("Admin overrides", (output / "report.md").read_text(encoding="utf-8"))
+
+
+def git(repo: Path, *arguments: str) -> str:
+    """Run git in ``repo`` with a throwaway identity, no hooks and no signing; return its output."""
+    command = ["git", "-c", "user.name=test", "-c", "user.email=test@example.com",
+               "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *arguments]
+    return subprocess.run(command, cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def write(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{path.name} changed at {len(path.parts)}\n", encoding="utf-8")
+
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class CommitTest(unittest.TestCase):
+    """The commit a run records says whether the tree it ran from had uncommitted changes."""
+
+    def make_repo(self) -> Path:
+        """A committed repo with a file in ``src/``, ``run.py``, a versioned run and a file outside the tracked folders."""
+        repo = Path(tempfile.mkdtemp(prefix="commit-"))
+        self.addCleanup(shutil.rmtree, repo)
+        git(repo, "init", "-q")
+        for name in ("src/agent.py", "run.py", "README.md", "eval/results/old/report.md"):
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text("committed\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "init")
+        return repo
+
+    def test_a_clean_tree_records_the_short_hash(self):
+        repo = self.make_repo()
+        self.assertEqual(run_benchmark._commit(repo), git(repo, "rev-parse", "--short", "HEAD"))
+
+    def test_a_change_in_src_eval_data_or_run_py_marks_the_commit_dirty(self):
+        for name in ("src/agent.py", "src/new.py", "data/new.json", "run.py"):
+            with self.subTest(name):
+                repo = self.make_repo()
+                write(repo / name)
+                self.assertEqual(run_benchmark._commit(repo), git(repo, "rev-parse", "--short", "HEAD") + "-dirty")
+
+    def test_results_and_files_outside_the_tracked_folders_do_not_count(self):
+        """A versioned run is written before the commit is read, so regenerating it must not mark itself."""
+        repo = self.make_repo()
+        for name in ("eval/results/new/traces.json", "eval/results/old/report.md", "notes.pdf", "README.md"):
+            write(repo / name)
+        self.assertEqual(run_benchmark._commit(repo), git(repo, "rev-parse", "--short", "HEAD"))
+
+    def test_outside_a_git_checkout_there_is_no_commit(self):
+        folder = Path(tempfile.mkdtemp(prefix="no-git-"))
+        self.addCleanup(shutil.rmtree, folder)
+        self.assertIsNone(run_benchmark._commit(folder))
 
 
 if __name__ == "__main__":

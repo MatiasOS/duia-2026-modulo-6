@@ -149,14 +149,24 @@ def _admin_overrides(assistant) -> list[str]:
     return list(describe().get("admin_overrides") or [])
 
 
-def _commit() -> str | None:
+def _commit(root: Path = ROOT) -> str | None:
+    """The short hash of ``HEAD`` in ``root``, with ``-dirty`` when what the run depends on has uncommitted changes.
+
+    Only ``src/``, ``eval/``, ``data/`` and ``run.py`` count, so stray files elsewhere in the
+    checkout do not mark the run. ``eval/results/`` is left out because a run writes its
+    ``traces.json`` there before this is read. ``None`` outside a git checkout or without git.
+    """
+    def git(*arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=root, capture_output=True, text=True, timeout=5).stdout.strip()
+
     try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=5
-        )
+        commit = git("rev-parse", "--short", "HEAD")
+        if not commit:
+            return None
+        changes = git("status", "--porcelain", "--", "src", "eval", "data", "run.py", ":(exclude)eval/results")
     except (OSError, subprocess.SubprocessError):
         return None
-    return out.stdout.strip() or None
+    return f"{commit}-dirty" if changes else commit
 
 
 def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], seed: Seed, args, run_id: str) -> dict:

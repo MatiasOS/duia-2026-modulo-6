@@ -47,10 +47,11 @@ def _storage_for(data_dir: Path) -> Path:
     """The storage generated from ``data_dir``: ``data`` -> ``storage``, ``data/full`` -> ``storage/full``.
 
     A data folder outside ``data/`` gets the default ``storage``; the storage manifest
-    still refuses it if it was built from other data.
+    still refuses it if it was built from other data. The path is resolved first, so
+    ``..`` or a link to the repository never maps a storage into ``data/`` itself.
     """
     try:
-        return ROOT / "storage" / data_dir.relative_to(ROOT / "data")
+        return ROOT / "storage" / data_dir.resolve().relative_to((ROOT / "data").resolve())
     except ValueError:
         return ROOT / "storage"
 

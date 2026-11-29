@@ -1,5 +1,6 @@
 """Tests of src/infra/config.py."""
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -44,6 +45,21 @@ class LoadSettings(unittest.TestCase):
                                   ("./data/full", "storage/full"), (str(config.ROOT / "data" / "full"), "storage/full")):
             with self.subTest(data_dir=data_dir):
                 self.assertEqual(self._load(DATA_DIR=data_dir).storage_dir, config.ROOT / storage)
+
+    def test_a_data_dir_spelled_with_dots_or_a_link_maps_to_its_storage(self):
+        """Never a storage inside data/ itself, where the generated files would sit next to the versioned seed."""
+        for data_dir, storage in (("data/../data/full", "storage/full"), ("data/full/..", "storage"),
+                                  ("data/..", "storage")):
+            with self.subTest(data_dir=data_dir):
+                self.assertEqual(self._load(DATA_DIR=data_dir).storage_dir, config.ROOT / storage)
+        with tempfile.TemporaryDirectory() as folder:
+            link = Path(folder) / "repository"
+            try:
+                link.symlink_to(config.ROOT, target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks are not available")
+            self.assertEqual(self._load(DATA_DIR=str(link / "data" / "full")).storage_dir,
+                             config.ROOT / "storage" / "full")
 
     def test_an_explicit_storage_dir_wins_over_data_dir(self):
         self.assertEqual(self._load(DATA_DIR="data/full", STORAGE_DIR="somewhere").storage_dir,

@@ -14,14 +14,21 @@ try:
 except ImportError:  # pragma: no cover
     chromadb = None
 
-from src.infra import build, seed_data
+from src.infra import build, manifest
 from src.infra import config as infra_config
 from src.infra.build import storage_ready
 from src.infra.config import ROOT, load_settings
-from src.infra.corpus_index import CorpusIndex
-from src.infra.stock_db import build_stock_db
 from tests.infra.broken_data import BROKEN_DATA, break_data
 from tests.storage import constant_embedding, failed_build_storage, offline_storage, seed_copy
+
+SEED = ROOT / "data"
+FULL = ROOT / "data" / "full"
+
+
+def settings(storage: Path, data_dir: Path):
+    """The settings a build with ``DATA_DIR=data_dir`` and ``STORAGE_DIR=storage`` runs with, ignoring any .env."""
+    with mock.patch.object(infra_config, "_load_dotenv"):
+        return replace(load_settings(), data_dir=Path(data_dir), storage_dir=Path(storage))
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
@@ -50,14 +57,13 @@ class StorageReadyTests(unittest.TestCase):
             self.assertFalse(storage_ready(settings))
 
     def test_an_empty_index_is_not_ready(self):
+        """Data with no products and no guides builds a matching manifest: only the empty index stops it."""
         with tempfile.TemporaryDirectory() as folder:
-            settings = replace(load_settings(), data_dir=ROOT / "data", storage_dir=Path(folder))
-            build_stock_db(settings.stock_db_path, seed_data.load_products(settings.data_dir))
-            index = CorpusIndex(settings.chroma_dir, settings.embedding_model, embedder=constant_embedding)
-            try:
-                index.rebuild([])
-            finally:
-                index.close()
+            data = seed_copy(Path(folder) / "data")
+            (data / "catalog.json").write_text("{}", encoding="utf-8")
+            (data / "guides.json").write_text('{"guides": []}', encoding="utf-8")
+            settings = offline_storage(Path(folder) / "storage", data_dir=data)
+            self.assertEqual(manifest.differences(settings), [])
             self.assertFalse(storage_ready(settings))
 
     def test_an_empty_folder_is_not_ready_and_stays_empty(self):
@@ -70,6 +76,54 @@ class StorageReadyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             settings = replace(offline_storage(Path(folder)), embedding_model="another/model")
             self.assertFalse(storage_ready(settings))
+
+    def test_a_storage_built_from_another_dataset_is_not_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = offline_storage(Path(folder), data_dir=FULL)
+            self.assertTrue(storage_ready(settings))
+            self.assertFalse(storage_ready(replace(settings, data_dir=SEED)))
+
+    def test_a_storage_without_a_manifest_is_not_ready(self):
+        """A storage built before the manifest existed: run.py rebuilds it once."""
+        with tempfile.TemporaryDirectory() as folder:
+            settings = offline_storage(Path(folder))
+            (settings.storage_dir / "manifest.json").unlink()
+            self.assertFalse(storage_ready(settings))
+
+
+@unittest.skipIf(chromadb is None, "chromadb is not installed")
+class BuildRecordsTheManifestTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.storage = Path(tmp.name) / "storage"
+
+    def build(self, *argv: str, data_dir: Path) -> int:
+        """``python -m src.infra.build *argv`` with ``DATA_DIR=data_dir`` into this test's storage, without the model."""
+        env = {"DATA_DIR": str(data_dir), "STORAGE_DIR": str(self.storage)}
+        with mock.patch.dict(os.environ, env), mock.patch.object(infra_config, "_load_dotenv"), \
+                mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                           lambda _, texts: constant_embedding(texts)), \
+                redirect_stdout(io.StringIO()):
+            return build.main(list(argv))
+
+    def parts_that_differ(self, data_dir: Path) -> list[str]:
+        """The parts of this test's storage that do not match ``data_dir``, by the label each reason starts with."""
+        return [reason.split(" was ")[0] for reason in manifest.differences(settings(self.storage, data_dir))]
+
+    def test_a_build_leaves_a_manifest_that_matches_its_data(self):
+        self.assertEqual(self.build(data_dir=SEED), 0)
+        self.assertTrue((self.storage / "manifest.json").is_file())
+        self.assertEqual(manifest.differences(settings(self.storage, SEED)), [])
+        self.assertTrue(storage_ready(settings(self.storage, SEED)))
+
+    def test_stock_only_and_index_only_update_only_their_part(self):
+        self.assertEqual(self.build(data_dir=SEED), 0)
+        self.assertEqual(self.build("--stock-only", data_dir=FULL), 0)
+        self.assertEqual(self.parts_that_differ(FULL), ["the RAG index"])
+        self.assertEqual(self.parts_that_differ(SEED), ["the stock base"])
+        self.assertEqual(self.build("--index-only", data_dir=FULL), 0)
+        self.assertEqual(self.parts_that_differ(FULL), [])
 
 
 @unittest.skipIf(chromadb is None, "chromadb is not installed")

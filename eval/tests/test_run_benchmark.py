@@ -52,6 +52,14 @@ def missing_as_set(turn: Turn) -> None:
     turn.missing = set(turn.missing)
 
 
+def lone_surrogate_response(turn: Turn) -> None:
+    turn.response = "half an emoji \ud83d"
+
+
+def cost_known_on_the_first_turn_only(turn: Turn) -> None:
+    turn.usage = {"cost_usd": 0.01 if turn.turn_id == 1 else None}
+
+
 MALFORMED = [
     ("response=None", null_response, "AttributeError"),
     ("sku is a list", sku_as_list, "TypeError"),
@@ -60,6 +68,7 @@ MALFORMED = [
     ("duration_ms=None", null_stage_duration, "TypeError"),
     ("rankings.semantic=None", null_semantic_ranking, "TypeError"),
     ("missing is a set", missing_as_set, "TypeError"),
+    ("lone surrogate in response", lone_surrogate_response, "UnicodeEncodeError"),
 ]
 """Each corruption is applied to every turn of the first case; the exception it raises downstream."""
 
@@ -134,6 +143,14 @@ class Benchmark(unittest.TestCase):
         self.assertIsNone(broken["repetitions"][0]["error"])
         self.assertFalse(broken["repetitions"][0]["conformance"]["decision"]["passed"])
         self.assertIn("None → None → None", (output / "report.md").read_text(encoding="utf-8"))
+
+    def test_a_non_numeric_usage_value_is_left_out_of_the_totals(self):
+        doubles.corrupter.arm(cost_known_on_the_first_turn_only)
+        code, output, console = run("--assistant", "eval.tests.doubles:corrupter")
+        self.assertEqual(code, 0)
+        self.assertIn("RESULT: 5/5 cases passed", console)
+        results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(results["summary"]["usage"], {"cost_usd": 0.01})
 
     def test_metrics_come_from_the_first_well_formed_repetition(self):
         doubles.corrupter.arm(null_response)

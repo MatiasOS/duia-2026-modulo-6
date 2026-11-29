@@ -65,7 +65,7 @@ def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
             else:
                 try:
                     data = trace.to_dict()
-                    json.dumps(data)
+                    json.dumps(data, ensure_ascii=False).encode("utf-8")
                 except Exception as e:
                     record["error"] = _malformed(e)
                 else:
@@ -149,7 +149,11 @@ def _commit() -> str | None:
 def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], seed: Seed, args, run_id: str) -> dict:
     ranked = [r["ranking"] for r in results if r["ranking"]]
     budgets = sorted({c["context"]["budget"] for c in cases if c["context"]["budget"]})
-    usages = [t.usage for trace in traces for t in trace.turns if t.usage]
+    usages = [
+        {key: value for key, value in t.usage.items() if isinstance(value, (int, float))}
+        for trace in traces
+        for t in trace.turns
+    ]
     return {
         "run_id": run_id,
         "date": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -170,7 +174,7 @@ def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], s
         },
         "usage": {
             key: sum(u.get(key, 0) for u in usages)
-            for key in sorted({k for u in usages for k in u if isinstance(u[k], (int, float))})
+            for key in sorted({k for u in usages for k in u})
         },
         "fairness_by_size": {
             "budgets": budgets,

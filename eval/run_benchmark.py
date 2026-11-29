@@ -49,15 +49,27 @@ def load_cases(path: Path = CASES) -> list[dict]:
 
 
 def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
-    """One trace per case and repetition. A crash is recorded, never raised."""
+    """One trace per case and repetition.
+
+    A crash of the assistant is recorded as that repetition's error, and a trace
+    that cannot be serialized as a malformed trace. Neither is raised.
+    """
     runs = []
     for repetition in range(1, repetitions + 1):
         for case in cases:
             record = {"case_id": case["id"], "repetition": repetition, "trace": None, "error": None}
             try:
-                record["trace"] = harness.run_case(assistant, case).to_dict()
+                trace = harness.run_case(assistant, case)
             except Exception as e:
                 record["error"] = f"{type(e).__name__}: {e}"
+            else:
+                try:
+                    data = trace.to_dict()
+                    json.dumps(data)
+                except Exception as e:
+                    record["error"] = _malformed(e)
+                else:
+                    record["trace"] = data
             runs.append(record)
     return runs
 

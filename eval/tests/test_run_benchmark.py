@@ -48,6 +48,10 @@ def null_semantic_ranking(turn: Turn) -> None:
         turn.rankings.semantic = None
 
 
+def missing_as_set(turn: Turn) -> None:
+    turn.missing = set(turn.missing)
+
+
 MALFORMED = [
     ("response=None", null_response, "AttributeError"),
     ("sku is a list", sku_as_list, "TypeError"),
@@ -55,6 +59,7 @@ MALFORMED = [
     ("unknown Stage key", unknown_stage_key, "TypeError"),
     ("duration_ms=None", null_stage_duration, "TypeError"),
     ("rankings.semantic=None", null_semantic_ranking, "TypeError"),
+    ("missing is a set", missing_as_set, "TypeError"),
 ]
 """Each corruption is applied to every turn of the first case; the exception it raises downstream."""
 
@@ -91,6 +96,11 @@ class Benchmark(unittest.TestCase):
         self.assertIn("RuntimeError: no connection to the LLM", console)
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(len(results["cases"]), 5)
+
+    def test_an_assistant_crash_is_not_reported_as_a_malformed_trace(self):
+        _, output, _ = run("--assistant", "eval.tests.doubles:crasher")
+        results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(results["cases"][0]["repetitions"][0]["error"], "RuntimeError: no connection to the LLM")
 
     def test_a_malformed_trace_fails_the_case_not_the_run(self):
         for name, corrupt, exception in MALFORMED:

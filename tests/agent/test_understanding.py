@@ -272,6 +272,21 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertNotIn(bought, second.own_descriptions)
                 self.assertEqual(requested_types(second.context), searched)
 
+    def test_asking_for_a_sized_shirt_the_user_had_searches_it(self):
+        for message in ("Mejor sumame una camisa M", "talle M"):
+            with self.subTest(message=message):
+                second = follow(self.owns_a_shirt, message)
+                self.assertEqual(second.context.own_garments, [])
+                self.assertEqual(second.own_descriptions, {})
+                self.assertEqual(second.context.sizes, {"jacket": 50, "shirt": "M"})
+                self.assertTrue(second.wants_shirt)
+                self.assertEqual(requested_types(second.context), ["jacket", "shirt"])
+
+    def test_dropping_the_shirt_beats_its_size_in_one_message(self):
+        result = understand("Casamiento de noche, saco 50. Talle M, mejor sin camisa", RequestContext(), {}, "", False)
+        self.assertEqual(result.context.sizes, {"jacket": 50})
+        self.assertFalse(result.wants_shirt)
+
 
 class EventAcrossTurnsTest(unittest.TestCase):
     """A follow-up that names the known event keeps it; a real change still changes it."""

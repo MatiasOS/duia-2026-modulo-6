@@ -342,8 +342,10 @@ def apply(
     la fiesta es de día") it changes it. Asking for light colors ("algo claro"
     after "saco negro") drops the dark color asked before. A rejected color stays rejected until
     the user asks for it; asking for a color the user had rejected lifts the rejection, and
-    rejecting the current color clears it. A shirt the user has is not one to buy. Trousers and
-    shoes are to buy when asked for (or given a size); otherwise they are the user's.
+    rejecting the current color clears it. A garment is to buy when asked for or given a size, and
+    then stops being the user's; one the same message says is theirs stays theirs. A shirt the user
+    has needs a shirt size to become one to buy: the rules read any mention of a shirt as a wish
+    ("¿qué saco va con la camisa blanca?").
     """
     context = RequestContext(
         event=previous.event,
@@ -401,19 +403,15 @@ def apply(
         context.color = None
     if reading.optional_shirt is not None:
         optional_shirt = reading.optional_shirt
-    if reading.wants_shirt is not None:
-        wants_shirt = reading.wants_shirt
-    if "shirt" in reading.sizes:
-        wants_shirt = True
+    shirt_wish = reading.wants_shirt
     if "shirt" in context.own_garments and "shirt" not in reading.sizes:
-        wants_shirt = False
-    if not wants_shirt:
-        context.sizes.pop("shirt", None)
-    wanted = dict(wanted or {})
-    for garment in ("jacket", "trousers", "shoes"):
-        if garment in reading.wants:
-            wanted[garment] = reading.wants[garment]
-        if garment in reading.sizes and garment not in reading.own_garments and reading.wants.get(garment) is not False:
+        shirt_wish = False
+    wishes = {**reading.wants, **({} if shirt_wish is None else {"shirt": shirt_wish})}
+    wanted = {**(wanted or {}), "shirt": wants_shirt}
+    for garment in ("jacket", "shirt", "trousers", "shoes"):
+        if garment in wishes:
+            wanted[garment] = wishes[garment]
+        if garment in reading.sizes and garment not in reading.own_garments and wishes.get(garment) is not False:
             wanted[garment] = True
         elif garment in reading.own_garments:
             wanted[garment] = False
@@ -425,6 +423,7 @@ def apply(
                 descriptions.pop(garment, None)
         else:
             context.sizes.pop(garment, None)
+    wants_shirt = wanted.pop("shirt")
 
     return Understanding(
         context=context,

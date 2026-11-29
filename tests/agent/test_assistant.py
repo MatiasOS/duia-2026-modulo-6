@@ -33,13 +33,20 @@ from src.admin.settings import SettingsStore
 from src.agent import replies
 from src.agent.ranking import Item
 from src.api.scenarios import SCENARIOS
-from src.infra import seed_data
+from src.infra import manifest, seed_data
+from src.infra.build import build_index, build_stock
 from src.infra.config import ROOT, load_settings
-from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError, documents_from_seed
+from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError
+from src.infra.manifest import StorageMismatchError
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
 from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
+
+SEED = ROOT / "data"
+FULL = ROOT / "data" / "full"
+MESSAGE = "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 50 y tengo $300.000 como máximo."
+"""A request that reaches the stock stage: a known event, a jacket, its size and a budget."""
 
 EXPECTED_DECISIONS = {
     "success": ["clarify", "recommend", "recommend"],
@@ -103,15 +110,15 @@ class AssistantTest(unittest.TestCase):
         from src.agent import OutfitAssistant
 
         cls._tmp = tempfile.TemporaryDirectory()
-        settings = replace(load_settings(), storage_dir=Path(cls._tmp.name))
-        data_dir = ROOT / "data"
-        build_stock_db(settings.stock_db_path, seed_data.load_products(data_dir))
+        settings = replace(load_settings(), data_dir=SEED, storage_dir=Path(cls._tmp.name))
+        build_stock(settings)
         index = CorpusIndex(settings.chroma_dir, settings.embedding_model)
         try:
-            index.rebuild(documents_from_seed(seed_data.load_products(data_dir), seed_data.load_guides(data_dir)))
+            build_index(settings, index)
         except Exception as error:
             raise unittest.SkipTest(f"embedding model not available: {error}")
-        index.close()
+        finally:
+            index.close()
         cls.settings = settings
         cls.offline = OutfitAssistant(settings=settings, mode="off")
         cls.make = staticmethod(lambda llm: OutfitAssistant(settings=settings, llm=llm, mode="auto"))
@@ -400,13 +407,11 @@ class AssistantTest(unittest.TestCase):
         from src.agent import OutfitAssistant
 
         with tempfile.TemporaryDirectory() as folder:
-            data_dir = ROOT / "data" / "full"
-            settings = replace(self.settings, data_dir=data_dir, storage_dir=Path(folder))
-            products, guides = seed_data.load_products(data_dir), seed_data.load_guides(data_dir)
-            build_stock_db(settings.stock_db_path, products)
+            settings = replace(self.settings, data_dir=FULL, storage_dir=Path(folder))
+            build_stock(settings)
             index = CorpusIndex(settings.chroma_dir, settings.embedding_model)
             try:
-                index.rebuild(documents_from_seed(products, guides))
+                build_index(settings, index)
             finally:
                 index.close()
             assistant = OutfitAssistant(settings=settings, mode="off")
@@ -641,6 +646,105 @@ class FailedRebuildTest(unittest.TestCase):
                         lambda _, texts: model_download_fails(texts)), self.assertRaises(OSError):
             self.assistant.reload(rebuild=True)
         self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
+
+
+def edit_json(path: Path, change) -> None:
+    """Apply ``change`` to the JSON document at ``path`` and write it back, as an edit of ``data/`` would."""
+    document = json.loads(path.read_text(encoding="utf-8"))
+    change(document)
+    path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class StartOnAnotherDatasetTest(unittest.TestCase):
+    """A storage that does not match DATA_DIR stops the start and names both folders (issue #31)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+
+    def start(self, settings):
+        """Start the assistant; close it if it starts, so the folder can be removed."""
+        from src.agent import OutfitAssistant
+
+        OutfitAssistant(settings=settings, mode="off").close()
+
+    def test_a_storage_built_from_the_full_catalog_stops_a_start_on_the_seed(self):
+        settings = offline_storage(self.folder, data_dir=FULL)
+        with self.assertRaises(StorageMismatchError) as raised:
+            self.start(replace(settings, data_dir=SEED))
+        self.assertIn("'data/full'", str(raised.exception))
+        self.assertIn("'data'", str(raised.exception))
+
+    def test_a_stock_base_and_an_index_from_different_catalogs_stop_the_start(self):
+        """Not an UnknownProductError in the middle of a turn: the start names the index built from the other catalog."""
+        seed = replace(offline_storage(self.folder, data_dir=FULL), data_dir=SEED)
+        build_stock(seed)
+        with self.assertRaises(StorageMismatchError) as raised:
+            self.start(seed)
+        self.assertIn("RAG index", str(raised.exception))
+        self.assertNotIn("stock base", str(raised.exception))
+
+    def test_a_data_file_edited_without_rebuilding_stops_the_start(self):
+        settings = offline_storage(self.folder / "storage", data_dir=seed_copy(self.folder / "data"))
+        edit_json(settings.data_dir / "guides.json", lambda guides: guides["guides"][0].update(
+            text=guides["guides"][0]["text"] + " Otra frase."))
+        with self.assertRaises(StorageMismatchError) as raised:
+            self.start(settings)
+        self.assertIn("guides.json", str(raised.exception))
+
+    def test_a_storage_without_a_manifest_stops_the_start(self):
+        settings = offline_storage(self.folder)
+        (settings.storage_dir / "manifest.json").unlink()
+        with self.assertRaises(StorageMismatchError) as raised:
+            self.start(settings)
+        self.assertIn("manifest.json", str(raised.exception))
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class RebuiltStorageTest(unittest.TestCase):
+    """A running assistant on a copy of the seed. The embedder is the constant one, so nothing loads the model."""
+
+    def setUp(self):
+        """The folder's cleanup is registered first, so it runs last: after the assistant has closed its files."""
+        from src.agent import OutfitAssistant
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        self.enterContext(mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                                     lambda _, texts: constant_embedding(texts)))
+        self.data = seed_copy(Path(tmp.name) / "data")
+        self.settings = offline_storage(Path(tmp.name) / "storage", data_dir=self.data)
+        self.assistant = OutfitAssistant(settings=self.settings, mode="off")
+        self.addCleanup(self.assistant.close)
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
+
+    def test_a_catalog_save_leaves_a_storage_the_next_start_accepts(self):
+        """The admin's catalog save writes data/ and calls reload(rebuild=True)."""
+        from src.agent import OutfitAssistant
+
+        edit_json(self.data / "catalog.json", lambda catalog: catalog["jackets"][0].update(
+            price=catalog["jackets"][0]["price"] + 1000))
+        self.assistant.reload(rebuild=True)
+        self.assertEqual(manifest.differences(self.settings), [])
+        _, turn = self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
+        self.assertIn("stock", [stage.name for stage in turn.stages])
+        OutfitAssistant(settings=self.settings, mode="off").close()
+
+    def test_a_sheet_the_stock_base_lacks_names_the_mismatch_and_the_rebuild(self):
+        """The base is rebuilt without jackets under the running assistant, as a build from other data would leave it."""
+        self.assistant.stock_db.close()
+        build_stock_db(self.settings.stock_db_path,
+                       [product for product in seed_data.load_products(self.data) if product["type"] != "jacket"])
+        self.assistant.reload()
+        with self.assertRaises(StorageMismatchError) as raised:
+            self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
+        self.assertIn("python -m src.infra.build", str(raised.exception))
 
 
 if __name__ == "__main__":

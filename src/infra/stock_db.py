@@ -4,8 +4,10 @@
 (docs/CONTRACT.md): ``(sku, size) -> {"stock": int, "price": int}``.
 
 The base is generated from ``data/catalog.json`` and rebuilt from scratch every
-time, so it never drifts from the seed. The agent opens it read-only; the
-read-only guarantee comes from the connection, not from a prompt.
+time. It does not follow later edits to the seed by itself: the build records the
+catalog it came from in the storage manifest (``src/infra/manifest.py``), and the
+assistant refuses to start on a base that no longer matches ``DATA_DIR``. The agent
+opens it read-only; the read-only guarantee comes from the connection, not from a prompt.
 """
 from __future__ import annotations
 

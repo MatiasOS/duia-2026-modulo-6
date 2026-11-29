@@ -43,22 +43,39 @@ def _load_dotenv() -> None:
     load_dotenv()
 
 
+def _storage_for(data_dir: Path) -> Path:
+    """The storage generated from ``data_dir``: ``data`` -> ``storage``, ``data/full`` -> ``storage/full``.
+
+    A data folder outside ``data/`` gets the default ``storage``; the storage manifest
+    still refuses it if it was built from other data. The path is resolved first, so
+    ``..`` or a link to the repository never maps a storage into ``data/`` itself.
+    """
+    try:
+        return ROOT / "storage" / data_dir.resolve().relative_to((ROOT / "data").resolve())
+    except ValueError:
+        return ROOT / "storage"
+
+
 def load_settings() -> Settings:
     """Settings from ``DATA_DIR``, ``STORAGE_DIR`` and ``EMBEDDING_MODEL`` (all optional).
 
     ``DATA_DIR`` defaults to ``data`` (the benchmark's seed); ``run.py`` points it at
-    ``data/full`` (the 150-product installation catalog) unless ``--seed`` is given.
+    ``data/full`` (the 200-product installation catalog) unless ``--seed`` is given.
 
-    A relative ``STORAGE_DIR`` is resolved from the repository root, so the
-    result does not depend on the directory the process was started from.
+    Without ``STORAGE_DIR`` the storage follows ``DATA_DIR`` (``data`` -> ``storage``,
+    ``data/full`` -> ``storage/full``), so one variable picks a dataset and its generated
+    files together. An explicit ``STORAGE_DIR`` always wins.
+
+    Relative paths are resolved from the repository root, so the result does not
+    depend on the directory the process was started from.
     """
     _load_dotenv()
-    storage_dir = Path(os.environ.get("STORAGE_DIR") or "storage")
-    if not storage_dir.is_absolute():
-        storage_dir = ROOT / storage_dir
     data_dir = Path(os.environ.get("DATA_DIR") or "data")
     if not data_dir.is_absolute():
         data_dir = ROOT / data_dir
+    storage_dir = Path(os.environ["STORAGE_DIR"]) if os.environ.get("STORAGE_DIR") else _storage_for(data_dir)
+    if not storage_dir.is_absolute():
+        storage_dir = ROOT / storage_dir
     return Settings(
         data_dir=data_dir,
         storage_dir=storage_dir,

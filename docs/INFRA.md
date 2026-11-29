@@ -16,6 +16,12 @@ python3 -m unittest discover -s tests -t .  # tests de la infraestructura
 
 `python3 -m src.infra.build` es idempotente (reconstruye todo) y acepta `--stock-only` o `--index-only`. La primera vez descarga el modelo de embeddings de Hugging Face (queda en caché). Si cambia algo en `data/`, hay que volver a correrlo: `storage/` deriva de `data/` y no se edita a mano (regla 7 de `AGENTS.md`). `storage/` no se versiona. Las variables opcionales (`STORAGE_DIR`, `EMBEDDING_MODEL`) están en `.env.example`.
 
+**Cada dataset tiene su storage.** Sin `STORAGE_DIR`, la carpeta generada sale de `DATA_DIR`: `data` → `storage/` y `data/full` → `storage/full/`. Así `DATA_DIR=data/full python3 -m src.infra.build` construye `storage/full/` y no pisa el storage del benchmark. Un `STORAGE_DIR` explícito se respeta tal cual. `run.py` fija solo `DATA_DIR`.
+
+**El manifiesto.** Cada build deja `manifest.json` en el storage, con una entrada por parte: la base de stock registra la carpeta de datos y un hash de `catalog.json`; el índice, la carpeta, los hashes de `catalog.json` y `guides.json` y el modelo de embeddings. `--stock-only` e `--index-only` actualizan solo su parte, y el guardado de catálogo del admin también lo actualiza. El hash es del contenido: reindentar un JSON o cambiar sus fines de línea no cuenta como cambio.
+
+El asistente compara el manifiesto con `DATA_DIR` al arrancar y no arranca si el storage es de otro catálogo, si un `data/*.json` cambió sin reconstruir o si la base y el índice salieron de datos distintos. El error (`StorageMismatchError`) nombra las dos carpetas, lo que cambió y el comando para reconstruir. `python run.py` hace la misma comparación y reconstruye solo. Un storage construido antes de que existiera el manifiesto no lo tiene: la primera vez hay que reconstruirlo (`python3 -m src.infra.build`, o dejar que `run.py` lo haga).
+
 ## Cómo la usa el agente
 
 ```python

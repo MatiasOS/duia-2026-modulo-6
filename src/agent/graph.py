@@ -29,6 +29,7 @@ from eval.contract import STOCK_TOOL, Product, Recommendation, Stage, ToolCall, 
 from src.agent import replies, rules
 from src.agent.ranking import Item, Preferences, combinations, rank, requested_types, violations
 from src.agent.understanding import Understanding, understand
+from src.infra.manifest import StorageMismatchError, rebuild_hint
 from src.infra.stock_db import UnknownProductError
 from src.rag.generator import extract_citations
 from src.rag.prompt import describe_product
@@ -336,7 +337,14 @@ class TurnGraph:
         return {"user": user, "details": details}
 
     def stock(self, state: TurnState) -> dict:
-        """The stock tool, once per retrieved product, in the user's size for its garment."""
+        """The stock tool, once per retrieved product, in the user's size for its garment.
+
+        A sheet the stock base does not have raises ``StorageMismatchError`` instead of being
+        skipped: the sheet comes from the index in this same turn, so a missing row means the
+        index and the base were built from different data, which the start refuses and a
+        silent skip would hide. ``selection`` skips instead, because its SKUs come from an
+        earlier turn and the admin may have removed one since.
+        """
         understanding = state["understanding"]
         context = understanding.context
         wanted = set(requested_types(context))
@@ -344,7 +352,13 @@ class TurnGraph:
         turn = state["turn"]
         items = []
         for sheet in state["retrieval"].sheets:
-            facts = self.a.stock_db.product(sheet.id)
+            try:
+                facts = self.a.stock_db.product(sheet.id)
+            except UnknownProductError as error:
+                raise StorageMismatchError(
+                    f"the RAG index holds {sheet.id} but the stock base does not: they were built from "
+                    f"different data. {rebuild_hint(self.a.settings)}"
+                ) from error
             if facts["type"] not in wanted:
                 continue
             facts["fits_occasion"] = bool(occasion) and occasion in facts.get("occasions", [])

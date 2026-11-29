@@ -3,10 +3,9 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from src.infra import seed_data
+from src.infra.build import build_index, build_stock
 from src.infra.config import ROOT, Settings, load_settings
-from src.infra.corpus_index import CorpusIndex, documents_from_seed
-from src.infra.stock_db import build_stock_db
+from src.infra.corpus_index import CorpusIndex
 
 
 def constant_embedding(texts: list[str]) -> list[list[float]]:
@@ -28,14 +27,14 @@ def seed_copy(target: Path) -> Path:
 def offline_storage(folder: Path, data_dir: Path = ROOT / "data") -> Settings:
     """Settings whose storage is ``folder``: the stock base of ``data_dir`` and a RAG index built with a constant embedder.
 
-    Starting ``OutfitAssistant`` on it never loads the embedding model, as long as nothing searches the index.
+    Both parts are recorded in the storage manifest, as a build records them. Starting ``OutfitAssistant``
+    on it never loads the embedding model, as long as nothing searches the index.
     """
     settings = replace(load_settings(), data_dir=Path(data_dir), storage_dir=Path(folder))
-    products, guides = seed_data.load_products(settings.data_dir), seed_data.load_guides(settings.data_dir)
-    build_stock_db(settings.stock_db_path, products)
+    build_stock(settings)
     index = CorpusIndex(settings.chroma_dir, settings.embedding_model, embedder=constant_embedding)
     try:
-        index.rebuild(documents_from_seed(products, guides))
+        build_index(settings, index)
     finally:
         index.close()
     return settings
@@ -44,14 +43,14 @@ def offline_storage(folder: Path, data_dir: Path = ROOT / "data") -> Settings:
 def failed_build_storage(folder: Path) -> Settings:
     """Settings whose storage is what a build leaves when the embedding model cannot be downloaded.
 
-    The stock base is built and the Chroma files exist, but the index holds no documents.
+    The stock base is built and recorded in the manifest, and the Chroma files exist, but the index
+    holds no documents and is not recorded.
     """
     settings = replace(load_settings(), data_dir=ROOT / "data", storage_dir=Path(folder))
-    products, guides = seed_data.load_products(settings.data_dir), seed_data.load_guides(settings.data_dir)
-    build_stock_db(settings.stock_db_path, products)
+    build_stock(settings)
     index = CorpusIndex(settings.chroma_dir, settings.embedding_model, embedder=model_download_fails)
     try:
-        index.rebuild(documents_from_seed(products, guides))
+        build_index(settings, index)
     except OSError:
         pass
     finally:

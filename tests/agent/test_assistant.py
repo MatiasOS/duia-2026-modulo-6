@@ -173,7 +173,10 @@ class AssistantTest(unittest.TestCase):
         self.assert_scored_against_the_query(turn)
 
     def test_a_cocktail_guide_carries_its_similarity_to_the_query(self):
-        """The cóctel guide enters through the event search and the lexical backup (``rules.OCCASION_PHRASE``)."""
+        """With the seed's embeddings the cóctel guide is the event phrase's closest, so the event search adds it.
+
+        The lexical backup's own path, a guide only it finds, is ``test_graph.LexicalBackupTest``.
+        """
         _, turn = self.offline.run_turn(self.offline.new_state(None), "Es para un cóctel after office, saco talle 50")
         self.assertIn("GUIA-15", [c.id for c in turn.retrieved_contexts])
         self.assert_scored_against_the_query(turn)

@@ -7,7 +7,9 @@ another dataset, or a ``data/*.json`` edited without rebuilding left a storage t
 started without error and answered from another catalog (issue #31).
 
 Each build records its part in ``manifest.json`` once that part is built: the data folder,
-a hash of every file the part is built from, and, for the index, the embedding model.
+a hash of every file the part is built from, and, for the index, the embedding model. The
+data is hashed before the build reads it, so an edit made meanwhile shows as a difference
+instead of passing for built.
 ``differences`` compares the record with the current ``DATA_DIR`` and says what changed.
 The content decides a match, not the folder: the folder is only reported, and the JSON is
 hashed in canonical form, so indentation and line endings are not a change. A storage
@@ -20,8 +22,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 from src.infra.config import ROOT, Settings
 
@@ -81,25 +84,28 @@ def _read(settings: Settings) -> Optional[dict]:
     return document if isinstance(document, dict) else None
 
 
-def _record(settings: Settings, part: str) -> None:
-    """Write ``part`` as built now from ``settings``, keeping the other part; a manifest that cannot be read is replaced."""
+def _write(settings: Settings, part: str, entry: dict) -> None:
+    """Write ``entry`` as ``part``'s record, keeping the other part; a manifest that cannot be read is replaced."""
     path = settings.storage_dir / MANIFEST_NAME
     document = (_read(settings) if path.is_file() else None) or {}
-    document[part] = _current(settings, part)
+    document[part] = entry
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     partial.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(partial, path)
 
 
-def record_stock(settings: Settings) -> None:
-    """Record that the stock base was just built from ``settings.data_dir``."""
-    _record(settings, "stock")
+@contextmanager
+def recording(settings: Settings, part: str) -> Iterator[None]:
+    """Record ``part`` (``"stock"`` or ``"index"``) as built from ``settings`` once the block that builds it finishes.
 
-
-def record_index(settings: Settings) -> None:
-    """Record that the RAG index was just built from ``settings.data_dir`` with ``settings.embedding_model``."""
-    _record(settings, "index")
+    The data is hashed when the block starts, before the build reads it: an edit made while the
+    part is being built leaves a record that differs from the data, so the next check asks for a
+    rebuild. A block that raises records nothing, and the previous record stays.
+    """
+    entry = _current(settings, part)
+    yield
+    _write(settings, part, entry)
 
 
 def differences(settings: Settings) -> list[str]:

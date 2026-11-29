@@ -18,6 +18,7 @@ from src.infra import build, manifest
 from src.infra import config as infra_config
 from src.infra.build import storage_ready
 from src.infra.config import ROOT, load_settings
+from src.infra.corpus_index import CorpusIndex
 from tests.infra.broken_data import BROKEN_DATA, break_data
 from tests.storage import constant_embedding, failed_build_storage, offline_storage, seed_copy
 
@@ -123,6 +124,25 @@ class BuildRecordsTheManifestTests(unittest.TestCase):
         self.assertTrue((self.storage / "manifest.json").is_file())
         self.assertEqual(manifest.differences(settings(self.storage, SEED)), [])
         self.assertTrue(storage_ready(settings(self.storage, SEED)))
+
+    def test_a_data_edit_during_a_build_is_not_recorded_as_built(self):
+        """The index is embedded from the guides as they were; one edited meanwhile must not pass for built."""
+        data = seed_copy(Path(self.storage.parent) / "data")
+        current = settings(self.storage, data)
+
+        def embed_while_guides_change(texts: list[str]) -> list[list[float]]:
+            guides = data / "guides.json"
+            guides.write_text(guides.read_text(encoding="utf-8").replace('"text": "', '"text": "Editada. ', 1),
+                              encoding="utf-8")
+            return constant_embedding(texts)
+
+        build.build_stock(current)
+        index = CorpusIndex(current.chroma_dir, current.embedding_model, embedder=embed_while_guides_change)
+        try:
+            build.build_index(current, index)
+        finally:
+            index.close()
+        self.assertEqual(self.parts_that_differ(data), ["the RAG index"])
 
     def test_stock_only_and_index_only_update_only_their_part(self):
         self.assertEqual(self.build(data_dir=SEED), 0)

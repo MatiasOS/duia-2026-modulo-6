@@ -29,8 +29,8 @@ def build_stock(settings: Settings) -> None:
 
     A build that raises records nothing: the previous base and its record stay as they were.
     """
-    stock_db.build_stock_db(settings.stock_db_path, seed_data.load_products(settings.data_dir))
-    manifest.record_stock(settings)
+    with manifest.recording(settings, "stock"):
+        stock_db.build_stock_db(settings.stock_db_path, seed_data.load_products(settings.data_dir))
 
 
 def build_index(settings: Settings, index: CorpusIndex) -> int:
@@ -38,11 +38,10 @@ def build_index(settings: Settings, index: CorpusIndex) -> int:
 
     The caller owns ``index`` (and its embedder) and closes it. A rebuild that raises records nothing.
     """
-    products = seed_data.load_products(settings.data_dir)
-    guides = seed_data.load_guides(settings.data_dir)
-    indexed = index.rebuild(documents_from_seed(products, guides))
-    manifest.record_index(settings)
-    return indexed
+    with manifest.recording(settings, "index"):
+        products = seed_data.load_products(settings.data_dir)
+        guides = seed_data.load_guides(settings.data_dir)
+        return index.rebuild(documents_from_seed(products, guides))
 
 
 def storage_ready(settings: Settings) -> bool:

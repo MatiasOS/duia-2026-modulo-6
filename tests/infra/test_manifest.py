@@ -34,10 +34,9 @@ class ManifestTests(unittest.TestCase):
     def recorded(self, data_dir: Path, parts: tuple = ("stock", "index")) -> Settings:
         """Settings for ``data_dir`` on this test's storage, with ``parts`` recorded from it."""
         current = settings(self.storage, data_dir)
-        if "stock" in parts:
-            manifest.record_stock(current)
-        if "index" in parts:
-            manifest.record_index(current)
+        for part in parts:
+            with manifest.recording(current, part):
+                pass
         return current
 
     def test_a_storage_without_a_manifest_differs(self):
@@ -95,7 +94,8 @@ class ManifestTests(unittest.TestCase):
     def test_recording_one_part_keeps_the_other(self):
         """A --stock-only build from another dataset leaves the index recorded from the first one."""
         self.recorded(SEED)
-        manifest.record_stock(settings(self.storage, FULL))
+        with manifest.recording(settings(self.storage, FULL), "stock"):
+            pass
         on_full = manifest.differences(settings(self.storage, FULL))
         on_seed = manifest.differences(settings(self.storage, SEED))
         self.assertEqual(len(on_full), 1)
@@ -130,6 +130,12 @@ class ManifestTests(unittest.TestCase):
             manifest.check(settings(self.storage, SEED))
         for text in ("'data/full'", "'data'", "python -m src.infra.build"):
             self.assertIn(text, str(raised.exception))
+
+    def test_a_build_that_raises_records_nothing(self):
+        self.recorded(SEED)
+        with self.assertRaises(RuntimeError), manifest.recording(settings(self.storage, FULL), "stock"):
+            raise RuntimeError("the build failed")
+        self.assertEqual(manifest.differences(settings(self.storage, SEED)), [])
 
     def test_check_accepts_a_matching_storage(self):
         manifest.check(self.recorded(SEED))

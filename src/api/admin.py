@@ -1,7 +1,8 @@
 """Admin endpoints: catalog, guides, images and settings (``/admin/...``).
 
 If ``ADMIN_PASSWORD`` is set in ``.env``, every call needs it in the
-``X-Admin-Password`` header; without it the admin is open (a local demo).
+``X-Admin-Password`` header; without it the admin is open (a local demo), and
+``run.py`` refuses a ``--host`` other than this machine.
 Every change is validated before it is written; a catalog change rebuilds the
 stock base and the RAG index, and the running assistant picks it up at once.
 A settings change the assistant cannot run with (the LLM mode ``on`` without
@@ -26,8 +27,14 @@ from src.rag.generator import LLMConfigurationError
 
 
 def require_admin(x_admin_password: Optional[str] = Header(None)) -> None:
+    """Answer 401 unless the ``X-Admin-Password`` header matches ``ADMIN_PASSWORD`` (open when it is unset).
+
+    The two sides are compared as UTF-8 bytes: ``secrets.compare_digest`` raises ``TypeError``
+    on a ``str`` with an ñ or an accent instead of answering. The header arrives decoded as
+    Latin-1, which is how the admin page's ``requests`` encodes it, so those passwords match.
+    """
     expected = os.environ.get("ADMIN_PASSWORD")
-    if expected and not secrets.compare_digest(x_admin_password or "", expected):
+    if expected and not secrets.compare_digest((x_admin_password or "").encode(), expected.encode()):
         raise HTTPException(401, "admin password required (X-Admin-Password)")
 
 

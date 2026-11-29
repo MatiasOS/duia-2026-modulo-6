@@ -50,6 +50,18 @@ def _fingerprint(path: Path) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _unreadable(settings: Settings) -> list[str]:
+    """The data files the storage is built from that cannot be read as JSON, each with why and how to find out more."""
+    problems = []
+    for name in dict.fromkeys(name for _, names in PARTS.values() for name in names):
+        try:
+            _fingerprint(settings.data_dir / name)
+        except (OSError, ValueError) as error:
+            problems.append(f"{_shown(settings.data_dir / name)} cannot be read ({error}): "
+                            "check the data with python -m src.infra.validate")
+    return problems
+
+
 def _current(settings: Settings, part: str) -> dict:
     """What ``part`` would record if it were built now from ``settings``."""
     record = {"data_dir": _shown(settings.data_dir)}
@@ -91,7 +103,14 @@ def record_index(settings: Settings) -> None:
 
 
 def differences(settings: Settings) -> list[str]:
-    """Why the storage does not match ``settings``: one reason per part (the stock base, then the index); empty if it does."""
+    """Why the storage does not match ``settings``: one reason per part (the stock base, then the index); empty if it does.
+
+    A data file that cannot be read is named first, on its own: nothing can be compared with it,
+    and the build would refuse it too.
+    """
+    problems = _unreadable(settings)
+    if problems:
+        return problems
     storage = _shown(settings.storage_dir)
     if not (settings.storage_dir / MANIFEST_NAME).is_file():
         return [f"{storage} has no {MANIFEST_NAME}: it was built before the manifest existed, or by hand"]

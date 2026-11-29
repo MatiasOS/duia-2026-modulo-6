@@ -83,6 +83,13 @@ class StorageReadyTests(unittest.TestCase):
             self.assertTrue(storage_ready(settings))
             self.assertFalse(storage_ready(replace(settings, data_dir=SEED)))
 
+    def test_a_storage_whose_data_cannot_be_read_is_not_ready(self):
+        """run.py then runs the build, whose validator says what is wrong with the file."""
+        with tempfile.TemporaryDirectory() as folder:
+            settings = offline_storage(Path(folder) / "storage", data_dir=seed_copy(Path(folder) / "data"))
+            (settings.data_dir / "catalog.json").write_text('{"jackets": [', encoding="utf-8")
+            self.assertFalse(storage_ready(settings))
+
     def test_a_storage_without_a_manifest_is_not_ready(self):
         """A storage built before the manifest existed: run.py rebuilds it once."""
         with tempfile.TemporaryDirectory() as folder:

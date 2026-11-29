@@ -111,6 +111,19 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("manifest.json", reasons[0])
         self.assertEqual(manifest.differences(self.recorded(SEED)), [])
 
+    def test_a_data_file_that_cannot_be_read_is_a_difference_naming_it(self):
+        """A hand edit that breaks the JSON, or a missing file: named, with the validator to run, not a bare traceback."""
+        current = self.recorded(seed_copy(self.folder / "data"))
+        (current.data_dir / "catalog.json").write_text('{"jackets": [', encoding="utf-8")
+        (current.data_dir / "guides.json").unlink()
+        reasons = manifest.differences(current)
+        self.assertEqual(len(reasons), 2)
+        self.assertIn("catalog.json", reasons[0])
+        self.assertIn("guides.json", reasons[1])
+        self.assertTrue(all("python -m src.infra.validate" in reason for reason in reasons), reasons)
+        with self.assertRaises(manifest.StorageMismatchError):
+            manifest.check(current)
+
     def test_check_raises_naming_the_folders_and_the_build_command(self):
         self.recorded(FULL)
         with self.assertRaises(manifest.StorageMismatchError) as raised:

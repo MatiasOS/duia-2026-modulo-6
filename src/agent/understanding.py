@@ -206,16 +206,23 @@ def _says_color(color: str, text: str) -> bool:
 
 
 def _says_amount(text: str) -> bool:
-    """A number, in digits or as "mil" / "lucas" ("doscientos mil")."""
-    return bool(re.search(r"\d|\b(?:mil|lucas?)\b", text))
+    """An amount, in digits or in words: "doscientos mil", "250 lucas", "un millón", "medio palo"."""
+    return bool(re.search(r"\d|\b(?:mil|millon(?:es)?|lucas?|palos?)\b", text))
 
 
 def _shares_a_word(phrase: str, text: str) -> bool:
-    """A word of four or more letters of ``phrase`` starts a word of the text ("zapato" in "zapatos").
+    """The phrase is in the text as written, or they share a word: one starts the other.
 
-    Shorter words ("de", "la", "mi") are in every message, so they never decide.
+    Words count from four letters ("zapato" and "zapatos", "cumple" and "cumpleaños"): shorter
+    ones ("de", "la", "mi") are in every message, so they never decide. A short phrase still
+    counts as written ("un té", or "bar" added as an event word in the admin).
     """
-    return any(re.search(rf"\b{re.escape(word)}", text) for word in re.findall(r"\w{4,}", rules.plain(phrase)))
+    whole = rules.plain(phrase).strip()
+    if whole and re.search(rf"(?<!\w){re.escape(whole)}(?!\w)", text):
+        return True
+    said = re.findall(r"\w{4,}", text)
+    return any(word.startswith(other) or other.startswith(word)
+               for word in re.findall(r"\w{4,}", whole) for other in said)
 
 
 _TENS = dict([("treinta", 30), ("cuarenta", 40), ("cincuenta", 50), ("sesenta", 60)])
@@ -239,8 +246,9 @@ def validate(reading: rules.Reading, message: str) -> rules.Reading:
     sometimes repeats it ("44" copied from its own prompt; a shirt size echoed after "mejor sin
     camisa"). A season needs a season word or a month; a numeric size, its number in digits or
     words; a shirt size, its letter or a word for it ("mediana"); a color, a word for it; a budget,
-    a number or "mil"/"lucas"; an event "other" and each own-garment description, a word of four
-    or more letters of their text; a shirt or garment to buy, its noun. The model's
+    a number or an amount word ("mil", "lucas", "millón", "palo"); an event "other" and each
+    own-garment description, their text as written or a word in common ("cumple" for
+    "cumpleaños"); a shirt or garment to buy, its noun. The model's
     ``night_wedding`` is not checked: it is there to read paraphrases of the event ("nos casamos
     el sábado a las 21") that no word list covers.
     """
@@ -294,8 +302,8 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
 
     The model tends to copy the jacket size onto "mi pantalón": only a purchase the rules saw
     gets a trousers or shoes size from it. A garment the rules read as a purchase is not owned,
-    even when the model read it so. A color the rules read as rejected in this message is not the
-    color asked for, even when the model reads it so.
+    even when the model read it so. The model's color is not the color asked for when either
+    reader read it as rejected in this message.
     """
     if by_llm is None:
         sources = {slot: "rules" for slot in _stated(by_rules)}
@@ -328,7 +336,8 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
             merged.event_text = by_llm.event_text or by_rules.event_text
     merged.season = pick("season", by_rules.season, by_llm.season)
     merged.budget = pick("budget", by_rules.budget, by_llm.budget)
-    llm_color = by_llm.color if by_llm.color not in by_rules.excluded_colors else None
+    rejected = by_rules.excluded_colors + by_llm.excluded_colors
+    llm_color = by_llm.color if by_llm.color not in rejected else None
     merged.color = pick("color", by_rules.color, llm_color)
     for garment in ("trousers", "shoes"):
         if not by_rules.wants.get(garment):

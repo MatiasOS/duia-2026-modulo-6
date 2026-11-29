@@ -165,6 +165,16 @@ class ValidationTest(unittest.TestCase):
                 self.assertEqual(validate(rules.Reading(sizes={"shirt": size}), message).sizes, {"shirt": size})
         self.assertEqual(validate(rules.Reading(budget=300000), "300 mil").budget, 300000)
 
+    def test_a_budget_said_in_words_is_kept(self):
+        for message, budget in (("tengo hasta un millón", 1000000), ("puedo gastar medio palo", 500000)):
+            with self.subTest(message=message):
+                self.assertEqual(validate(rules.Reading(budget=budget), message).budget, budget)
+
+    def test_a_short_event_word_from_the_admin_still_names_the_event(self):
+        with mock.patch.object(rules, "OTHER_EVENT_WORDS", ("bar",)):
+            u = understand("Vamos a un bar.", RequestContext(), {}, "", False)
+        self.assertEqual((u.context.event, u.event_text), ("other", "bar"))
+
 
 class GarmentsTest(unittest.TestCase):
     """Trousers and shoes: owned when said so, bought when asked for, sized when given a number."""
@@ -452,6 +462,17 @@ class LLMEchoTest(unittest.TestCase):
         previous = RequestContext(event="night_wedding", sizes={"jacket": 50}, color="azul")
         u = understand("Que no sea azul", previous, {}, "", False, llm_reader=FixedReader(color="azul"))
         self.assertEqual((u.context.color, u.excluded_colors), (None, ["azul"]))
+
+    def test_a_color_only_the_model_reads_as_rejected_is_not_asked_for(self):
+        previous = RequestContext(event="night_wedding", sizes={"jacket": 50}, color="azul")
+        reader = FixedReader(color="azul", excluded_colors=["azul"])
+        u = understand("el azul no me gusta", previous, {}, "", False, llm_reader=reader)
+        self.assertEqual((u.context.color, u.excluded_colors), (None, ["azul"]))
+
+    def test_a_clipped_event_word_still_names_the_event(self):
+        reader = FixedReader(event="other", event_text="cumpleaños")
+        u = understand("voy a un cumple", RequestContext(), {}, "", False, llm_reader=reader)
+        self.assertEqual((u.context.event, u.event_text), ("other", "cumpleaños"))
 
     def test_a_size_answering_another_garment_is_not_the_jackets(self):
         previous = RequestContext(event="night_wedding", sizes={"jacket": 50})

@@ -26,8 +26,14 @@ from src.rag.generator import LLMConfigurationError
 
 
 def require_admin(x_admin_password: Optional[str] = Header(None)) -> None:
+    """Answer 401 unless the ``X-Admin-Password`` header matches ``ADMIN_PASSWORD`` (open when it is unset).
+
+    The two sides are compared as UTF-8 bytes: ``secrets.compare_digest`` raises ``TypeError``
+    on a ``str`` with an ñ or an accent instead of answering. The header arrives decoded as
+    Latin-1, which is how the admin page's ``requests`` encodes it, so those passwords match.
+    """
     expected = os.environ.get("ADMIN_PASSWORD")
-    if expected and not secrets.compare_digest(x_admin_password or "", expected):
+    if expected and not secrets.compare_digest((x_admin_password or "").encode(), expected.encode()):
         raise HTTPException(401, "admin password required (X-Admin-Password)")
 
 

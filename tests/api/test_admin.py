@@ -6,6 +6,7 @@ for catalog saves, an embedder that fails on one marked text, as an offline mode
 stock base build that fails on one marked name, as SQLite does on a constraint. The validator
 refuses the data that broke the stock base for real (a null name), so the failure is marked.
 """
+import asyncio
 import base64
 import os
 import sqlite3
@@ -248,6 +249,65 @@ class AdminCatalogSaveTest(unittest.TestCase):
                                     json={"content_type": "image/png", "data_base64": png})
         self.assertEqual(response.status_code, 200)
         self.assertEqual((response.json()["ok"], response.json()["image"]), (True, "/images/SAC-0388.png"))
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or fastapi's test client is not installed")
+class AdminPasswordTest(unittest.TestCase):
+    """``ADMIN_PASSWORD`` with an ñ or an accent: the right one gets in, any other gets 401, never 500."""
+
+    def test_password_rows(self):
+        """The rows of the brief's snippet, plus None and an ñ against an ASCII password."""
+        from fastapi import HTTPException
+
+        from src.api.admin import require_admin
+
+        rows = [("secreto", "secreto", None), ("secreto", "otra", 401),
+                ("contraseña", "contraseña", None), ("contraseña", "", 401),
+                ("contraseña", None, 401), ("secreto", "contraseña", 401)]
+        for expected, sent, status in rows:
+            with self.subTest(expected=expected, sent=sent), \
+                    mock.patch.dict(os.environ, {"ADMIN_PASSWORD": expected}):
+                if status is None:
+                    self.assertIsNone(require_admin(sent))
+                else:
+                    with self.assertRaises(HTTPException) as caught:
+                        require_admin(sent)
+                    self.assertEqual(caught.exception.status_code, status)
+
+    def test_page_header_with_enye_over_http(self):
+        """The admin page's ``requests`` sends the header as Latin-1 bytes, and Starlette decodes it as Latin-1."""
+        from fastapi import Depends
+
+        from src.api.admin import require_admin
+
+        app = FastAPI()
+        app.get("/", dependencies=[Depends(require_admin)])(lambda: {"ok": True})
+        with mock.patch.dict(os.environ, {"ADMIN_PASSWORD": "contraseña"}):
+            right = status_for_raw_header(app, "contraseña".encode("latin-1"))
+            wrong = status_for_raw_header(app, "contraseño".encode("latin-1"))
+        self.assertEqual((right, wrong), (200, 401))
+
+
+def status_for_raw_header(app, password: bytes) -> int:
+    """The status ``app`` answers to ``GET /`` whose ``X-Admin-Password`` carries ``password`` off the wire.
+
+    It calls the ASGI app as uvicorn does, with the header's raw bytes. Starlette's TestClient
+    cannot stand in here: it re-encodes every header value as UTF-8 before the app sees it.
+    """
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+             "scheme": "http", "path": "/", "raw_path": b"/", "query_string": b"", "root_path": "",
+             "headers": [(b"x-admin-password", password)], "client": ("127.0.0.1", 50000),
+             "server": ("127.0.0.1", 8000)}
+    sent: list[dict] = []
+
+    async def receive() -> dict:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict) -> None:
+        sent.append(message)
+
+    asyncio.run(app(scope, receive, send))
+    return next(message["status"] for message in sent if message["type"] == "http.response.start")
 
 
 if __name__ == "__main__":

@@ -543,12 +543,30 @@ class DescribeTest(unittest.TestCase):
     def tearDown(self):
         admin_settings.apply(admin_settings.defaults())
 
-    def start(self):
+    def start(self, mode: str | None = "off"):
+        """An assistant on the test storage; ``mode=None`` lets ``AGENT_LLM`` or the admin page decide the mode."""
         from src.agent import OutfitAssistant
 
-        assistant = OutfitAssistant(settings=self.settings, mode="off")
+        assistant = OutfitAssistant(settings=self.settings, mode=mode)
         self.addCleanup(assistant.close)
         return assistant
+
+    def save_llm_mode(self, mode: str) -> None:
+        SettingsStore(self.settings.storage_dir / "admin_settings.json").update("llm", {"mode": mode})
+
+    def test_a_saved_llm_mode_that_does_not_run_is_not_an_override(self):
+        """``run.py --seed`` saves the page's mode; a benchmark with ``AGENT_LLM=off`` never runs it."""
+        self.save_llm_mode("on")
+        self.assertEqual(self.start().describe()["admin_overrides"], [])
+        with mock.patch.dict(os.environ, {"AGENT_LLM": "off"}):
+            running = self.start(mode=None).describe()
+        self.assertEqual((running["llm_mode"], running["admin_overrides"]), ("off", []))
+
+    def test_a_saved_llm_mode_that_runs_is_an_override(self):
+        saved = "auto" if admin_settings.defaults()["llm"]["mode"] == "off" else "off"
+        self.save_llm_mode(saved)
+        running = self.start(mode=None).describe()
+        self.assertEqual((running["llm_mode"], running["admin_overrides"]), (saved, ["llm"]))
 
     def running_with_prompts(self, **prompts) -> dict:
         """``describe()`` after saving ``prompts`` from the admin page and reloading."""

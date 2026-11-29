@@ -163,13 +163,17 @@ def apply(settings: dict) -> None:
     rules.configure(settings["rules"])
 
 
-def altered_sections(settings: dict) -> list[str]:
+def altered_sections(settings: dict, mode_from_page: bool = True) -> list[str]:
     """The sections of ``settings`` whose value differs from the code's, in ``SECTIONS`` order.
 
     Unlike ``SettingsStore.changed_sections`` (what the file holds), a section saved
-    untouched from the page does not count: it runs the code's values.
+    untouched from the page does not count: it runs the code's values. With
+    ``mode_from_page=False`` (``AGENT_LLM`` or the caller chose the LLM mode) the saved
+    mode never runs, so it does not count either.
     """
     base = defaults()
+    if not mode_from_page:
+        settings = merge(settings, {"llm": {"mode": base["llm"]["mode"]}})
     return [section for section in SECTIONS if settings[section] != base[section]]
 
 

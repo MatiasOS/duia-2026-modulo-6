@@ -43,7 +43,6 @@ from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import StockDB
 from src.rag.config import load_llm_settings, read_api_key
 from src.rag.generator import Generator, build_llm
-from src.rag.prompt import PROMPT_VERSION
 from src.rag.retriever import Retriever
 
 LLM_MODES = ("auto", "on", "off")
@@ -110,11 +109,12 @@ class OutfitAssistant:
         from src.agent import rules
 
         effective = self.admin.effective()
+        mode_from_page = not (self._mode_given or os.environ.get("AGENT_LLM"))
         mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
         if mode not in LLM_MODES:
             raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
         llm_settings = admin_settings.llm_settings(effective)
-        llm, llm_unavailable = self._resolve_llm(mode, llm_settings, strict_llm)
+        llm, llm_unavailable = self._resolve_llm(mode, llm_settings, strict_llm, mode_from_page)
 
         admin_settings.apply(effective)
         self.effective = effective
@@ -134,12 +134,14 @@ class OutfitAssistant:
         self.popularity = _read_json(self.settings.data_dir / "popularity.json")["units_sold"]
 
         self.mode, self.llm_settings, self.llm_unavailable = mode, llm_settings, llm_unavailable
+        self._mode_from_page = mode_from_page
         self.llm = None if mode == "off" else llm
         self._llm_key = (mode, llm_settings)
         self.llm_reader = LLMReader(self.llm) if self.llm is not None else None
         self.generator = Generator(llm=self.llm, settings=self.llm_settings) if self.llm is not None else None
 
-    def _resolve_llm(self, mode: str, llm_settings: Any, strict_llm: bool) -> tuple[Any, Optional[str]]:
+    def _resolve_llm(self, mode: str, llm_settings: Any, strict_llm: bool,
+                     mode_from_page: bool) -> tuple[Any, Optional[str]]:
         """The LLM client for ``mode`` and ``llm_settings``, and why there is none (``None`` if there is).
 
         An ``on`` from the argument or ``AGENT_LLM`` that cannot build the client raises, and so does
@@ -155,8 +157,7 @@ class OutfitAssistant:
                 try:
                     llm = build_llm(llm_settings)
                 except Exception as error:
-                    from_admin = self._mode_given is None and not os.environ.get("AGENT_LLM")
-                    if mode == "on" and (strict_llm or not from_admin):
+                    if mode == "on" and (strict_llm or not mode_from_page):
                         raise
                     llm, unavailable = None, f"{type(error).__name__}: {error}"[:300]
         return llm, unavailable
@@ -184,7 +185,16 @@ class OutfitAssistant:
             self.load(strict_llm=strict_llm)
 
     def describe(self) -> dict:
-        """How the assistant is running: shown by the API, the page and recorded with the benchmark."""
+        """How the assistant is running: shown by the API, the page and recorded with the benchmark.
+
+        The prompts and the admin overrides come from the settings the last ``load()`` applied:
+        ``prompt_hash`` tells two prompt texts apart, ``prompt_version`` says whether the page
+        replaced the code's prompts, and ``admin_overrides`` lists only the sections whose value
+        differs from the code's and runs (a saved LLM mode does not run when ``AGENT_LLM`` or the
+        constructor chose the mode).
+        """
+        from src.admin import settings as admin_settings
+
         return {
             "llm": "groq" if self.llm is not None else "offline",
             "llm_mode": self.mode,
@@ -192,9 +202,10 @@ class OutfitAssistant:
             "agent_model": self.llm_settings.model,
             "temperature": self.llm_settings.temperature,
             "max_tokens": self.llm_settings.max_tokens,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": admin_settings.prompt_version(self.effective),
+            "prompt_hash": admin_settings.prompt_hash(self.effective),
             "embedding_model": self.settings.embedding_model,
-            "admin_overrides": self.admin.changed_sections(),
+            "admin_overrides": admin_settings.altered_sections(self.effective, self._mode_from_page),
         }
 
     def new_state(self, user_id: Optional[str] = None) -> dict:

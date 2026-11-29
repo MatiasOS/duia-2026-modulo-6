@@ -12,6 +12,11 @@ Output goes to ``eval/results/<run_id>/``: ``traces.json``, ``results.json``
 and ``report.md``. Exit code 0 only when every case passes its hard checks in
 every repetition, so the benchmark works as a regression suite.
 
+An assistant whose ``describe()`` reports ``admin_overrides`` (settings saved from
+the admin page that differ from the code's) is refused with exit code 2 before
+anything is written: such a run does not reproduce from the commit.
+``--allow-admin-overrides`` runs it anyway, and the report says so.
+
 Run as a script, it imports through the repo root like everyone else and drops
 ``eval/`` from ``sys.path``, so ``contract`` is never imported twice.
 """
@@ -136,14 +141,33 @@ def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> tuple[list[dict
     return results, accepted
 
 
-def _commit() -> str | None:
+def _admin_overrides(assistant) -> list[str]:
+    """The admin sections the assistant runs with, as its ``describe()`` reports them; none without one."""
+    describe = getattr(assistant, "describe", None)
+    if not callable(describe):
+        return []
+    return list(describe().get("admin_overrides") or [])
+
+
+def _commit(root: Path = ROOT) -> str | None:
+    """The short hash of ``HEAD`` in ``root``, with ``-dirty`` when what the run depends on has uncommitted changes.
+
+    Only ``src/``, ``eval/``, ``data/`` and ``run.py`` count, so stray files elsewhere in the
+    checkout do not mark the run. ``eval/results/`` is left out because a run writes its
+    ``traces.json`` there before this is read. ``None`` outside a git checkout or without git.
+    """
+    def git(*arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=root, capture_output=True, text=True, timeout=5).stdout.strip()
+
     try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=5
-        )
+        commit = git("rev-parse", "--short", "HEAD")
+        if not commit:
+            return None
+        changes = git("status", "--porcelain", "--untracked-files=all",
+                      "--", "src", "eval", "data", "run.py", ":(exclude)eval/results")
     except (OSError, subprocess.SubprocessError):
         return None
-    return out.stdout.strip() or None
+    return f"{commit}-dirty" if changes else commit
 
 
 def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], seed: Seed, args, run_id: str) -> dict:
@@ -299,6 +323,14 @@ def render_report(summary: dict, results: list[dict]) -> str:
         "",
         "Agent: " + (", ".join(f"{k} `{v}`" for k, v in summary["agent_meta"].items()) or "no metadata reported"),
         "",
+    ]
+    if summary["admin_overrides"]:
+        lines += [
+            f"**Admin overrides: {', '.join(summary['admin_overrides'])}.** This run used settings saved from the "
+            "admin page; it does not reproduce from the commit alone.",
+            "",
+        ]
+    lines += [
         f"**Result: {summary['cases_passed']}/{summary['cases']} cases passed.** "
         "A case passes when every hard check (contract conformance and case checks) passes in every repetition. "
         "Soft checks are reported as DIFFERS and never fail a case.",
@@ -353,12 +385,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repetitions", type=int, default=1, help="times each case is run")
     parser.add_argument("--run-id", default=None, help="name of the run (default: date and time)")
     parser.add_argument("--output", default=None, help="output directory (default: eval/results/<run_id>)")
+    parser.add_argument("--allow-admin-overrides", action="store_true",
+                        help="run an assistant that reports admin overrides; the report marks the run")
     args = parser.parse_args(argv)
     if args.repetitions < 1:
         parser.error("--repetitions must be at least 1")
 
     cases, seed = load_cases(), load()
     assistant = harness.load_assistant(args.assistant)
+    overrides = _admin_overrides(assistant)
+    if overrides and not args.allow_admin_overrides:
+        print(f"benchmark refused: the assistant runs with admin overrides in {', '.join(overrides)}. "
+              "Reset those sections from the admin page or delete admin_settings.json from the storage, "
+              "or pass --allow-admin-overrides to run anyway; the report will say so.", file=sys.stderr)
+        return 2
+    if overrides:
+        print(f"warning: running with admin overrides in {', '.join(overrides)} (--allow-admin-overrides); "
+              "report.md marks this run", file=sys.stderr)
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     output = Path(args.output) if args.output else RESULTS / run_id
     output.mkdir(parents=True, exist_ok=True)
@@ -371,6 +414,7 @@ def main(argv: list[str] | None = None) -> int:
 
     results, traces = evaluate(cases, runs, seed)
     summary = summarize(cases, traces, results, seed, args, run_id)
+    summary["admin_overrides"] = overrides
     (output / "results.json").write_text(
         json.dumps({"summary": summary, "cases": results}, ensure_ascii=False, indent=2), encoding="utf-8"
     )

@@ -163,7 +163,8 @@ def _commit(root: Path = ROOT) -> str | None:
         commit = git("rev-parse", "--short", "HEAD")
         if not commit:
             return None
-        changes = git("status", "--porcelain", "--", "src", "eval", "data", "run.py", ":(exclude)eval/results")
+        changes = git("status", "--porcelain", "--untracked-files=all",
+                      "--", "src", "eval", "data", "run.py", ":(exclude)eval/results")
     except (OSError, subprocess.SubprocessError):
         return None
     return f"{commit}-dirty" if changes else commit

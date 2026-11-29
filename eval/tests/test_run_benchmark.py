@@ -234,11 +234,17 @@ class CommitTest(unittest.TestCase):
         self.assertEqual(run_benchmark._commit(repo), git(repo, "rev-parse", "--short", "HEAD"))
 
     def test_a_change_in_src_eval_data_or_run_py_marks_the_commit_dirty(self):
-        for name in ("src/agent.py", "src/new.py", "data/new.json", "run.py"):
+        for name in ("src/agent.py", "src/new.py", "eval/metrics.py", "data/new.json", "run.py"):
             with self.subTest(name):
                 repo = self.make_repo()
                 write(repo / name)
                 self.assertEqual(run_benchmark._commit(repo), git(repo, "rev-parse", "--short", "HEAD") + "-dirty")
+
+    def test_a_new_module_counts_even_where_git_hides_untracked_files(self):
+        repo = self.make_repo()
+        git(repo, "config", "status.showUntrackedFiles", "no")
+        write(repo / "src" / "new.py")
+        self.assertEqual(run_benchmark._commit(repo), git(repo, "rev-parse", "--short", "HEAD") + "-dirty")
 
     def test_results_and_files_outside_the_tracked_folders_do_not_count(self):
         """A versioned run is written before the commit is read, so regenerating it must not mark itself."""

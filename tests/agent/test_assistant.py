@@ -270,11 +270,31 @@ class AssistantTest(unittest.TestCase):
         messages = ["Casamiento de noche en enero, saco talle 50 y zapatos, calzo 42", "sin zapatos"]
         _, turns = self.converse(self.offline, {"user_id": None, "messages": messages})
         self.assertEqual([t.decision for t in turns], ["no_evidence", "recommend"])
-        self.assertIn("seguir solo con el saco", turns[0].response)
-        self.assertIn("«sin zapatos»", turns[0].response)
+        self.assertIn("El catálogo no tiene zapatos. ¿Seguimos solo con el saco?", turns[0].response)
         self.assertEqual({self.seed.products[p.id]["type"] for p in turns[1].recommendation.products}, {"jacket"})
         checks = check_conformance(messages, CaseTrace("rest", turns), self.seed)
         self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
+
+    def test_after_a_missing_garment_any_answer_goes_on_without_it(self):
+        """After a missing garment, any answer goes on without it.
+
+        The reply says the catalog lacks the garment and asks a question; the answer to that
+        question must not run into the same refusal again.
+        """
+        conversations = (
+            ["Casamiento de noche en enero, quiero comprar zapatos, calzo 42", "sí, un saco talle 50"],
+            ["Casamiento de noche en enero, saco talle 50 y zapatos, calzo 42", "sí"],
+        )
+        for messages in conversations:
+            with self.subTest(first=messages[0]):
+                _, turns = self.converse(self.offline, {"user_id": None, "messages": messages})
+                self.assertEqual([t.decision for t in turns], ["no_evidence", "recommend"])
+                self.assertIn("shoes", turns[0].context.sizes)
+                self.assertNotIn("shoes", turns[1].context.sizes)
+                self.assertEqual({self.seed.products[p.id]["type"] for p in turns[1].recommendation.products},
+                                 {"jacket"})
+                checks = check_conformance(messages, CaseTrace("answer", turns), self.seed)
+                self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
 
     def test_the_llm_writes_the_explanation_and_its_citations_count(self):
         assistant = self.make(FakeLLM(text="Para la noche, saco oscuro (GUIA-07) y con pantalón negro va el azul (GUIA-12)."))
@@ -427,7 +447,6 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(len({combo[3]["id"] for combo in options}), 3)
 
 
-@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
 class RepliesTest(unittest.TestCase):
     """The replies on their own: no storage, no model."""
 
@@ -443,6 +462,7 @@ class RepliesTest(unittest.TestCase):
         self.assertEqual(replies.describe_violation("color", item, asked), "es azul, no verde")
 
 
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
 class AdminLLMModeTest(unittest.TestCase):
     """The LLM mode saved from the admin page, with no GROQ_API_KEY: it can never stop the assistant from starting."""
 

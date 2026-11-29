@@ -97,15 +97,13 @@ def not_in_catalog(missing: Sequence[str], rest: Sequence[str]) -> str:
     """The reply when the catalog has no product of a garment the user wants to buy.
 
     ``missing`` are those garments; ``rest`` the other garments the user is shopping for. The
-    reply offers to go on with the rest, and says how: "sin zapatos" drops the garment.
+    reply offers to go on with the rest; the conversation forgets the missing garments
+    (``OutfitAssistant.forget_garments``), so any answer goes on without them.
     """
-    plurals = [GARMENT_PLURAL.get(g, g) for g in missing]
-    text = f"El catálogo no tiene {' ni '.join(plurals)}."
+    text = f"El catálogo no tiene {' ni '.join(GARMENT_PLURAL.get(g, g) for g in missing)}."
     if not rest:
         return f"{text} ¿Querés que busque otra prenda?"
-    others = " y ".join(GARMENT_WITH_ARTICLE.get(g, g) for g in rest)
-    drop = " y ".join(f"sin {p}" for p in plurals)
-    return f"{text} Si querés seguir solo con {others}, decime «{drop}» y te muestro opciones."
+    return f"{text} ¿Seguimos solo con {' y '.join(GARMENT_WITH_ARTICLE.get(g, g) for g in rest)}?"
 
 
 def ask_change(blocked_by: str, ctx: RequestContext, options: Sequence[tuple[Item, ...]],

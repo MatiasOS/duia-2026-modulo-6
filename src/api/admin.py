@@ -1,7 +1,8 @@
 """Admin endpoints: catalog, guides, images and settings (``/admin/...``).
 
 If ``ADMIN_PASSWORD`` is set in ``.env``, every call needs it in the
-``X-Admin-Password`` header; without it the admin is open (a local demo).
+``X-Admin-Password`` header; without it the admin is open (a local demo), and
+``run.py`` refuses a ``--host`` other than this machine.
 Every change is validated before it is written; a catalog change rebuilds the
 stock base and the RAG index, and the running assistant picks it up at once.
 A settings change the assistant cannot run with (the LLM mode ``on`` without

@@ -23,7 +23,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 ROOT = Path(__file__).resolve().parent
+ENV_FILE = ROOT / ".env"
+"""The ``.env`` the API process loads when it starts (``src/infra/config.py``)."""
 
 
 def storage_ready() -> bool:
@@ -53,6 +57,17 @@ def url_host(host: str) -> str:
     if is_loopback(host) or host in ("0.0.0.0", "::"):
         return "localhost"
     return f"[{host}]" if ":" in host else host
+
+
+def admin_password_set() -> bool:
+    """Whether the API will ask for a password: ``ADMIN_PASSWORD`` as its process will see it.
+
+    An exported value wins, even an empty one, because ``load_dotenv`` never overrides it;
+    otherwise the value in ``ENV_FILE``. It reads ``.env`` without loading it into ``os.environ``.
+    """
+    if "ADMIN_PASSWORD" in os.environ:
+        return bool(os.environ["ADMIN_PASSWORD"])
+    return bool(dotenv_values(ENV_FILE).get("ADMIN_PASSWORD"))
 
 
 def wait_until_ready(url: str, process: subprocess.Popen, seconds: int) -> bool:
@@ -97,6 +112,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", action="store_true",
                         help="use the 17-product benchmark seed (data/) instead of the full catalog (data/full/)")
     args = parser.parse_args(argv)
+    if not is_loopback(args.host) and not admin_password_set():
+        print(f"✘ --host {args.host} opens the API and the page to the network, but ADMIN_PASSWORD is not set: "
+              "anyone who reaches them could change the catalog and the prompts. "
+              "Set ADMIN_PASSWORD in .env, or leave --host at 127.0.0.1.", file=sys.stderr)
+        return 2
 
     if args.seed:
         os.environ.setdefault("DATA_DIR", "data")

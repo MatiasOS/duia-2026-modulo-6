@@ -42,7 +42,7 @@ Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 
 `Ctrl+C` detiene los dos procesos. Opciones: `--offline` (no usa el LLM aunque haya clave), `--api-port`, `--ui-port`, `--api-only` y `--host`.
 
-**Solo en esta máquina.** La API y la página escuchan en `127.0.0.1`: desde otra máquina de la red no responden. Para mostrar la demo a otras máquinas de la red: `python run.py --host 0.0.0.0`.
+**Solo en esta máquina.** La API y la página escuchan en `127.0.0.1`: desde otra máquina de la red no responden. Para mostrar la demo a otras máquinas de la red: `python run.py --host 0.0.0.0`. Sin `ADMIN_PASSWORD`, `run.py` no arranca con una dirección que no sea la de esta máquina, porque cualquiera en la red podría cambiar el catálogo y los prompts desde el panel de administración. Las conversaciones (`/sessions`) no piden contraseña porque la página del chat las lista: con `--host 0.0.0.0`, cualquiera en la red puede leerlas o borrarlas.
 
 ### Servicios y configuración
 
@@ -107,7 +107,7 @@ En <http://localhost:8501/admin> hay un panel con seis pestañas:
 | Configuración | **Cantidad de opciones por recomendación** (de 1 a 6, 3 por defecto); modelo, **temperatura**, tokens y modo del LLM; nombre, descripción y bienvenida del asistente; los prompts; las respuestas fijas; umbrales del RAG; pesos del ranking |
 | Reglas | Vocabulario del lector por reglas: colores, talles, meses y eventos |
 
-Cada sección arranca con los valores del código, se puede cambiar y tiene «Restaurar valores por defecto». Los cambios se guardan en `storage/full/admin_settings.json` y se aplican sin reiniciar. Los colores nuevos del catálogo se suman solos al vocabulario: un saco «terracota» cargado desde el admin se entiende en el chat sin tocar las reglas. La clave de Groq no se configura acá: queda en `.env`. El modo «on» del modelo de lenguaje se comprueba al guardar: sin `GROQ_API_KEY` o con un modelo que Groq no sirve, el guardado se rechaza con el motivo y no se escribe nada; si al arrancar el «on» guardado no se puede usar, el asistente arranca offline y las páginas dicen por qué. Con `ADMIN_PASSWORD` en `.env`, el panel pide contraseña.
+Cada sección arranca con los valores del código, se puede cambiar y tiene «Restaurar valores por defecto». Los cambios se guardan en `storage/full/admin_settings.json` y se aplican sin reiniciar. Los colores nuevos del catálogo se suman solos al vocabulario: un saco «terracota» cargado desde el admin se entiende en el chat sin tocar las reglas. La clave de Groq no se configura acá: queda en `.env`. El modo «on» del modelo de lenguaje se comprueba al guardar: sin `GROQ_API_KEY` o con un modelo que Groq no sirve, el guardado se rechaza con el motivo y no se escribe nada; si al arrancar el «on» guardado no se puede usar, el asistente arranca offline y las páginas dicen por qué. Con `ADMIN_PASSWORD` en `.env`, el panel pide contraseña (admite tildes y ñ).
 
 ## Cargar productos, guías o perfiles nuevos
 

@@ -8,7 +8,9 @@ each process would have started with. The simulated processes report they stoppe
 import contextlib
 import io
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from typing import NamedTuple, Optional
 from unittest import mock
 
@@ -39,11 +41,19 @@ def option(command: list[str], name: str) -> str:
 
 
 class RunMainTest(unittest.TestCase):
-    def launch(self, *argv: str, environ: Optional[dict] = None) -> Launch:
-        """Run ``run.main(argv)`` with the shell's environment minus ``LAUNCH_VARIABLES``, plus ``environ``."""
+    def launch(self, *argv: str, environ: Optional[dict] = None, dotenv: str = "") -> Launch:
+        """Run ``run.main(argv)`` with the shell's environment minus ``LAUNCH_VARIABLES``, plus ``environ``.
+
+        The repository's ``.env`` is replaced by a file holding ``dotenv``.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        env_file = Path(folder.name) / ".env"
+        env_file.write_text(dotenv)
         shell = {name: value for name, value in os.environ.items() if name not in LAUNCH_VARIABLES}
         stderr = io.StringIO()
         with mock.patch.dict(os.environ, {**shell, **(environ or {})}, clear=True), \
+                mock.patch.object(run, "ENV_FILE", env_file), \
                 mock.patch.object(run, "storage_ready", return_value=True), \
                 mock.patch.object(run.subprocess, "run") as build, \
                 mock.patch.object(run.subprocess, "Popen") as popen, \
@@ -71,6 +81,30 @@ class RunMainTest(unittest.TestCase):
         launch = self.launch("--host", "192.168.0.10", environ={"ADMIN_PASSWORD": "secreto"})
         self.assertEqual(launch.page[1]["API_URL"], "http://192.168.0.10:8000")
         self.assertTrue(launch.wait.call_args_list[0].args[0].startswith("http://192.168.0.10:8000/"))
+
+    def test_refuses_network_without_admin_password(self):
+        """Refused before anything runs: no storage build, no process."""
+        launch = self.launch("--host", "0.0.0.0", "--rebuild")
+        self.assertEqual(launch.code, 2)
+        self.assertEqual((launch.api, launch.page, launch.build.call_count), (None, None, 0))
+        self.assertIn("ADMIN_PASSWORD", launch.stderr)
+
+    def test_password_in_dotenv_allows_network(self):
+        """run.py has not loaded .env yet, but the API will: a password there is enough."""
+        launch = self.launch("--host", "0.0.0.0", dotenv="ADMIN_PASSWORD=secreto\n")
+        self.assertEqual(option(launch.api[0], "--host"), "0.0.0.0")
+
+    def test_empty_exported_password_wins_over_dotenv(self):
+        """load_dotenv never overrides an exported variable, so the API would stay open."""
+        launch = self.launch("--host", "0.0.0.0", environ={"ADMIN_PASSWORD": ""}, dotenv="ADMIN_PASSWORD=secreto\n")
+        self.assertEqual(launch.code, 2)
+        self.assertIsNone(launch.api)
+
+    def test_loopback_needs_no_password(self):
+        for host in ("127.0.0.1", "localhost", "::1"):
+            with self.subTest(host=host):
+                launch = self.launch("--host", host)
+                self.assertEqual(option(launch.api[0], "--host"), host)
 
 
 if __name__ == "__main__":

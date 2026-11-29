@@ -4,10 +4,21 @@ from unittest import mock
 
 from eval.contract import RequestContext
 from src.agent import rules
-from src.agent.understanding import LLMReader, apply, combine, understand, validate
+from src.agent.ranking import requested_types
+from src.agent.understanding import LLMReader, Understanding, apply, combine, understand, validate
 
 NIGHT_WEDDING = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, budget=280000)
 """What a first message like "casamiento de noche en enero, talle 50, hasta $280.000" leaves understood."""
+OWNS_A_SHIRT = "Casamiento de noche en enero, saco talle 50, ya tengo una camisa blanca"
+OWNS_TROUSERS_AND_SHOES = "Casamiento de noche, saco 50 para mi pantalón negro y mis zapatos marrones"
+
+
+def follow(previous: Understanding, message: str) -> Understanding:
+    """The next turn, carrying everything ``understand`` returned for the last one."""
+    return understand(message, previous.context, previous.own_descriptions, previous.event_text,
+                      previous.wedding_pending, excluded_colors=previous.excluded_colors,
+                      optional_shirt=previous.optional_shirt, wants_shirt=previous.wants_shirt,
+                      wanted=previous.wanted)
 
 
 class RulesTest(unittest.TestCase):
@@ -215,6 +226,72 @@ class AccumulationTest(unittest.TestCase):
         previous = RequestContext(sizes={"jacket": 50})
         apply(previous, rules.Reading(sizes={"shirt": "M"}), {}, "", False)
         self.assertEqual(previous.sizes, {"jacket": 50})
+
+
+class OwnedOrBoughtTest(unittest.TestCase):
+    """A garment the user has becomes one to buy when they ask for it; the shirt needs its size."""
+
+    def setUp(self):
+        self.owns_a_shirt = understand(OWNS_A_SHIRT, RequestContext(), {}, "", False)
+
+    def test_a_shirt_the_user_has_is_not_searched(self):
+        first = self.owns_a_shirt
+        self.assertEqual(first.context.own_garments, ["shirt"])
+        self.assertEqual(first.own_descriptions, {"shirt": "camisa blanca"})
+        self.assertEqual(requested_types(first.context), ["jacket"])
+
+    def test_mentioning_the_owned_shirt_keeps_it_theirs(self):
+        for message in ("¿Qué saco va con la camisa blanca?", "La camisa que tengo es blanca",
+                        "Subo el presupuesto a $300.000"):
+            with self.subTest(message=message):
+                second = follow(self.owns_a_shirt, message)
+                self.assertEqual(second.context.own_garments, ["shirt"])
+                self.assertEqual(second.own_descriptions, {"shirt": "camisa blanca"})
+                self.assertEqual(requested_types(second.context), ["jacket"])
+
+    def test_owning_and_sizing_a_shirt_in_one_message_keeps_it_theirs(self):
+        result = understand("Casamiento de noche, saco 50, ya tengo una camisa M", RequestContext(), {}, "", False)
+        self.assertEqual(result.context.own_garments, ["shirt"])
+        self.assertEqual(requested_types(result.context), ["jacket"])
+
+    def test_dropping_the_shirt_after_asking_for_it_stops_searching_it(self):
+        third = follow(follow(self.owns_a_shirt, "Mejor sumame una camisa M"), "Mejor sin camisa")
+        self.assertEqual(third.context.sizes, {"jacket": 50})
+        self.assertFalse(third.wants_shirt)
+        self.assertEqual(requested_types(third.context), ["jacket"])
+
+    def test_asking_for_trousers_or_shoes_the_user_had_searches_them(self):
+        first = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
+        self.assertEqual(first.context.own_garments, ["trousers", "shoes"])
+        for message, bought, still_owned, searched in (
+                ("Mejor sumame un pantalón 44", "trousers", ["shoes"], ["jacket", "trousers"]),
+                ("Quiero también zapatos, calzo 42", "shoes", ["trousers"], ["jacket", "shoes"])):
+            with self.subTest(message=message):
+                second = follow(first, message)
+                self.assertEqual(second.context.own_garments, still_owned)
+                self.assertNotIn(bought, second.own_descriptions)
+                self.assertEqual(requested_types(second.context), searched)
+
+    def test_asking_for_a_sized_shirt_the_user_had_searches_it(self):
+        for message in ("Mejor sumame una camisa M", "talle M"):
+            with self.subTest(message=message):
+                second = follow(self.owns_a_shirt, message)
+                self.assertEqual(second.context.own_garments, [])
+                self.assertEqual(second.own_descriptions, {})
+                self.assertEqual(second.context.sizes, {"jacket": 50, "shirt": "M"})
+                self.assertTrue(second.wants_shirt)
+                self.assertEqual(requested_types(second.context), ["jacket", "shirt"])
+
+    def test_rejecting_one_shirt_while_sizing_another_keeps_the_shirt(self):
+        first = understand("Casamiento de noche en enero, saco talle 50 y camisa M, hasta $300.000",
+                           RequestContext(), {}, "", False)
+        for message in ("No quiero la camisa celeste, mostrame una camisa M blanca",
+                        "Sin camisa celeste, una camisa M blanca"):
+            with self.subTest(message=message):
+                second = follow(first, message)
+                self.assertEqual(second.context.sizes, {"jacket": 50, "shirt": "M"})
+                self.assertTrue(second.wants_shirt)
+                self.assertEqual(requested_types(second.context), ["jacket", "shirt"])
 
 
 class EventAcrossTurnsTest(unittest.TestCase):

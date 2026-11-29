@@ -37,13 +37,14 @@ flowchart TD
     U([Mensaje del usuario]) --> UR["understand_request<br/>reglas + LLM structured output<br/>validación · contexto acumulado"]
     UR -->|"no se sabe el evento"| GR
     UR --> R["retrieval (RAG, Chroma)<br/>fichas por prenda + guías por faceta<br/>evidencia: similitud del evento ≥ 0,55"]
-    R -->|"evento no cubierto"| NE[/no_evidence/]
+    R -->|"evento no cubierto o<br/>prenda que el catálogo no tiene"| NE[/no_evidence/]
     R -->|"falta el talle"| CL[/clarify/]
     R --> P["profile<br/>historial (U-2041, U-3187) o popularidad"]
     P --> S["stock<br/>check_stock(sku, talle) en SQLite<br/>por cada candidato"]
     S --> RK["ranking<br/>restricciones duras filtran<br/>híbrido = contexto + perfil + popularidad"]
     RK -->|"hay combinación viable"| RE[/recommend/]
     RK -->|"ninguna viable"| AC[/ask_change<br/>restricción más negociable/]
+    RK -->|"prenda sin candidatos"| NE
     NE --> GR
     CL --> GR
     RE --> GR

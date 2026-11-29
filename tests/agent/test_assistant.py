@@ -25,12 +25,13 @@ try:
 except ImportError:  # pragma: no cover
     langgraph = None
 
-from eval.contract import CaseTrace
+from eval.contract import CaseTrace, RequestContext
 from eval.metrics.conformance import check_conformance
 from eval.seed import load
 from src.admin import settings as admin_settings
 from src.admin.settings import SettingsStore
 from src.agent import replies
+from src.agent.ranking import Item
 from src.api.scenarios import SCENARIOS
 from src.infra import seed_data
 from src.infra.config import ROOT, load_settings
@@ -249,6 +250,52 @@ class AssistantTest(unittest.TestCase):
         self.assertIn("queda afuera", turns[-1].response)
         self.assertNotIn(turns[-1].rankings.semantic[0], turns[-1].citations)
 
+    def test_shoes_the_catalog_lacks_are_named_instead_of_a_constraint(self):
+        message = "Casamiento de noche en enero, quiero comprar zapatos, calzo 42"
+        _, turns = self.converse(self.offline, {"user_id": None, "messages": [message]})
+        turn = turns[0]
+        self.assertEqual((turn.decision, turn.recommendation, turn.tool_calls), ("no_evidence", None, []))
+        self.assertIn("El catálogo no tiene zapatos", turn.response)
+        self.assertNotIn("presupuesto", turn.response)
+        checks = check_conformance([message], CaseTrace("shoes", turns), self.seed)
+        self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
+
+    def test_shoes_without_a_size_are_not_asked_a_size(self):
+        _, turns = self.converse(self.offline, {"user_id": None,
+                                                "messages": ["Casamiento de noche en enero, quiero comprar zapatos"]})
+        self.assertEqual((turns[0].decision, turns[0].missing), ("no_evidence", []))
+        self.assertIn("El catálogo no tiene zapatos", turns[0].response)
+
+    def test_a_missing_garment_offers_to_go_on_with_the_rest(self):
+        messages = ["Casamiento de noche en enero, saco talle 50 y zapatos, calzo 42", "sin zapatos"]
+        _, turns = self.converse(self.offline, {"user_id": None, "messages": messages})
+        self.assertEqual([t.decision for t in turns], ["no_evidence", "recommend"])
+        self.assertIn("El catálogo no tiene zapatos. ¿Seguimos solo con el saco?", turns[0].response)
+        self.assertEqual({self.seed.products[p.id]["type"] for p in turns[1].recommendation.products}, {"jacket"})
+        checks = check_conformance(messages, CaseTrace("rest", turns), self.seed)
+        self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
+
+    def test_after_a_missing_garment_any_answer_goes_on_without_it(self):
+        """After a missing garment, any answer goes on without it.
+
+        The reply says the catalog lacks the garment and asks a question; the answer to that
+        question must not run into the same refusal again.
+        """
+        conversations = (
+            ["Casamiento de noche en enero, quiero comprar zapatos, calzo 42", "sí, un saco talle 50"],
+            ["Casamiento de noche en enero, saco talle 50 y zapatos, calzo 42", "sí"],
+        )
+        for messages in conversations:
+            with self.subTest(first=messages[0]):
+                _, turns = self.converse(self.offline, {"user_id": None, "messages": messages})
+                self.assertEqual([t.decision for t in turns], ["no_evidence", "recommend"])
+                self.assertIn("shoes", turns[0].context.sizes)
+                self.assertNotIn("shoes", turns[1].context.sizes)
+                self.assertEqual({self.seed.products[p.id]["type"] for p in turns[1].recommendation.products},
+                                 {"jacket"})
+                checks = check_conformance(messages, CaseTrace("answer", turns), self.seed)
+                self.assertEqual({n: c["detail"] for n, c in checks.items() if not c["passed"]}, {})
+
     def test_the_llm_writes_the_explanation_and_its_citations_count(self):
         assistant = self.make(FakeLLM(text="Para la noche, saco oscuro (GUIA-07) y con pantalón negro va el azul (GUIA-12)."))
         _, turns = self.converse(assistant, SCENARIOS[0])
@@ -398,6 +445,21 @@ class AssistantTest(unittest.TestCase):
         options = state["details"]["options"]
         self.assertTrue(all([item["id"] for item in combo[:3]] == [*locked.values(), shirt] for combo in options))
         self.assertEqual(len({combo[3]["id"] for combo in options}), 3)
+
+
+class RepliesTest(unittest.TestCase):
+    """The replies on their own: no storage, no model."""
+
+    def test_a_rejected_color_is_named_as_rejected_not_as_none(self):
+        item = Item(facts={"id": "SAC-0388", "type": "jacket", "name": "Saco azul", "color_name": "azul",
+                           "season": "summer", "fits_occasion": True}, size=50, stock=3, price=198500)
+        rejected = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50})
+        text = replies.describe_violation("color", item, rejected)
+        self.assertEqual(text, "es azul, un color que descartaste")
+        reply = replies.recommendation([item], rejected, {}, "Combina.", [], excluded=(item, ["color"]))
+        self.assertNotIn("None", reply)
+        asked = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, color="verde")
+        self.assertEqual(replies.describe_violation("color", item, asked), "es azul, no verde")
 
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")

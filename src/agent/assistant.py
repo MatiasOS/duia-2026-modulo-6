@@ -254,6 +254,7 @@ class OutfitAssistant:
         state["wants_shirt"] = understanding.wants_shirt
         state["wanted"] = dict(understanding.wanted)
         details = result.get("details", {})
+        self.forget_garments(state, details.get("unavailable", []))
         state["pending"] = list(details.get("pending", []))
         state["locked_products"] = details.get("locked_products", {})
         state["option_focus"] = details.get("option_focus")
@@ -266,3 +267,17 @@ class OutfitAssistant:
         state["last_reply"] = turn.response
         state["details"] = {**result.get("details", {}), **self.describe()}
         return state, turn
+
+    @staticmethod
+    def forget_garments(state: dict, garments: list[str]) -> None:
+        """Drop from the conversation the garments the catalog has none of, once the reply said so.
+
+        The user was told; whatever they answer next goes on with the rest instead of running
+        into the same refusal. The turn that said it still shows them in its ``context``.
+        """
+        for garment in garments:
+            state["context"].sizes.pop(garment, None)
+            if garment == "shirt":
+                state["wants_shirt"] = False
+            else:
+                state["wanted"][garment] = False

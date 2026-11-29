@@ -18,6 +18,8 @@ from src.rag.prompt import money
 EVENT_NAME = {"night_wedding": "un casamiento de noche"}
 SEASON_NAME = {"summer": "verano", "winter": "invierno"}
 GARMENT_NAME = {"jacket": "saco", "shirt": "camisa", "trousers": "pantalón", "shoes": "zapatos"}
+GARMENT_PLURAL = {"jacket": "sacos", "shirt": "camisas", "trousers": "pantalones", "shoes": "zapatos"}
+GARMENT_WITH_ARTICLE = {"jacket": "el saco", "shirt": "la camisa", "trousers": "el pantalón", "shoes": "los zapatos"}
 CONSTRAINT_NAME = {
     "size": "el talle (no hay stock en tu talle)",
     "budget": "el presupuesto",
@@ -45,12 +47,19 @@ QUESTION_BY_SLOT = {
 
 
 def describe_violation(constraint: str, item: Item, ctx: RequestContext) -> str:
+    """Why ``item`` breaks ``constraint``, as a clause of the reply.
+
+    A color breaks the request when it is not the one asked (``ctx.color``) or when the user
+    rejected it; without a color asked, it was rejected.
+    """
     if constraint == "size":
         return f"no hay stock en talle {ctx.sizes.get(item.type)}"
     if constraint == "budget":
         return f"cuesta {money(item.price)}, más que tu presupuesto"
     if constraint == "color":
-        return f"es {item.facts['color_name']}, no {ctx.color}"
+        if ctx.color:
+            return f"es {item.facts['color_name']}, no {ctx.color}"
+        return f"es {item.facts['color_name']}, un color que descartaste"
     if constraint == "occasion":
         return "no es apto para la ocasión"
     if constraint == "season":
@@ -82,6 +91,19 @@ def clarify(missing: Sequence[str], wedding_pending: bool = False) -> str:
 def no_evidence(event_text: str) -> str:
     event = f" «{event_text}»" if event_text else ""
     return NO_EVIDENCE_TEMPLATE.replace("{event}", event)
+
+
+def not_in_catalog(missing: Sequence[str], rest: Sequence[str]) -> str:
+    """The reply when the catalog has no product of a garment the user wants to buy.
+
+    ``missing`` are those garments; ``rest`` the other garments the user is shopping for. The
+    reply offers to go on with the rest; the conversation forgets the missing garments
+    (``OutfitAssistant.forget_garments``), so any answer goes on without them.
+    """
+    text = f"El catálogo no tiene {' ni '.join(GARMENT_PLURAL.get(g, g) for g in missing)}."
+    if not rest:
+        return f"{text} ¿Querés que busque otra prenda?"
+    return f"{text} ¿Seguimos solo con {' y '.join(GARMENT_WITH_ARTICLE.get(g, g) for g in rest)}?"
 
 
 def ask_change(blocked_by: str, ctx: RequestContext, options: Sequence[tuple[Item, ...]],

@@ -49,6 +49,16 @@ Each artifact has one home: the glossary holds definitions and nothing about imp
 
 When implementation exposes a gap or a contradiction in the spec, stop and raise it on the spec issue, or record a new ADR. Settle it in discovery terms before continuing.
 
+## Review and merge: after the open PR
+
+`/review-fix-merge [n]` (`.claude/skills/review-fix-merge/`) is the stage that merges. Only the human starts it, by typing it or by wrapping it in `/loop` (`/loop 30m /review-fix-merge`); the model never invokes it on its own.
+
+- **Scope.** With no argument it takes your own open PRs and lists the others as not taken; with a number it takes that PR, whoever opened it. Drafts and fork PRs are skipped. A stacked PR waits for its base PR, then is retargeted to `main`.
+- **Each PR** gets a review against its issue's acceptance criteria, AGENTS.md's hard rules and CLAUDE.md's PR rules (`superpowers:requesting-code-review`); fixes for the Critical and Important findings, test-first, pushed to the PR branch (`superpowers:receiving-code-review`); and the "Cómo verificar" commands run fresh on the final head (`superpowers:verification-before-completion`).
+- **The merge gate.** A PR merges only when no Critical or Important finding is left, verification passed on the head being merged together with the current `main`, no person blocks it (changes requested, or a required review missing), the checks are green (or there are none), GitHub reports it mergeable, its base is `main`, and the evidence CLAUDE.md requires is in its body. A finding that needs a design decision goes to the issue as a question, and the PR stays open.
+- **Blocked is a normal outcome.** The skill posts one comment saying what blocks it, and a later `/loop` tick skips that PR until its head, its thread or the question it links to changes. Naming the PR (`/review-fix-merge <n>`) takes it again regardless.
+- **Merging** uses `gh pr merge --merge --match-head-commit <sha>`, so a push after verification cancels the merge and sends the new commits back to review. Branches are kept (`delete_branch_on_merge` is off, and stacked PRs need them). The comment goes up after the merge, with the real outcome.
+
 ## Bugs
 
 - **Reported on the tracker**: `mattpocock-skills:triage` turns the report into a bug brief (`ready-for-agent`) or asks for more information. Leave out its AI-disclaimer line (the one quoting its own authorship); the global no-attribution hook rejects it.

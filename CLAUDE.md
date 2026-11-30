@@ -10,6 +10,7 @@ Three systems, one owner per stage. Detailed rules: [docs/workflow.md](docs/work
 
 - **Discovery and specification: Matt Pocock skills** (`mattpocock-skills:*`). An idea that fits one session starts with `grill-with-docs`; a large or greenfield one starts with `wayfinder`. Both end in `to-spec` (the spec issue) and `to-tickets` (the implementation issues). These entry skills, `triage` and `setup-matt-pocock-skills` are user-invoked: the human types `/mattpocock-skills:<name>`, so they are absent from the model's skill list by design.
 - **Implementation: Superpowers** (`superpowers:*`), the only orchestrator. Every implementation issue enters through `superpowers:using-superpowers`, which picks the skills that follow.
+- **Review and merge: `/review-fix-merge`** (project skill, user-invoked). It takes the open PRs an implementation session left, reviews them, fixes the real findings, verifies, and merges the ones that pass its gate. The human types it, alone or under `/loop`.
 - **Engineering principles: Pstack**, through the `engineering-principles` skill. Principles inform the other two stages and never run a stage.
 
 ## Rules
@@ -29,7 +30,7 @@ Three systems, one owner per stage. Detailed rules: [docs/workflow.md](docs/work
 
 - Design docs go to `docs/superpowers/specs/`, plans to `docs/superpowers/plans/`. Both are gitignored working files; never `git add -f` them. A decision worth keeping goes to `docs/adr/` or a comment on the issue.
 - Worktrees: always one per implementation issue, at `.worktrees/issue-<n>-<slug>` on branch `issue-<n>-<slug>`, without asking.
-- Finishing: always push and open a PR whose body has `Closes #<n>`; never merge locally. The work ends at the open PR.
+- Finishing: always push and open a PR whose body has `Closes #<n>`; never merge locally. The work ends at the open PR; merging belongs to `/review-fix-merge` or a human.
 - Proof: every PR's Evidence section carries before and after images: the base branch, then the PR branch, one below the other at full width. Each image is a PNG crop of the area that changes, legible at the PR's width: capture it with Claude in Chrome's `zoom` action at the page's own zoom, and make the window taller rather than shrinking the page to fit. A change to what the webapp shows (`src/ui/`, or API output a page renders, even when it shows only with the LLM on) gets a pair for each changed screen, taken against `python run.py`. A screen that changes only under a condition you cannot trigger on demand, such as the model's output, is forced with a stand-in kept outside the repo and named as such beside the images; for the LLM reader, a launcher that sets `OutfitAssistant.llm_reader` after `load()` and then runs uvicorn. A PR that changes nothing on screen pairs what it does change instead: a command's output, a report, a rendered doc. Attach the images with Claude in Chrome through the PR's comment box, move the `user-attachments` links into the PR body, then clear the box. The box creates its file input only on click: override `HTMLInputElement.prototype.click` to capture it before clicking «Paste, drop, or click to add files», then upload to the captured input.
 
 ## Sources of truth

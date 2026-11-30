@@ -10,7 +10,7 @@ This repository pairs three skill systems, one owner per stage:
 
 Agents read [CLAUDE.md](../CLAUDE.md) (always loaded; it imports [AGENTS.md](../AGENTS.md)) and [workflow.md](workflow.md) (detailed rules). This page is the overview for people.
 
-Source: copied from [MatiasOS/skills-template](https://github.com/MatiasOS/skills-template) at `e73b027`. The skills, `docs/agents/*` and `scripts/bootstrap-github-labels.sh` are verbatim; CLAUDE.md, workflow.md and this page are adapted to this repository. `.claude/settings.json` is the template's with two additions: the five project-stack plugins from [MCP_Y_SKILLS.md](MCP_Y_SKILLS.md), and eight skills.sh copies the template's `skillOverrides` missed (`git-guardrails-claude-code`, `loop-me`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`, `writing-beats`, `writing-fragments`, `writing-shape`).
+Source: copied from [MatiasOS/skills-template](https://github.com/MatiasOS/skills-template) at `e73b027`. The skills, `docs/agents/*` and `scripts/bootstrap-github-labels.sh` are verbatim; CLAUDE.md, workflow.md and this page are adapted to this repository. `.claude/settings.json` is the template's with two additions: the five project-stack plugins from [MCP_Y_SKILLS.md](MCP_Y_SKILLS.md), and eight skills.sh copies the template's `skillOverrides` missed (`git-guardrails-claude-code`, `loop-me`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`, `writing-beats`, `writing-fragments`, `writing-shape`). `review-fix-merge` started here and is a candidate for the template; it reads its repository specifics from CLAUDE.md and AGENTS.md, so it can move unchanged.
 
 ## Workflow
 
@@ -40,6 +40,7 @@ flowchart TD
     debug --> review
     review --> verify["verification-before-completion<br/>eval/tests and the benchmark"]
     verify --> finish["finishing-a-development-branch<br/>push, PR with Closes #35;n, stop"]
+    finish --> merge["/review-fix-merge, alone or under /loop<br/>review, fix, verify, merge or report blocked"]
     ep[["engineering-principles<br/>picks and reads principle-*/SKILL.md"]] -.-> grill & way & plan & debug & review & verify
 ```
 
@@ -57,6 +58,7 @@ Discovery produces decisions and work items, never code: decision tickets and th
 | Implementation | `/superpowers:using-superpowers implement #<n>` | plan, worktree, reviewed and verified PR with `Closes #<n>` |
 | A bug in front of you | `/superpowers:using-superpowers` and describe it | systematic debugging, regression test, fix, PR |
 | Principles, by hand | `/engineering-principles <task>` or `/principle-<name>` | the principles that apply, read in full |
+| Review, fix and merge open PRs | `/review-fix-merge [n]`, or `/loop 30m /review-fix-merge` | per PR: a review comment, fix commits on its branch, and a merge or a stated block |
 | Tracker setup changes | `/mattpocock-skills:setup-matt-pocock-skills` | updates `docs/agents/*` and the Agent skills block in CLAUDE.md |
 
 Superpowers also loads `using-superpowers` at the start of every session, so implementation requests route through it even without the command. Plugin skills always carry their prefix: `/mattpocock-skills:grill-with-docs`, not `/grill-with-docs`.
@@ -86,6 +88,7 @@ docs/agents/domain.md              where the glossary and ADRs live
 .claude/settings.json              plugins, skill overrides, deny rules, env
 .claude/skills/engineering-principles/   the Pstack router, plus PSTACK-PROVENANCE.md and PSTACK-LICENSE
 .claude/skills/principle-*/        24 Pstack principles, verbatim
+.claude/skills/review-fix-merge/   the review-and-merge stage after the open PR; local, not from skills-template
 scripts/bootstrap-github-labels.sh triage, category and wayfinder labels, idempotent
 ```
 

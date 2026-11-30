@@ -149,7 +149,7 @@ def build_router(get_assistant: Callable[[], Any]) -> APIRouter:
         assistant = get_assistant()
         return {"effective": assistant.admin.effective(), "defaults": defaults(),
                 "changed": assistant.admin.changed_sections(), "running": assistant.describe(),
-                "env_mode": os.environ.get("AGENT_LLM")}
+                "env_mode": os.environ.get("AGENT_LLM"), "data_is_seed": catalog().is_seed}
 
     @router.put("/settings/{section}")
     def save_settings(section: str, values: dict) -> dict:

@@ -214,6 +214,11 @@ class AdminCatalogSaveTest(unittest.TestCase):
         jacket.update(changes)
         return jacket
 
+    def test_settings_say_whether_the_api_runs_on_the_seed(self):
+        self.assertIs(self.client.get("/admin/settings").json()["data_is_seed"], False)
+        with mock.patch("src.admin.catalog.SEED_DIR", self.data):
+            self.assertIs(self.client.get("/admin/settings").json()["data_is_seed"], True)
+
     def test_every_admin_save_on_the_seed_answers_400_naming_it_and_data_is_kept(self):
         before = {p.name: p.read_bytes() for p in self.data.glob("*.json")}
         products, guides = self.products(), self.client.get("/admin/catalog").json()["guides"]

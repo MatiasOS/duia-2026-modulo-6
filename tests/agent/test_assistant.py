@@ -611,14 +611,10 @@ class AdminLLMModeTest(unittest.TestCase):
         self.assertEqual(assistant.stock_db.describe()["products"], 17)
 
     def test_the_started_client_waits_at_most_groq_timeout(self):
-        """The app's start path (admin settings, then build_llm) carries GROQ_TIMEOUT to the Groq SDK client.
-
-        ``mode="auto"`` is passed so the test does not depend on the mode the admin defaults
-        captured from the shell at import time.
-        """
+        """The app's start path (admin settings, then build_llm) carries GROQ_TIMEOUT to the Groq SDK client."""
         with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "GROQ_TIMEOUT": "12.5"}), \
                 mock.patch("src.rag.generator.check_model_available"):
-            assistant = self.start(mode="auto")
+            assistant = self.start()
         self.assertEqual(assistant.llm.client._client.timeout, 12.5)
 
 
@@ -656,10 +652,9 @@ class DescribeTest(unittest.TestCase):
         self.assertEqual((running["llm_mode"], running["admin_overrides"]), ("off", []))
 
     def test_a_saved_llm_mode_that_runs_is_an_override(self):
-        saved = "auto" if admin_settings.defaults()["llm"]["mode"] == "off" else "off"
-        self.save_llm_mode(saved)
+        self.save_llm_mode("off")
         running = self.start(mode=None).describe()
-        self.assertEqual((running["llm_mode"], running["admin_overrides"]), (saved, ["llm"]))
+        self.assertEqual((running["llm_mode"], running["admin_overrides"]), ("off", ["llm"]))
 
     def running_with_prompts(self, **prompts) -> dict:
         """``describe()`` after saving ``prompts`` from the admin page and reloading."""

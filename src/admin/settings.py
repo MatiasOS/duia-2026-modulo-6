@@ -44,10 +44,15 @@ def defaults() -> dict:
 
 
 def _capture() -> dict:
+    """The code's values. The LLM mode is the constant ``auto``: ``AGENT_LLM`` is not a default.
+
+    ``OutfitAssistant.load()`` applies ``AGENT_LLM`` as an override of the admin mode, so the page
+    shows ``auto`` and "Restaurar" restores ``auto`` while the variable still governs the run.
+    """
     env = rag_config.load_llm_settings()
     return {
         "llm": {
-            "mode": (os.environ.get("AGENT_LLM") or "auto").lower(),
+            "mode": "auto",
             "model": env.model,
             "temperature": env.temperature,
             "max_tokens": env.max_tokens,

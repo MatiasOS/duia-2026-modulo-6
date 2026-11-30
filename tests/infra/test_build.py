@@ -28,7 +28,7 @@ FULL = ROOT / "data" / "full"
 
 def settings(storage: Path, data_dir: Path):
     """The settings a build with ``DATA_DIR=data_dir`` and ``STORAGE_DIR=storage`` runs with, ignoring any .env."""
-    with mock.patch.object(infra_config, "_load_dotenv"):
+    with mock.patch.object(infra_config, "load_env_file"):
         return replace(load_settings(), data_dir=Path(data_dir), storage_dir=Path(storage))
 
 
@@ -109,7 +109,7 @@ class BuildRecordsTheManifestTests(unittest.TestCase):
     def build(self, *argv: str, data_dir: Path) -> int:
         """``python -m src.infra.build *argv`` with ``DATA_DIR=data_dir`` into this test's storage, without the model."""
         env = {"DATA_DIR": str(data_dir), "STORAGE_DIR": str(self.storage)}
-        with mock.patch.dict(os.environ, env), mock.patch.object(infra_config, "_load_dotenv"), \
+        with mock.patch.dict(os.environ, env), mock.patch.object(infra_config, "load_env_file"), \
                 mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
                            lambda _, texts: constant_embedding(texts)), \
                 redirect_stdout(io.StringIO()):
@@ -164,7 +164,7 @@ class BuildRefusesInvalidDataTests(unittest.TestCase):
                     data = seed_copy(Path(folder) / case.replace(" ", "_"))
                     break_data(data, case)
                     env = {"DATA_DIR": str(data), "STORAGE_DIR": str(storage)}
-                    with mock.patch.dict(os.environ, env), mock.patch.object(infra_config, "_load_dotenv"), \
+                    with mock.patch.dict(os.environ, env), mock.patch.object(infra_config, "load_env_file"), \
                             redirect_stdout(io.StringIO()):
                         self.assertEqual(build.main([]), 1)
                     self.assertEqual(snapshot(storage), before)

@@ -1,7 +1,7 @@
 """Runtime settings for the storage layer, read from the environment.
 
 Nothing here is a secret: the stack is local (SQLite + Chroma), so there are no
-credentials to keep out of the repository. ``.env`` is still honored when
+credentials to keep out of the repository. The root ``.env`` (``ENV_FILE``) is still honored when
 ``python-dotenv`` is installed, and it stays out of git (see ``.gitignore``).
 """
 from __future__ import annotations
@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+ENV_FILE = ROOT / ".env"
+"""The one ``.env`` every process reads: the repository root's, never one found by searching parent folders."""
 
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 """The multilingual model used in Class 2 (RAG_Chroma_Colab): 384 dimensions."""
@@ -34,13 +37,17 @@ class Settings:
         return self.storage_dir / "chroma"
 
 
-def _load_dotenv() -> None:
-    """Load ``.env`` when python-dotenv is installed; plain environment variables still work."""
+def load_env_file() -> None:
+    """Copy ``ENV_FILE`` into ``os.environ`` when python-dotenv is installed.
+
+    A variable already in the environment wins: an exported value beats the file. Without
+    python-dotenv, or without the file, only the environment counts.
+    """
     try:
         from dotenv import load_dotenv
     except ImportError:
         return
-    load_dotenv()
+    load_dotenv(ENV_FILE)
 
 
 def _storage_for(data_dir: Path) -> Path:
@@ -69,7 +76,7 @@ def load_settings() -> Settings:
     Relative paths are resolved from the repository root, so the result does not
     depend on the directory the process was started from.
     """
-    _load_dotenv()
+    load_env_file()
     data_dir = Path(os.environ.get("DATA_DIR") or "data")
     if not data_dir.is_absolute():
         data_dir = ROOT / data_dir

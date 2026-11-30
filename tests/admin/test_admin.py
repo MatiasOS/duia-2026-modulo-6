@@ -48,7 +48,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_the_llm_settings_keep_the_timeout_from_the_environment(self):
         """The page edits the model, the temperature and the cap; the timeout still comes from GROQ_TIMEOUT."""
-        with mock.patch.dict(os.environ, {"GROQ_TIMEOUT": "12.5"}), mock.patch.object(rag_config, "_load_dotenv"):
+        with mock.patch.dict(os.environ, {"GROQ_TIMEOUT": "12.5"}), mock.patch.object(rag_config, "load_env_file"):
             self.store.update("llm", {"temperature": 0.4})
             settings = admin_settings.llm_settings(self.store.effective())
         self.assertEqual((settings.temperature, settings.timeout), (0.4, 12.5))

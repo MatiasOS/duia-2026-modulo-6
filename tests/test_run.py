@@ -71,7 +71,7 @@ class RunMainTest(unittest.TestCase):
                                        ((), {"DATA_DIR": "data"}, "storage")):
             with self.subTest(argv=argv, environ=environ):
                 launch = self.launch(*argv, environ=environ)
-                with mock.patch.dict(os.environ, launch.api[1], clear=True), mock.patch.object(config, "_load_dotenv"):
+                with mock.patch.dict(os.environ, launch.api[1], clear=True), mock.patch.object(config, "load_env_file"):
                     self.assertEqual(config.load_settings().storage_dir, config.ROOT / storage)
 
     def test_listens_on_localhost_by_default(self):

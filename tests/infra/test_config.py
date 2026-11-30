@@ -6,16 +6,61 @@ from pathlib import Path
 from unittest import mock
 
 from src.infra import config
+from src.rag import config as rag_config
+
+ENV_FILE_VARIABLES = ("DATA_DIR", "STORAGE_DIR", "EMBEDDING_MODEL", "GROQ_API_KEY")
+"""Variables the ``EnvFile`` tests write in their ``.env``: the shell's values would win over the file."""
+
+
+class EnvFile(unittest.TestCase):
+    """Every module reads one ``.env``: the repository root's, never one found elsewhere."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.env_file = Path(folder.name) / ".env"
+        shell = {name: value for name, value in os.environ.items() if name not in ENV_FILE_VARIABLES}
+        for patcher in (mock.patch.object(config, "ENV_FILE", self.env_file),
+                        mock.patch.dict(os.environ, shell, clear=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_settings_and_the_api_key_come_from_the_same_file(self):
+        """The storage settings (src/infra) and the Groq key (src/rag) both come from ``ENV_FILE``."""
+        self.env_file.write_text("DATA_DIR=data/full\nGROQ_API_KEY=from-file\n")
+        self.assertEqual(config.load_settings().data_dir, config.ROOT / "data" / "full")
+        self.assertEqual(rag_config.read_api_key(), "from-file")
+
+    def test_an_exported_variable_wins_over_the_file(self):
+        self.env_file.write_text("DATA_DIR=data/full\n")
+        os.environ["DATA_DIR"] = "data"
+        self.assertEqual(config.load_settings().data_dir, config.ROOT / "data")
+
+    def test_a_missing_file_loads_nothing(self):
+        """No ``.env`` at the root: nothing else is searched for, not even one in a parent folder.
+
+        Only the names of the changed variables are compared: a failure must not print a secret
+        that another ``.env`` holds.
+        """
+        before = dict(os.environ)
+        config.load_settings()
+        rag_config.read_api_key()
+        changed = {name for name in before.keys() | os.environ.keys() if before.get(name) != os.environ.get(name)}
+        self.assertEqual(changed, set())
 
 
 class LoadSettings(unittest.TestCase):
     def _load(self, **env):
         """Load the settings, ignoring any .env on the machine so the tests do not depend on it."""
-        with mock.patch.object(config, "_load_dotenv"), mock.patch.dict(os.environ, env):
+        with mock.patch.object(config, "load_env_file"), mock.patch.dict(os.environ, env):
             for name in ("DATA_DIR", "STORAGE_DIR", "EMBEDDING_MODEL"):
                 if name not in env:
                     os.environ.pop(name, None)
             return config.load_settings()
+
+    def test_the_env_file_is_the_repository_roots(self):
+        """Not one in the current directory or found by searching up from ``src/infra``."""
+        self.assertEqual(config.ENV_FILE, config.ROOT / ".env")
 
     def test_defaults(self):
         settings = self._load()

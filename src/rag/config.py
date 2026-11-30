@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from src.infra.config import ROOT
+from src.infra.config import load_env_file
 
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 """The agent model.
@@ -38,15 +38,6 @@ class LLMSettings:
     temperature: float
     max_tokens: int
     timeout: float = DEFAULT_TIMEOUT
-
-
-def _load_dotenv() -> None:
-    """Load ``.env`` when python-dotenv is installed; plain environment variables still work."""
-    try:
-        from dotenv import load_dotenv
-    except ImportError:
-        return
-    load_dotenv(ROOT / ".env")
 
 
 def _number(name: str, kind: Callable, default):
@@ -78,7 +69,7 @@ def load_llm_settings() -> LLMSettings:
     ``GROQ_TIMEOUT`` bounds every call to Groq. Unlike the model, the temperature
     and the cap, the admin page does not edit it: it is read only from here.
     """
-    _load_dotenv()
+    load_env_file()
     return LLMSettings(
         model=os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL,
         temperature=_number("GROQ_TEMPERATURE", float, DEFAULT_TEMPERATURE),
@@ -89,5 +80,5 @@ def load_llm_settings() -> LLMSettings:
 
 def read_api_key() -> Optional[str]:
     """``GROQ_API_KEY`` from ``.env`` or the environment, or None when it is not set."""
-    _load_dotenv()
+    load_env_file()
     return os.environ.get("GROQ_API_KEY") or None

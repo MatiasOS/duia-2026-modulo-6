@@ -114,6 +114,8 @@ class SessionStoreTest(unittest.TestCase):
         self.assertEqual((refused.exception.expected, refused.exception.stored), (2, 5))
         with self.assertRaises(StaleConversation):
             self.store.run_turn(session, tab_b_turn, expected_turns=9)
+        with self.assertRaises(StaleConversation):
+            self.store.run_turn(session, tab_b_turn, expected_turns=0)
         self.assertEqual(ran, [])
         self.assertEqual([t["turn"]["turn_id"] for t in self.store.history(session)["turns"]], [1, 2, 3, 4, 5])
         self.assertEqual(self.store.state(session)["turn"], 5)

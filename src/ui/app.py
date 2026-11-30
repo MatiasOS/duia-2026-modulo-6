@@ -194,20 +194,30 @@ def send(message: str) -> bool:
     fails, the API's own text is shown. A 404 means the conversation is gone, so a new one
     starts. After a timeout the API may still save the turn, so nothing is resent on its own.
     The first message also stores the conversation; when that fails there is no conversation
-    yet, so «Actualizar» has nothing to show.
+    yet, so «Actualizar» has nothing to show. When the reload after a 409 shows the message
+    already answered, it is not offered again.
     """
     try:
         session_id = stored_session_id()
     except requests.RequestException as error:
         remember_failure(message, failure_notice(error), timed_out=False)
         return False
+    turns_shown = len(st.session_state.history)
     try:
-        record = api("POST", f"/sessions/{session_id}/messages", json={"message": message, "expected_turns": len(st.session_state.history)})
+        record = api(
+            "POST",
+            f"/sessions/{session_id}/messages",
+            json={"message": message, "expected_turns": turns_shown},
+        )
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
         notice = failure_notice(error)
         if status == 409:
             if reload_history(session_id):
+                saved_since = st.session_state.history[turns_shown:]
+                if any(saved["turn"]["user_input"] == message for saved in saved_since):
+                    st.session_state.pop("failed_send", None)
+                    return False
                 notice = ("La conversación tenía turnos que esta pestaña no mostraba y la recargué. "
                           "Revisala antes de reenviar tu mensaje.")
         elif status == 404:

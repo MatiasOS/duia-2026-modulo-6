@@ -71,6 +71,7 @@ class FakeApi:
 
     def __init__(self):
         self.saved: dict[str, list[dict]] = {}
+        self.created = 0
         self.posted: list[str] = []
         self.bodies: list[dict] = []
         self.message_failures: list = []
@@ -108,7 +109,8 @@ class FakeApi:
     def new_session(self, user_id) -> requests.Response:
         if self.fail_new_session:
             return response(500, ERROR_BODIES[500])
-        session_id = f"s{len(self.saved) + 1}"
+        self.created += 1
+        session_id = f"s{self.created}"
         self.saved[session_id] = []
         return response(201, {"session_id": session_id, "user_id": user_id})
 
@@ -121,6 +123,8 @@ class FakeApi:
                               "own_descriptions": {}, "turns": self.saved[session_id]})
 
     def message(self, session_id: str, body: dict) -> requests.Response:
+        if session_id not in self.saved:
+            return response(404, {"detail": f"unknown session {session_id!r}"})
         self.bodies.append(body)
         self.posted.append(body["message"])
         failure = self.message_failures.pop(0) if self.message_failures else None
@@ -276,6 +280,23 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertIn("deleted", notices(at))
         self.assertIn(MESSAGE, shown(at))
         self.assertIn("resend", button_keys(at))
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn("Esa conversación ya no existe; empecé una nueva.", notices(at))
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), [MESSAGE])
+        self.assertEqual([saved["turn"]["user_input"] for saved in self.api.saved["s2"]], [MESSAGE])
+
+    def test_resending_a_timed_out_message_the_api_saved_offers_nothing_more(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), "primero")
+        at = at.button(key="resend").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero"])
+        self.assertNotIn("resend", button_keys(at))
+        self.assertEqual(len(self.api.saved["s1"]), 1)
+        self.assertEqual(self.api.posted, ["primero", "primero"])
 
     def test_a_turn_saved_after_a_timeout_is_shown_before_the_next_message_goes(self):
         self.api.message_failures = [SAVE_THEN_TIME_OUT]

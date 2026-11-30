@@ -152,6 +152,15 @@ class SettingsTest(unittest.TestCase):
                 self.assertIn(key, str(caught.exception))
         self.assertEqual(self.store.overrides(), {})
 
+    def test_every_setting_set_to_none_is_refused_naming_it(self):
+        for section, values in admin_settings.defaults().items():
+            for key in values:
+                with self.subTest(key=f"{section}.{key}"):
+                    with self.assertRaises(SettingsError) as caught:
+                        self.store.update(section, {key: None})
+                    self.assertIn(f"{section}.{key}", str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
     def test_without_changes_the_code_values_apply(self):
         effective = self.store.effective()
         self.assertEqual(effective["prompts"]["answer_system"], prompt.SYSTEM_PROMPT)

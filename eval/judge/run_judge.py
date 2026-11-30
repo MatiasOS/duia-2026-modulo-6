@@ -113,23 +113,32 @@ def models_in_traces(runs: list) -> set:
 def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: int = 1) -> dict:
     """Judge the final turn of every case of a benchmark run (one repetition).
 
-    A malformed judge reply is recorded as the case's ``error``, never raised.
+    ``cases`` counts the cases of that repetition with a trace. A malformed judge
+    reply is recorded as the case's ``error``, never raised. Any other failure of
+    ``llm`` (the API) stops the run: the cases already judged are kept and the
+    failure goes to the top-level ``error``, which is ``None`` when every case was
+    asked.
     """
     runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
     for model in models_in_traces(runs):
         check_independence({**config, "agent_model": model})
-    judged = []
-    for record in runs:
-        if record["repetition"] != repetition or record["trace"] is None:
-            continue
+    records = [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
+    judged, stopped = [], None
+    for record in records:
         trace = CaseTrace.from_dict(record["trace"])
         entry = judge.judge_input(trace)
         try:
             verdicts, error = judge.judge(entry, llm), None
         except ValueError as e:
             verdicts, error = None, str(e)
+        except Exception as e:
+            stopped = f"{type(e).__name__}: {e}"
+            break
         judged.append({"case_id": trace.case_id, "input": entry, "verdicts": verdicts, "error": error})
-    return {"run_id": run_id, "repetition": repetition, "config": config, "judged": judged}
+    return {
+        "run_id": run_id, "repetition": repetition, "config": config,
+        "cases": len(records), "judged": judged, "error": stopped,
+    }
 
 
 def render(result: dict) -> str:
@@ -140,6 +149,14 @@ def render(result: dict) -> str:
         f"Modelo juez `{config['judge_model']}` (temperatura {config['judge_temperature']}) · "
         f"agente `{config['agent_model']}` · prompt y rúbrica v{config['version']}",
         "",
+    ]
+    if result["error"]:
+        lines += [
+            f"**Incomplete run:** the judge stopped after {len(result['judged'])} of {result['cases']} case(s): "
+            f"{result['error']}",
+            "",
+        ]
+    lines += [
         "| Caso | " + " | ".join(judge.CRITERIA) + " |",
         "| --- |" + " --- |" * len(judge.CRITERIA),
     ]
@@ -175,6 +192,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     llm = groq_llm(config)
+    status = 0
     if args.calibrate:
         result = {**judge.calibrate(llm), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
         output = RESULTS / "judge" / f"calibration-{time.strftime('%Y%m%d-%H%M%S')}.json"
@@ -182,13 +200,26 @@ def main(argv: Optional[list[str]] = None) -> int:
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(result["agreement"], indent=2))
         print(f"{len(result['disagreements'])} disagreement(s) -> {output}")
+        if result["judged"] < result["examples"]:
+            status = 1
+            print(f"incomplete calibration: judged {result['judged']} of {result['examples']} example(s)", file=sys.stderr)
+            for item in result["errors"]:
+                print(f"  example {item['example']}: {item['error']}", file=sys.stderr)
+            if result["error"]:
+                print(f"  stopped: {result['error']}", file=sys.stderr)
     if args.run_id:
         result = judge_run(args.run_id, llm, config, args.repetition)
         folder = RESULTS / args.run_id
         (folder / "judge.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         (folder / "judge.md").write_text(render(result), encoding="utf-8")
-        print(f"judged {len(result['judged'])} case(s) -> {folder / 'judge.md'}")
-    return 0
+        with_verdicts = sum(item["verdicts"] is not None for item in result["judged"])
+        print(f"judged {with_verdicts} of {result['cases']} case(s) -> {folder / 'judge.md'}")
+        if with_verdicts < result["cases"]:
+            status = 1
+            print(f"incomplete run: {result['cases'] - with_verdicts} case(s) without verdicts", file=sys.stderr)
+            if result["error"]:
+                print(f"  stopped: {result['error']}", file=sys.stderr)
+    return status
 
 
 if __name__ == "__main__":

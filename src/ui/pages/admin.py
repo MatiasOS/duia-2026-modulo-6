@@ -149,7 +149,7 @@ except PermissionError:
         st.error("Contraseña incorrecta.")
     password = st.text_input("Contraseña de administración (ADMIN_PASSWORD en .env)", type="password")
     if st.button("Entrar") and password:
-        st.session_state.admin_password = password
+        st.session_state.admin_password = password.strip()
         st.rerun()
     st.stop()
 except requests.RequestException as error:
@@ -277,7 +277,10 @@ with tabs[3]:
         except UnicodeDecodeError:
             st.error("El archivo no está en UTF-8. Guardalo como «CSV UTF-8» y volvé a subirlo.")
         else:
-            st.dataframe(pd.read_csv(io.StringIO(text)), hide_index=True, width="stretch")
+            try:
+                st.dataframe(pd.read_csv(io.StringIO(text)), hide_index=True, width="stretch")
+            except (pd.errors.ParserError, pd.errors.EmptyDataError) as error:
+                st.error(f"No se pudo mostrar la vista previa: {error}")
             if st.button("Importar", type="primary"):
                 run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
                     "Importación aplicada. La base y el índice RAG se reconstruyeron.")
@@ -399,7 +402,7 @@ with tabs[4]:
             with column:
                 st.markdown(f"**{title}**")
                 weights[key] = {w: st.number_input(w, 0.0, None, bounded(w, float(rk[key][w]), 0.0), 0.01,
-                                                          key=f"{key}-{w}")
+                                           key=f"{key}-{w}")
                                 for w in ("context", "profile", "popularity")}
         order = st.text_input("Orden de negociabilidad (de más a menos negociable)", ", ".join(rk["negotiability"]))
         if st.form_submit_button("Guardar"):

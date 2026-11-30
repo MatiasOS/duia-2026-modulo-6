@@ -213,6 +213,32 @@ class AdminPageTest(unittest.TestCase):
         self.assertIn("Contraseña incorrecta", notices(at))
         self.assertFalse(rules_tab_drawn(at))
 
+    def test_a_password_refused_while_fetching_the_catalog_or_the_export_returns_to_the_form(self):
+        for path in ("/admin/catalog", "/admin/catalog/export"):
+            with self.subTest(path=path):
+                self.api.password = "secreta"
+                self.api.password_changes_at = None
+                at = self.open_page()
+                at.text_input[0].set_value("secreta")
+                at = click(at, "Entrar")
+                self.api.password_changes_at = ("GET", path)
+                at = at.run()
+                self.assertFalse(at.exception)
+                self.assertIn("Contraseña incorrecta", notices(at))
+                self.assertFalse(rules_tab_drawn(at))
+
+    def test_a_password_typed_with_surrounding_spaces_is_used_without_them(self):
+        self.api.password = "secreta"
+        at = self.open_page()
+        at.text_input[0].set_value("  otra  ")
+        at = click(at, "Entrar")
+        self.assertFalse(at.exception)
+        self.assertIn("Contraseña incorrecta", notices(at))
+        at.text_input[0].set_value(" secreta ")
+        at = click(at, "Entrar")
+        self.assertFalse(at.exception)
+        self.assertEqual(notices(at), "")
+        self.assertTrue(rules_tab_drawn(at))
 
     def upload_csv(self, content: bytes) -> AppTest:
         at = self.open_page()
@@ -224,6 +250,15 @@ class AdminPageTest(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertIn("CSV UTF-8", notices(at))
         self.assertNotIn("Importar", [b.label for b in at.button])
+
+    def test_a_csv_pandas_cannot_parse_shows_a_notice_and_still_offers_the_import(self):
+        for name, content in (("ragged", b"id,name\nSAC-0001,Saco\nSAC-0002,Saco, azul, de lana\n"), ("empty", b"")):
+            with self.subTest(name=name):
+                at = self.upload_csv(content)
+                self.assertFalse(at.exception)
+                self.assertIn("No se pudo mostrar la vista previa", notices(at))
+                self.assertIn("Importar", [b.label for b in at.button])
+                self.assertTrue(rules_tab_drawn(at))
 
     def test_a_utf8_csv_with_a_bom_previews_and_imports_without_it(self):
         at = self.upload_csv("\ufeffid,name\nSAC-0999,Saco bordó\n".encode("utf-8"))

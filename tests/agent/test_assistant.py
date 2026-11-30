@@ -11,6 +11,7 @@ ground truth, which ``src/`` never reads.
 """
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -263,12 +264,21 @@ class AssistantTest(unittest.TestCase):
         self.assertNotIn("Lo que ya tenés", turn.response)
 
     def test_a_sold_out_size_offers_the_sizes_in_stock(self):
-        state = self.offline.new_state(None)
-        state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco talle 54, hasta $280.000")
-        self.assertEqual(turn.recommendation.blocked_by, "size")
-        self.assertIn("no hay talle 54; sí hay", turn.response)
-        state, turn = self.offline.run_turn(state, "52")
-        self.assertEqual((turn.decision, turn.context.sizes), ("recommend", {"jacket": 52}))
+        messages = ["Casamiento de noche en verano, saco talle 54, hasta $280.000", "52"]
+        _, (offer, answer) = self.converse(self.offline, {"user_id": None, "messages": messages})
+        self.assertEqual(offer.recommendation.blocked_by, "size")
+        self.assertIn("no hay talle 54; sí hay", offer.response)
+        offered = {(sku, size)
+                   for sku, sizes in re.findall(r"([A-Z]{2,}-\d+) \([^)]*\) en talle ([\w, ]+)", offer.response)
+                   for size in sizes.split(", ")}
+        self.assertTrue(offered)
+        checked = {(call.arguments["sku"], str(call.arguments["size"])): call.result["stock"]
+                   for call in offer.tool_calls}
+        self.assertEqual({pair for pair in checked if pair[1] != "54"}, offered)
+        self.assertTrue(all(checked[pair] > 0 for pair in offered))
+        checks = check_conformance(messages, CaseTrace("sold_out_size", [offer, answer]), self.seed)
+        self.assertEqual({name: c["detail"] for name, c in checks.items() if not c["passed"]}, {})
+        self.assertEqual((answer.decision, answer.context.sizes), ("recommend", {"jacket": 52}))
 
     def test_a_follow_up_that_names_the_wedding_keeps_it(self):
         state = self.offline.new_state(None)
@@ -283,6 +293,7 @@ class AssistantTest(unittest.TestCase):
         state = self.offline.new_state(None)
         state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco 50 y camisa M, hasta $150.000")
         self.assertIn("Las más económicas", turn.response)
+        self.assertLessEqual({str(c.arguments["size"]) for c in turn.tool_calls}, {"50", "M"})
         state, turn = self.offline.run_turn(state, "250 mil")
         self.assertEqual((turn.decision, turn.context.budget), ("recommend", 250000))
 
@@ -869,6 +880,48 @@ class RebuiltStorageTest(unittest.TestCase):
         with self.assertRaises(StorageMismatchError) as raised:
             self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
         self.assertIn("python -m src.infra.build", str(raised.exception))
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class SoldOutSizeOffersTest(unittest.TestCase):
+    """Five jackets fit everything but the user's size: the reply offers four, and only they are checked (issue #33).
+
+    SAC-0748 is made to fit a night wedding and loses its size 54. Every sheet ties under the constant
+    embedder, so twenty per garment bring all the jackets.
+    """
+
+    def setUp(self):
+        """The folder's cleanup is registered first, so it runs last: after the assistant has closed its files."""
+        from src.agent import OutfitAssistant
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        self.enterContext(mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                                     lambda _, texts: constant_embedding(texts)))
+        data = seed_copy(Path(tmp.name) / "data")
+        edit_json(data / "catalog.json", self.fit_a_fifth_jacket)
+        self.assistant = OutfitAssistant(settings=offline_storage(Path(tmp.name) / "storage", data_dir=data),
+                                         mode="off")
+        self.addCleanup(self.assistant.close)
+        self.assistant.retriever.sheets_per_garment = 20
+
+    @staticmethod
+    def fit_a_fifth_jacket(catalog: dict) -> None:
+        jacket = next(j for j in catalog["jackets"] if j["id"] == "SAC-0748")
+        jacket["stock"].pop("54")
+        jacket["occasions"] = ["night_wedding"]
+
+    def test_only_the_products_offered_are_checked_in_other_sizes(self):
+        state = self.assistant.new_state(None)
+        _, turn = self.assistant.run_turn(state, "Casamiento de noche en verano, saco talle 54, hasta $280.000")
+        offered = [(sku, size)
+                   for sku, sizes in re.findall(r"([A-Z]{2,}-\d+) \([^)]*\) en talle ([\w, ]+)", turn.response)
+                   for size in sizes.split(", ")]
+        self.assertEqual(len({sku for sku, _ in offered}), 4)
+        other_sizes = [(c.arguments["sku"], str(c.arguments["size"])) for c in turn.tool_calls
+                       if str(c.arguments["size"]) != "54"]
+        self.assertEqual(sorted(other_sizes), sorted(offered))
 
 
 if __name__ == "__main__":

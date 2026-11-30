@@ -17,7 +17,7 @@ python -m eval.judge.run_judge --run-id v2-groq     # -> eval/results/v2-groq/ju
 | Modelo juez | `openai/gpt-oss-20b` en Groq (`JUDGE_MODEL`) |
 | Temperatura | 0 |
 | Versión de prompt y rúbrica | 1 (`eval/judge/prompt.md`, `eval/judge/rubric.md`) |
-| Modelo del agente evaluado | `qwen/qwen3.8-27b` en Groq (`AGENT_MODEL`), de otra familia; `run_judge.py` se niega a correr si comparten prefijo |
+| Modelo del agente evaluado | `qwen/qwen3.8-27b` en Groq (`AGENT_MODEL`), de otra familia; `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce |
 
 ## Calibración
 

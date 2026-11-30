@@ -121,7 +121,7 @@ Archivos de la validación: `eval/fixtures/cases.json` (entradas y esperados), `
 
 ## 7. Juez LLM
 
-- Modelo juez: `openai/gpt-oss-20b` (`JUDGE_MODEL`) a temperatura 0. Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`); `run_judge.py` se niega a correr si comparten prefijo.
+- Modelo juez: `openai/gpt-oss-20b` (`JUDGE_MODEL`) a temperatura 0. Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`); `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce.
 - Prompt y rúbrica: `eval/judge/prompt.md` y `eval/judge/rubric.md` (versión 1), con cinco criterios: evidencia pertinente, respuesta fundada, acción adecuada, explica la adecuación y distingue prendas propias.
 - **Pendiente.** El intento con Groq se interrumpió en la resolución DNS. Quedan la corrida `v2-groq`, la calibración, el juicio de esa corrida y el cotejo humano con la [valoración preliminar](../eval/judge/manual_review.md).
 

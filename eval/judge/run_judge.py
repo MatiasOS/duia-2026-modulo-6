@@ -10,15 +10,17 @@ record the model that ran; ``AGENT_MODEL`` is only checked at start-up and by
 ``--check``.
 
 The judge must not be the agent's model nor of its family (self-preference,
-rubric.md): the run stops when they share the provider prefix (``openai/``,
-``qwen/``...). ``judge.py`` stays provider-agnostic; this module only builds
-the ``llm(prompt) -> str`` it expects.
+rubric.md). Families come from ``MODEL_FAMILIES``, looked up by any token of the
+model id, so a prefixed and an unprefixed id of one family match; an id with no
+known token stops the run until it is added. ``judge.py`` stays
+provider-agnostic; this module only builds the ``llm(prompt) -> str`` it expects.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -61,17 +63,57 @@ def configured_agent_model() -> str:
     return os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_AGENT_MODEL
 
 
-def family(model: str) -> str:
-    """``openai/gpt-oss-120b`` -> ``openai``; a model without a prefix is its own family."""
-    return model.split("/", 1)[0] if "/" in model else model
+MODEL_FAMILIES: dict[str, str] = {
+    "meta": "meta",
+    "llama": "meta",
+    "openai": "openai",
+    "gpt": "openai",
+    "qwen": "qwen",
+    "qwq": "qwen",
+    "mistralai": "mistral",
+    "mistral": "mistral",
+    "mixtral": "mistral",
+    "google": "google",
+    "gemma": "google",
+    "gemini": "google",
+    "deepseek": "deepseek",
+    "moonshotai": "moonshot",
+    "kimi": "moonshot",
+}
+"""Lowercase token of a model id (a run of letters: a provider prefix or a model name) -> family.
+
+A model whose id holds no token listed here is refused until its token is added.
+A family is the lab whose weights the model comes from: a fine-tune or distill counts for its base
+model's family, so the lookup over every token of the id gives a distill both families.
+Never add a generic token (``org``, ``instruct``, ``compound``) that would tag unrelated ids.
+"""
 
 
-def check_independence(judge_model: str, agent_model: str) -> None:
-    if judge_model == agent_model or family(judge_model) == family(agent_model):
-        raise SystemExit(
-            f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): "
-            "change JUDGE_MODEL or AGENT_MODEL in .env"
+def families(model: str) -> frozenset[str]:
+    """The families of every token of ``model`` found in ``MODEL_FAMILIES``; empty when none is."""
+    tokens = re.findall(r"[a-z]+", model.lower())
+    return frozenset(MODEL_FAMILIES[token] for token in tokens if token in MODEL_FAMILIES)
+
+
+def check_independence(judge_model: str, agent_model: str, traced: bool = False) -> None:
+    """Stop the run when a model has no known family or the judge shares one with the agent.
+
+    ``traced`` says the agent model was read from a run's traces rather than from ``.env``,
+    so the message does not tell the reader to change ``AGENT_MODEL``, which would change nothing.
+    """
+    traced_note = " (the agent model comes from the run's traces)" if traced else ""
+    for model, note in ((judge_model, ""), (agent_model, traced_note)):
+        if not families(model):
+            raise SystemExit(
+                f"the family of {model} is unknown{note}: add its token to MODEL_FAMILIES in eval/judge/run_judge.py"
+            )
+    if judge_model == agent_model or families(judge_model) & families(agent_model):
+        fix = (
+            "the agent model comes from the run's traces, so change JUDGE_MODEL in .env"
+            if traced
+            else "change JUDGE_MODEL or AGENT_MODEL in .env"
         )
+        raise SystemExit(f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): {fix}")
 
 
 def groq_llm(config: dict, retries: int = 3, wait_seconds: float = 20.0) -> Callable[[str], str]:
@@ -147,7 +189,7 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
     records = [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
     agent = traced_agent(records)
     for model in agent["models"]:
-        check_independence(config["judge_model"], model)
+        check_independence(config["judge_model"], model, traced=True)
     judged, stopped = [], None
     for record in records:
         trace = CaseTrace.from_dict(record["trace"])

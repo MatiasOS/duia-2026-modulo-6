@@ -83,6 +83,12 @@ class Parse(unittest.TestCase):
             with self.subTest(reply=reply[:25]):
                 self.assertEqual({v["verdict"] for v in judge.parse(reply).values()}, {"yes"})
 
+    def test_a_cut_off_reply_says_where_the_json_broke(self):
+        cut_off = judge_reply(dict.fromkeys(judge.CRITERIA, "yes"))[:-20]
+        with self.assertRaises(ValueError) as raised:
+            judge.parse("Sure:\n" + cut_off)
+        self.assertRegex(str(raised.exception), r"no JSON.*char \d+")
+
     def test_keeps_braces_inside_a_reason(self):
         reply = json.dumps({c: {"verdict": "no", "reason": "no {size} given}"} for c in judge.CRITERIA})
         self.assertEqual(judge.parse("ok: " + reply)["grounded_answer"]["reason"], "no {size} given}")

@@ -96,7 +96,7 @@ class OutfitAssistant:
     def load(self, strict_llm: bool = False) -> None:
         """(Re)read the data and the admin settings. Called at start and after an admin change.
 
-        Unless the admin page changed the retrieval settings, a larger catalog gets more sheets
+        Unless the admin page set the number of sheets per garment, a larger catalog gets more sheets
         per garment, about a fifth of the catalog: 8 candidates were tuned for the 12-jacket seed,
         and the ranking needs more of them to find viable combinations. The LLM mode comes from
         an explicit argument, then ``AGENT_LLM`` (``run.py --offline`` sets it), then the admin
@@ -126,7 +126,7 @@ class OutfitAssistant:
         self.retriever.evidence_threshold = float(r["evidence_threshold"])
         self.retriever.facet_threshold = float(r["facet_threshold"])
         self.retriever.sheets_per_garment = int(r["sheets_per_garment"])
-        if "retrieval" not in self.admin.changed_sections():
+        if "sheets_per_garment" not in self.admin.overrides().get("retrieval", {}):
             products = self.stock_db.describe()["products"]
             self.retriever.sheets_per_garment = max(self.retriever.sheets_per_garment, -(-products // 5))
         self.retriever.guides_per_query = int(r["guides_per_query"])

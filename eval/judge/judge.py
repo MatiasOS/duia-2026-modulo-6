@@ -133,24 +133,42 @@ def load_calibration() -> list[dict]:
 
 
 def calibrate(llm: LLM, examples: list[dict] | None = None) -> dict:
-    """Agreement of the judge with the hand labels, per criterion, plus every disagreement."""
+    """Agreement of the judge with the hand labels, per criterion, plus every disagreement.
+
+    Agreement is measured over the ``judged`` examples, reported next to the
+    ``examples`` asked for so a partial calibration does not pass for a full one.
+    A malformed reply skips that example and is listed in ``errors``. Any other
+    failure of ``llm`` (the API) stops the calibration: what was judged is kept and
+    the failure goes to ``error``, which is ``None`` when every example was asked.
+    """
     examples = load_calibration() if examples is None else examples
     hits = dict.fromkeys(CRITERIA, 0)
-    disagreements = []
+    disagreements, errors, error, judged = [], [], None, 0
     for example in examples:
-        verdicts = judge(example["input"], llm)
+        try:
+            verdicts = judge(example["input"], llm)
+        except ValueError as e:
+            errors.append({"example": example["id"], "error": str(e)})
+            continue
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"
+            break
+        judged += 1
         for criterion in CRITERIA:
-            judged, human = verdicts[criterion]["verdict"], example["labels"][criterion]
-            if judged == human:
+            verdict, human = verdicts[criterion]["verdict"], example["labels"][criterion]
+            if verdict == human:
                 hits[criterion] += 1
             else:
                 disagreements.append({
-                    "example": example["id"], "criterion": criterion, "human": human, "judge": judged,
+                    "example": example["id"], "criterion": criterion, "human": human, "judge": verdict,
                     "judge_reason": verdicts[criterion]["reason"],
                 })
     return {
         "version": VERSION,
         "examples": len(examples),
-        "agreement": {c: hits[c] / len(examples) for c in CRITERIA} if examples else {},
+        "judged": judged,
+        "agreement": {c: hits[c] / judged for c in CRITERIA} if judged else {},
         "disagreements": disagreements,
+        "errors": errors,
+        "error": error,
     }

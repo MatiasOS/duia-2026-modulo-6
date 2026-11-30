@@ -3,7 +3,7 @@ import unittest
 
 from eval.judge import judge
 from eval.metrics import backends
-from eval.tests.doubles import cases, mock_trace
+from eval.tests.doubles import FlakyLLM, cases, mock_trace
 
 
 def judge_reply(verdicts: dict[str, str]) -> str:
@@ -126,6 +126,26 @@ class Calibration(unittest.TestCase):
              "judge_reason": "because"},
             result["disagreements"],
         )
+
+    def test_a_reply_without_json_skips_only_that_example(self):
+        examples = judge.load_calibration()
+        result = judge.calibrate(FlakyLLM(3, "I cannot answer that.", perfect_judge))
+        self.assertEqual([e["example"] for e in result["errors"]], [examples[2]["id"]])
+        self.assertEqual((result["examples"], result["judged"]), (len(examples), len(examples) - 1))
+        self.assertEqual(set(result["agreement"].values()), {1.0})
+        self.assertIsNone(result["error"])
+
+    def test_an_api_error_stops_and_keeps_what_was_judged(self):
+        llm = FlakyLLM(4, RuntimeError("503 Service Unavailable"), perfect_judge)
+        result = judge.calibrate(llm)
+        self.assertEqual((len(llm.prompts), result["judged"], result["errors"]), (4, 3, []))
+        self.assertIn("503 Service Unavailable", result["error"])
+        self.assertEqual(set(result["agreement"].values()), {1.0})
+
+    def test_an_api_error_on_the_first_call_leaves_no_agreement(self):
+        result = judge.calibrate(FlakyLLM(1, RuntimeError("401 Invalid API Key"), perfect_judge))
+        self.assertEqual((result["judged"], result["agreement"]), (0, {}))
+        self.assertIn("401", result["error"])
 
 
 class Adapters(unittest.TestCase):

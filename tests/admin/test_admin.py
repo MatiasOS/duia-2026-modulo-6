@@ -30,6 +30,44 @@ class SettingsTest(unittest.TestCase):
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
 
+    def other_temperature(self) -> float:
+        """A temperature that differs from the code's default, whatever GROQ_TEMPERATURE is set to."""
+        default = admin_settings.defaults()["llm"]["temperature"]
+        return 1.1 if default != 1.1 else 1.2
+
+    def test_saving_the_llm_form_keeps_only_the_values_that_differ_from_the_code(self):
+        temperature = self.other_temperature()
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": temperature})
+        self.assertEqual(self.store.overrides(), {"llm": {"temperature": temperature}})
+
+    def test_saving_the_default_temperature_again_drops_the_override(self):
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": self.other_temperature()})
+        default = admin_settings.defaults()["llm"]["temperature"]
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": default})
+        self.assertEqual(self.store.overrides(), {"llm": {}})
+
+    def test_a_model_left_at_the_default_follows_a_later_agent_model(self):
+        """A fresh interpreter with another AGENT_MODEL (an exported variable beats .env) runs that model."""
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": 0.4})
+        env = {k: v for k, v in os.environ.items() if k != "GROQ_API_KEY"}
+        env["AGENT_MODEL"] = "model-set-later"
+        code = ("from pathlib import Path; from src.admin.settings import SettingsStore; "
+                f"print(SettingsStore(Path({str(self.store.path)!r})).effective()['llm']['model'])")
+        done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+        self.assertTrue(done.stdout.strip() == "model-set-later", "the saved file pinned the model")
+
+    def test_a_section_saved_untouched_is_kept_empty_and_still_listed(self):
+        self.store.update("replies", admin_settings.defaults()["replies"])
+        self.assertEqual(self.store.overrides(), {"replies": {}})
+        self.assertEqual(self.store.changed_sections(), ["replies"])
+        self.assertEqual(admin_settings.altered_sections(self.store.effective()), [])
+
+    def test_a_nested_value_is_stored_whole_when_any_part_differs(self):
+        ranking_values = admin_settings.defaults()["ranking"]
+        weights = {**ranking_values["weights_new_user"], "context": 0.9}
+        self.store.update("ranking", {**ranking_values, "weights_new_user": weights})
+        self.assertEqual(self.store.overrides(), {"ranking": {"weights_new_user": weights}})
+
     def test_the_default_llm_mode_does_not_read_agent_llm(self):
         """The defaults are captured at import, so a fresh interpreter sees the shell's ``AGENT_LLM``."""
         env = {k: v for k, v in os.environ.items() if k != "GROQ_API_KEY"}
@@ -228,7 +266,7 @@ class SettingsTest(unittest.TestCase):
     def test_only_values_that_differ_from_the_code_count_as_altered(self):
         """A section saved untouched is still listed as saved, but it does not alter a run."""
         self.store.update("replies", admin_settings.defaults()["replies"])
-        self.store.update("llm", {"temperature": 0.4})
+        self.store.update("llm", {"temperature": self.other_temperature()})
         self.assertEqual(admin_settings.altered_sections(self.store.effective()), ["llm"])
         self.assertEqual(self.store.changed_sections(), ["llm", "replies"])
 

@@ -8,7 +8,9 @@ Labels are Spanish (the reader is the store's staff); identifiers stay English.
 from __future__ import annotations
 
 import base64
+import io
 import os
+from typing import Any
 
 import pandas as pd
 import requests
@@ -45,6 +47,38 @@ def api(method: str, path: str, **kwargs):
     return response.json() if "json" in response.headers.get("content-type", "") else response.text
 
 
+def failure_notice(error: requests.RequestException) -> str:
+    """What failed in a request to the API, for the reader.
+
+    Copied from the chat page (``src/ui/app.py``), which this page cannot import, with this page's
+    300 s timeout. The detail of an HTTP error is the API's JSON ``detail``; FastAPI's own 500 is
+    plain text. A ``ConnectTimeout`` is also a ``ConnectionError``: that request never reached the API.
+    """
+    if isinstance(error, requests.ConnectionError):
+        return f"No responde la API en {API_URL}. Iniciala con `python run.py`."
+    if isinstance(error, requests.Timeout):
+        return "La API no respondió en 5 minutos."
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        reply = error.response
+        try:
+            detail = str(reply.json()["detail"])
+        except (ValueError, KeyError, TypeError):
+            detail = reply.text.strip() or reply.reason
+        return f"La API respondió {reply.status_code}: {detail}"
+    return f"Falló el pedido a la API ({type(error).__name__})."
+
+
+def fetch(path: str) -> Any | None:
+    """GET ``path``; a failure shows a notice and gives ``None``, a refused password reruns to the form."""
+    try:
+        return api("GET", path)
+    except PermissionError:
+        st.rerun()
+    except requests.RequestException as error:
+        st.error(failure_notice(error))
+    return None
+
+
 def run(action, success: str) -> None:
     """Call the API, then show the result (errors from the validator, one per line).
 
@@ -55,6 +89,11 @@ def run(action, success: str) -> None:
             result = action()
     except ValueError as e:
         st.error("No se guardó nada. Corregí esto:\n\n" + "\n".join(f"- {x}" for x in e.args[0]))
+        return
+    except PermissionError:
+        st.rerun()
+    except requests.RequestException as error:
+        st.error(failure_notice(error))
         return
     st.session_state.flash = (success, (result or {}).get("warnings", []))
     st.rerun()
@@ -68,19 +107,53 @@ def stock_text(stock: dict) -> str:
     return ";".join(f"{size}:{units}" for size, units in stock.items())
 
 
+def pending_table_edits() -> bool:
+    """True when the products table holds edits that were not saved.
+
+    A dynamic ``st.data_editor`` is identified by its data, so a catalog change made from another
+    tab turns it into a new widget and its edits are lost.
+    """
+    state = st.session_state.get("products_editor") or {}
+    return any(state.get(key) for key in ("edited_rows", "added_rows", "deleted_rows"))
+
+
+def unsaved_edits_warning() -> None:
+    """Warn that an action in the Imágenes and Importar tabs reloads the catalog."""
+    if pending_table_edits():
+        st.warning("Hay cambios sin guardar en la tabla de productos (pestaña Catálogo). Guardalos primero: "
+                   "subir una imagen, usar una URL o importar recarga el catálogo y los descarta.")
+
+
+def bounded(label: str, value: int | float, low: int | float, high: int | float | None = None) -> int | float:
+    """Move ``value`` into ``[low, high]`` (no upper bound when ``high`` is None) and say so.
+
+    A value from ``.env`` or a hand-edited settings file can fall outside a widget's range, and
+    ``st.number_input`` stops the script on it. The limits are the ones ``settings.validate``
+    enforces, so only a value the API would refuse moves, and the warning names it. Ints stay ints
+    and floats stay floats: Streamlit refuses mixed numeric types.
+    """
+    shown = max(low, value) if high is None else min(max(low, value), high)
+    if shown != value:
+        st.warning(f"«{label}»: el valor guardado {value} está fuera del rango que acepta la API; "
+                   f"se muestra {shown}. Guardá para corregirlo.")
+    return shown
+
+
 st.title("🛠️ Administración")
 st.caption(f"Catálogo, guías de estilo, imágenes y configuración del asistente. API: {API_URL}")
 
 try:
     info = api("GET", "/admin/settings")
 except PermissionError:
+    if st.session_state.pop("admin_password", None):
+        st.error("Contraseña incorrecta.")
     password = st.text_input("Contraseña de administración (ADMIN_PASSWORD en .env)", type="password")
     if st.button("Entrar") and password:
-        st.session_state.admin_password = password
+        st.session_state.admin_password = password.strip()
         st.rerun()
     st.stop()
-except requests.RequestException:
-    st.error(f"No responde la API en {API_URL}. Iniciala con `python run.py`.")
+except requests.RequestException as error:
+    st.error(failure_notice(error))
     st.stop()
 
 flash = st.session_state.pop("flash", None)
@@ -96,7 +169,9 @@ if running.get("llm_unavailable"):
     st.warning(running["llm_unavailable"], title="El LLM no está activo: el asistente responde con reglas y plantillas")
 
 tabs = st.tabs(["Catálogo", "Imágenes", "Guías de estilo", "Importar / exportar", "Configuración", "Reglas"])
-data = api("GET", "/admin/catalog")
+data = fetch("/admin/catalog")
+if data is None:
+    st.stop()
 products = data["products"]
 
 with tabs[0]:
@@ -139,6 +214,7 @@ with tabs[0]:
             f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.")
 
 with tabs[1]:
+    unsaved_edits_warning()
     st.subheader("Imágenes de productos")
     st.caption("Subí un archivo (PNG, JPG o WebP, hasta 5 MB) o pegá la URL pública de una imagen. "
                "El chat muestra la imagen de cada producto que recomienda.")
@@ -187,6 +263,7 @@ with tabs[2]:
             f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.")
 
 with tabs[3]:
+    unsaved_edits_warning()
     st.subheader("Importar catálogo desde CSV")
     st.caption("Columnas: id, type, name, color, color_name, price, stock, season, description, image (opcional) "
                "y occasions (opcional). Stock como 48:1;50:3; ocasiones separadas por punto y coma, por ejemplo "
@@ -195,16 +272,24 @@ with tabs[3]:
     mode = st.radio("Modo", ["upsert", "replace"], horizontal=True,
                     format_func=lambda m: "Agregar o actualizar por ID" if m == "upsert" else "Reemplazar todo el catálogo")
     if file is not None:
-        preview = pd.read_csv(file)
-        st.dataframe(preview, hide_index=True, width="stretch")
-        if st.button("Importar", type="primary"):
+        try:
             text = file.getvalue().decode("utf-8-sig")
-            run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
-                "Importación aplicada. La base y el índice RAG se reconstruyeron.")
+        except UnicodeDecodeError:
+            st.error("El archivo no está en UTF-8. Guardalo como «CSV UTF-8» y volvé a subirlo.")
+        else:
+            try:
+                st.dataframe(pd.read_csv(io.StringIO(text)), hide_index=True, width="stretch")
+            except (pd.errors.ParserError, pd.errors.EmptyDataError) as error:
+                st.error(f"No se pudo mostrar la vista previa: {error}")
+            if st.button("Importar", type="primary"):
+                run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
+                    "Importación aplicada. La base y el índice RAG se reconstruyeron.")
     st.divider()
     st.subheader("Exportar")
-    st.download_button("⬇️ Descargar catálogo actual (CSV)", api("GET", "/admin/catalog/export"),
-                       file_name="catalogo.csv", mime="text/csv")
+    csv_text = fetch("/admin/catalog/export")
+    if csv_text is not None:
+        st.download_button("⬇️ Descargar catálogo actual (CSV)", csv_text,
+                           file_name="catalogo.csv", mime="text/csv")
 
 effective, default_values, changed = info["effective"], info["defaults"], set(info["changed"])
 
@@ -233,9 +318,10 @@ with tabs[4]:
         mode_value = st.selectbox("Modo", modes, index=modes.index(llm["mode"]), format_func={
             "auto": "auto: usa el LLM si hay GROQ_API_KEY", "on": "on: exige el LLM", "off": "off: reglas y plantillas"}.get)
         model = st.text_input("Modelo del agente (Groq)", llm["model"])
-        temperature = st.slider("Temperatura", 0.0, 1.5, float(llm["temperature"]), 0.05,
+        temperature = st.slider("Temperatura", 0.0, 2.0, bounded("Temperatura", float(llm["temperature"]), 0.0, 2.0), 0.05,
                                 help="0 = la respuesta más estable; más alto = más variada")
-        max_tokens = st.number_input("Máximo de tokens de salida", 64, 8192, int(llm["max_tokens"]), 64)
+        max_tokens = st.number_input("Máximo de tokens de salida", 64, None,
+                                     bounded("Máximo de tokens de salida", int(llm["max_tokens"]), 64), 64)
         if st.form_submit_button("Guardar"):
             save("llm", {"mode": mode_value, "model": model.strip(), "temperature": temperature,
                          "max_tokens": int(max_tokens)})
@@ -278,8 +364,9 @@ with tabs[4]:
 
     section_header("recommendations")
     with st.form("recommendations"):
-        count = st.number_input("Cantidad de opciones que muestra el chat en cada recomendación", 1, 6,
-                                int(effective["recommendations"]["count"]),
+        count_label = "Cantidad de opciones que muestra el chat en cada recomendación"
+        count = st.number_input(count_label, 1, 6,
+                                bounded(count_label, int(effective["recommendations"]["count"]), 1, 6),
                                 help="La primera es la recomendada; las demás son alternativas verificadas, "
                                      "con un saco distinto cada una mientras haya.")
         if st.form_submit_button("Guardar"):
@@ -289,12 +376,16 @@ with tabs[4]:
     section_header("retrieval")
     rt = effective["retrieval"]
     with st.form("retrieval"):
-        evidence = st.slider("Umbral de evidencia (similitud mínima del evento con su guía)", 0.0, 1.0,
-                             float(rt["evidence_threshold"]), 0.01)
-        facet = st.slider("Umbral por faceta (guías de temporada y combinación)", 0.0, 1.0,
-                          float(rt["facet_threshold"]), 0.01)
-        sheets = st.number_input("Fichas recuperadas por prenda", 1, 50, int(rt["sheets_per_garment"]))
-        guides_k = st.number_input("Guías por consulta", 1, 20, int(rt["guides_per_query"]))
+        evidence_label = "Umbral de evidencia (similitud mínima del evento con su guía)"
+        evidence = st.slider(evidence_label, -1.0, 1.0,
+                             bounded(evidence_label, float(rt["evidence_threshold"]), -1.0, 1.0), 0.01)
+        facet_label = "Umbral por faceta (guías de temporada y combinación)"
+        facet = st.slider(facet_label, -1.0, 1.0,
+                          bounded(facet_label, float(rt["facet_threshold"]), -1.0, 1.0), 0.01)
+        sheets = st.number_input("Fichas recuperadas por prenda", 1, None,
+                                 bounded("Fichas recuperadas por prenda", int(rt["sheets_per_garment"]), 1))
+        guides_k = st.number_input("Guías por consulta", 1, None,
+                                   bounded("Guías por consulta", int(rt["guides_per_query"]), 1))
         if st.form_submit_button("Guardar"):
             save("retrieval", {"evidence_threshold": evidence, "facet_threshold": facet,
                                "sheets_per_garment": int(sheets), "guides_per_query": int(guides_k)})
@@ -310,7 +401,8 @@ with tabs[4]:
                                                   ("weights_new_user", "Cliente nuevo"))):
             with column:
                 st.markdown(f"**{title}**")
-                weights[key] = {w: st.number_input(w, 0.0, 1.0, float(rk[key][w]), 0.01, key=f"{key}-{w}")
+                weights[key] = {w: st.number_input(w, 0.0, None, bounded(w, float(rk[key][w]), 0.0), 0.01,
+                                           key=f"{key}-{w}")
                                 for w in ("context", "profile", "popularity")}
         order = st.text_input("Orden de negociabilidad (de más a menos negociable)", ", ".join(rk["negotiability"]))
         if st.form_submit_button("Guardar"):

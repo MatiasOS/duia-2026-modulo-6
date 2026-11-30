@@ -877,6 +877,43 @@ class StartOnAnotherDatasetTest(unittest.TestCase):
 
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class SheetsPerGarmentTest(unittest.TestCase):
+    """A larger catalog gets more sheets per garment unless the admin page set that number (issue #40)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        self.settings = offline_storage(Path(tmp.name), data_dir=FULL)
+        self.store = SettingsStore(self.settings.storage_dir / "admin_settings.json")
+
+    def tearDown(self):
+        admin_settings.apply(admin_settings.defaults())
+
+    def sheets(self) -> int:
+        from src.agent import OutfitAssistant
+
+        assistant = OutfitAssistant(settings=self.settings, mode="off")
+        self.addCleanup(assistant.close)
+        return assistant.retriever.sheets_per_garment
+
+    def test_saving_the_retrieval_section_untouched_keeps_the_sheets_scaled(self):
+        scaled = self.sheets()
+        self.assertGreater(scaled, admin_settings.defaults()["retrieval"]["sheets_per_garment"])
+        self.store.update("retrieval", admin_settings.defaults()["retrieval"])
+        self.assertEqual(self.sheets(), scaled)
+
+    def test_saving_another_retrieval_setting_keeps_the_sheets_scaled(self):
+        scaled = self.sheets()
+        self.store.update("retrieval", {"evidence_threshold": 0.3})
+        self.assertEqual(self.sheets(), scaled)
+
+    def test_a_saved_sheet_count_is_used_as_is(self):
+        self.store.update("retrieval", {"sheets_per_garment": 3})
+        self.assertEqual(self.sheets(), 3)
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
 class RebuiltStorageTest(unittest.TestCase):
     """A running assistant on a copy of the seed. The embedder is the constant one, so nothing loads the model."""
 

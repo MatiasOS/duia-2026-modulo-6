@@ -369,8 +369,8 @@ def render_turn(record: dict) -> None:
                 st.write("Consulta:", f"`{turn['retrieval_query']}`")
             if details.get("event_score") is not None:
                 threshold = details.get("evidence_threshold")
-                limit = "" if threshold is None else f" (umbral {threshold:.2f})".replace(".", ",")
-                st.write(f"Similitud del evento con su guía más cercana: **{details['event_score']:.2f}**{limit}")
+                threshold_note = "" if threshold is None else f" (umbral {threshold:.2f})".replace(".", ",")
+                st.write(f"Similitud del evento con su guía más cercana: **{details['event_score']:.2f}**{threshold_note}")
             if details.get("facet_guides"):
                 st.write("Guía por faceta:", details["facet_guides"])
             cited = set(turn.get("citations", []))

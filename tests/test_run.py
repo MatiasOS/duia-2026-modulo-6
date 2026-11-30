@@ -12,6 +12,7 @@ import contextlib
 import io
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -22,6 +23,16 @@ from src.infra import config
 
 LAUNCH_VARIABLES = ("ADMIN_PASSWORD", "API_PORT", "UI_PORT", "DATA_DIR", "STORAGE_DIR")
 """Variables each test sets itself: the shell's values would move the ports, the password check or the dataset."""
+
+
+class InterruptingClock:
+    """Stands in for ``run.time`` only: ``sleep`` is Ctrl+C and everything else is the real ``time`` module."""
+
+    def sleep(self, seconds):
+        raise KeyboardInterrupt
+
+    def __getattr__(self, name):
+        return getattr(time, name)
 
 
 class Launch(NamedTuple):
@@ -67,7 +78,7 @@ class RunMainTest(unittest.TestCase):
                 mock.patch.object(run.subprocess, "Popen") as popen, \
                 mock.patch.object(run, "wait_until_ready",
                                   side_effect=lambda url, *_, **__: page_ready or "/_stcore/" not in url) as wait, \
-                mock.patch.object(run.time, "sleep", side_effect=KeyboardInterrupt), \
+                mock.patch.object(run, "time", InterruptingClock()), \
                 mock.patch.object(run.signal, "signal"), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
             if running:

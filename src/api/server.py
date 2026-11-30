@@ -89,7 +89,7 @@ class Message(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    """Ready when the stock base, the index and (if configured) the LLM are loaded.
+    """Report the status, how the assistant runs, the stock counts kept at the last open and whether a rebuild runs.
 
     It never reads the stock base itself, because a catalog rebuild closes it for its whole run:
     the counts are the ones kept when it was opened, and ``rebuilding`` says a rebuild is running.

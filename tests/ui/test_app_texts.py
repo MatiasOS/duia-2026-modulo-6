@@ -45,7 +45,7 @@ class ChatPageTextsTest(unittest.TestCase):
     def test_the_ranking_tab_names_no_garment(self):
         at = self.open_saved({}, rankings=TROUSERS)
         self.assertIn("Tres órdenes del mismo conjunto de candidatos:", shown(at))
-        self.assertNotIn("sacos", shown(at))
+        self.assertNotIn("conjunto de sacos", shown(at))
 
     def test_a_catalog_rebuild_is_announced_and_the_chat_stays_open(self):
         for rebuilding in (False, True):

@@ -1,5 +1,7 @@
 """Conversations saved in SQLite: they survive a new store (a restart), refuse a turn from a client that did not see the latest turns, and refuse a turn whose conversation changed under it."""
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -119,6 +121,43 @@ class SessionStoreTest(unittest.TestCase):
         self.assertEqual(ran, [])
         self.assertEqual([t["turn"]["turn_id"] for t in self.store.history(session)["turns"]], [1, 2, 3, 4, 5])
         self.assertEqual(self.store.state(session)["turn"], 5)
+
+    def test_a_request_that_waited_for_a_turn_sent_after_the_same_turns_is_refused(self):
+        """Two requests sent after the same turns, the second arriving while the first one's turn runs (the page's timed-out request and its «Reenviar»): the count is checked under the lock, so only the first is saved and the second's turn never runs."""
+        session = self.store.create(None, new_state())
+        self.store.run_turn(session, step("casamiento de noche"))
+        first_running, second_sent = threading.Event(), threading.Event()
+        second_ran, outcome = [], {}
+
+        def slow_first(state):
+            first_running.set()
+            second_sent.wait(5)
+            time.sleep(0.2)
+            return step("talle 50")(state)
+
+        def second_turn(state):
+            second_ran.append(state)
+            return step("talle 50")(state)
+
+        def send_second():
+            second_sent.set()
+            try:
+                self.store.run_turn(session, second_turn, expected_turns=1)
+                outcome["second"] = "saved"
+            except StaleConversation:
+                outcome["second"] = "stale"
+
+        first = threading.Thread(target=self.store.run_turn, args=(session, slow_first), kwargs={"expected_turns": 1})
+        first.start()
+        first_running.wait(5)
+        second = threading.Thread(target=send_second)
+        second.start()
+        first.join(10)
+        second.join(10)
+        self.assertEqual(outcome, {"second": "stale"})
+        self.assertEqual(second_ran, [])
+        self.assertEqual([t["turn"]["user_input"] for t in self.store.history(session)["turns"]],
+                         ["casamiento de noche", "talle 50"])
 
     def test_the_right_turn_count_or_none_saves_the_turn_as_before(self):
         session = self.store.create(None, new_state())

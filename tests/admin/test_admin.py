@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from eval.contract import RequestContext
 from src.admin import settings as admin_settings
 from src.admin.catalog import Catalog, CatalogError, parse_stock
 from src.admin.settings import SettingsError, SettingsStore
@@ -26,6 +27,39 @@ class SettingsTest(unittest.TestCase):
         """Reapply the code defaults, so the modules are left as the code wrote them."""
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
+
+    def test_a_change_question_left_out_keeps_the_code_question(self):
+        self.store.update("replies", {"change_questions": {"budget": "¿Subís el tope?"}})
+        admin_settings.apply(self.store.effective())
+        color = admin_settings.defaults()["replies"]["change_questions"]["color"]
+        self.assertTrue(replies.ask_change("color", RequestContext(), [], 3).endswith(f"{color} ¿Qué cambio aceptarías?"))
+        self.assertIn("¿Subís el tope?", replies.ask_change("budget", RequestContext(), [], 3))
+
+    def test_a_slot_question_left_out_keeps_the_code_question(self):
+        self.store.update("replies", {"questions": {"event": "para qué evento es"}})
+        admin_settings.apply(self.store.effective())
+        garment = admin_settings.defaults()["replies"]["questions"]["garment"]
+        self.assertEqual(replies.clarify(["garment"]), f"Para buscarte opciones necesito saber {garment}. ¿Me lo contás?")
+        self.assertIn("para qué evento es", replies.clarify(["event"]))
+
+    def test_a_question_that_is_not_text_or_is_blank_is_refused_naming_it(self):
+        for values, key in (
+            ({"questions": {"budget": 5}}, "replies.questions.budget"),
+            ({"questions": {"budget": "  "}}, "replies.questions.budget"),
+            ({"change_questions": {"color": None}}, "replies.change_questions.color"),
+            ({"questions": ["event"]}, "replies.questions"),
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update("replies", values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_a_question_for_a_slot_the_code_does_not_have_is_accepted(self):
+        """A file saved before a slot was dropped (#47 drops ``sizes``) still saves; the code's slots keep their questions."""
+        effective = self.store.update("replies", {"questions": {"retired_slot": "algo que ya no se pregunta"}})
+        self.assertEqual(set(effective["replies"]["questions"]),
+                         {*admin_settings.defaults()["replies"]["questions"], "retired_slot"})
 
     def test_a_number_setting_that_is_not_a_number_is_refused_naming_the_key(self):
         for section, values, key in (

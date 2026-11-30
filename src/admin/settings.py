@@ -103,8 +103,11 @@ def merge(base: dict, override: dict) -> dict:
     return out
 
 
-_REPLACED_WHOLE = {"color_words", "size_words", "season_months", "questions", "change_questions"}
-"""Vocabularies are replaced as a whole: deleting a word in the admin must delete it."""
+_REPLACED_WHOLE = {"color_words", "size_words", "season_months"}
+"""Vocabularies are replaced as a whole: deleting a word in the admin must delete it.
+
+Reply questions are not: they merge key by key, so a slot the file lacks takes the code's question.
+"""
 
 
 class SettingsError(ValueError):
@@ -131,6 +134,14 @@ def _text(value: object, key: str, empty_ok: bool = False) -> str:
     if not empty_ok and not value.strip():
         raise SettingsError(f"{key} cannot be empty")
     return value
+
+
+def _questions(value: object, key: str) -> None:
+    """Raise a ``SettingsError`` naming ``key`` unless ``value`` maps each name to non-empty text."""
+    if not isinstance(value, dict):
+        raise SettingsError(f"{key} must map each name to a question")
+    for name, question in value.items():
+        _text(question, f"{key}.{name}")
 
 
 def validate(settings: dict) -> None:
@@ -175,6 +186,8 @@ def validate(settings: dict) -> None:
     if "{event}" not in _text(settings["replies"]["no_evidence"], "replies.no_evidence"):
         raise SettingsError("replies.no_evidence must keep the {event} placeholder")
     _text(settings["replies"]["wedding_time"], "replies.wedding_time")
+    for key in ("questions", "change_questions"):
+        _questions(settings["replies"][key], f"replies.{key}")
 
 
 def apply(settings: dict) -> None:

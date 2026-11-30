@@ -192,6 +192,11 @@ def button_keys(at: AppTest) -> list:
     return [button.key for button in at.button]
 
 
+def kept(at: AppTest) -> list[str]:
+    """The message kept for «Reenviar», when its button is on the page."""
+    return [block.value for block in at.code] if "resend" in button_keys(at) else []
+
+
 class ChatPageApiErrorsTest(unittest.TestCase):
     def setUp(self):
         st.cache_data.clear()
@@ -203,6 +208,14 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         if chat is not None:
             at.query_params["chat"] = chat
         return at.run()
+
+    def two_tabs(self, *messages: str) -> tuple[AppTest, AppTest]:
+        """Two tabs open on conversation ``s1``, which already has ``messages`` as its turns."""
+        self.api.saved["s1"] = []
+        self.api.created = 1
+        for message in messages:
+            self.api.save("s1", message)
+        return self.open_page("s1"), self.open_page("s1")
 
     def test_an_http_error_shows_a_notice_instead_of_a_traceback(self):
         for status, detail in ((500, "Internal Server Error"), (422, "Field required")):
@@ -282,8 +295,41 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertFalse(tab_b.exception)
         self.assertEqual(turns_shown(tab_b), ["casamiento de noche", "talle 50", "sí", "hasta 300 mil"])
         self.assertIn("no mostraba", notices(tab_b))
-        self.assertIn("resend", button_keys(tab_b))
+        self.assertEqual(kept(tab_b), ["sí"])
         self.assertEqual(len(self.api.saved["s1"]), 4)
+
+    def test_a_resend_that_never_timed_out_keeps_a_message_the_other_tab_also_sent(self):
+        """B's «sí» got a 500, so it was not saved; A sent «sí» meanwhile. B's «Reenviar» is not taken for answered."""
+        tab_a, tab_b = self.two_tabs("casamiento de noche")
+        self.api.message_failures = [500]
+        tab_b = send(tab_b, "sí")
+        send(tab_a, "sí")
+        tab_b = tab_b.button(key="resend").click().run()
+        self.assertFalse(tab_b.exception)
+        self.assertIn("no mostraba", notices(tab_b))
+        self.assertEqual(kept(tab_b), ["sí"])
+
+    def test_a_new_message_after_another_timed_out_keeps_a_message_the_other_tab_also_sent(self):
+        """B's «talle 50» timed out unsaved; A sent «sí»; B types «sí». Only the timed-out message itself can be taken for answered."""
+        tab_a, tab_b = self.two_tabs("casamiento de noche")
+        self.api.message_failures = [requests.ReadTimeout("read timed out (read timeout=180)")]
+        tab_b = send(tab_b, "talle 50")
+        send(tab_a, "sí")
+        tab_b = send(tab_b, "sí")
+        self.assertFalse(tab_b.exception)
+        self.assertIn("no mostraba", notices(tab_b))
+        self.assertEqual(kept(tab_b), ["sí"])
+
+    def test_a_timed_out_resend_is_not_answered_by_an_earlier_turn_with_its_text(self):
+        """«sí» was already turn 1; B's second «sí» timed out unsaved; A sent «otro». B's «Reenviar» looks only at the turns saved since the timeout."""
+        tab_a, tab_b = self.two_tabs("sí")
+        self.api.message_failures = [requests.ReadTimeout("read timed out (read timeout=180)")]
+        tab_b = send(tab_b, "sí")
+        send(tab_a, "otro")
+        tab_b = tab_b.button(key="resend").click().run()
+        self.assertFalse(tab_b.exception)
+        self.assertIn("no mostraba", notices(tab_b))
+        self.assertEqual(kept(tab_b), ["sí"])
 
     def test_a_conversation_deleted_during_its_turn_is_not_said_to_be_reloaded(self):
         at = send(self.open_page(), "primero")

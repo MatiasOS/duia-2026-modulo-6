@@ -103,12 +103,19 @@ class Catalog:
         self.storage_dir = Path(storage_dir)
         self.images_dir = self.storage_dir / "images"
         self._last_backup: dict[Path, Optional[Path]] = {}
-        """The files the last write replaced or created: path -> its copy in ``storage/backups/``, or ``None`` when the write created it."""
+        """The files the last write replaced or created.
+
+        Path -> its copy in ``storage/backups/``, or ``None`` when the write created it.
+        """
 
     @property
     def is_seed(self) -> bool:
-        """Whether this catalog's data folder is the benchmark seed itself (not a folder inside it)."""
-        return self.data_dir.resolve() == SEED_DIR.resolve()
+        """Whether this catalog's data folder is the benchmark seed itself (not a folder inside it).
+
+        Compared by file identity, so a symlink, a ``..`` or a differently cased spelling on a
+        case-insensitive disk all name the seed.
+        """
+        return self.data_dir.exists() and SEED_DIR.exists() and self.data_dir.samefile(SEED_DIR)
 
     def _refuse_seed(self) -> None:
         if self.is_seed:
@@ -191,6 +198,7 @@ class Catalog:
 
     def import_csv(self, text: str, mode: str = "upsert") -> tuple[int, list[str]]:
         """Load products from CSV. ``replace`` swaps the whole catalog; ``upsert`` adds or updates by id."""
+        self._refuse_seed()
         if mode not in ("upsert", "replace"):
             raise CatalogError([f"mode must be upsert or replace, got {mode!r}"])
         rows, errors = parse_csv(text)
@@ -242,12 +250,20 @@ class Catalog:
         except BaseException:
             partial.unlink(missing_ok=True)
             raise
-        retired = self._last_backup[self.data_dir / "catalog.json"].parent / "images"
-        retired.mkdir(exist_ok=True)
-        for old in old_images:
-            shutil.move(old, retired / old.name)
-            self._last_backup[old] = retired / old.name
-        os.replace(partial, image)
+        try:
+            retired = self._last_backup[self.data_dir / "catalog.json"].parent / "images"
+            retired.mkdir(exist_ok=True)
+            for old in old_images:
+                if old == image:
+                    shutil.copy2(old, retired / old.name)
+                else:
+                    shutil.move(old, retired / old.name)
+                self._last_backup[old] = retired / old.name
+            os.replace(partial, image)
+        except BaseException:
+            self.restore_backup()
+            partial.unlink(missing_ok=True)
+            raise
         self._last_backup.setdefault(image, None)
         return product["image"]
 

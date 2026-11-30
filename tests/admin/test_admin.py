@@ -14,7 +14,7 @@ from unittest import mock
 
 from eval.contract import RequestContext
 from src.admin import settings as admin_settings
-from src.admin.catalog import Catalog, CatalogError, parse_stock
+from src.admin.catalog import SEED_REFUSAL, Catalog, CatalogError, parse_stock
 from src.admin.settings import SettingsError, SettingsStore
 from src.agent import ranking, replies, rules
 from src.infra.config import ROOT
@@ -369,6 +369,17 @@ class CatalogTest(unittest.TestCase):
             self.assertFalse(Catalog(self.data / "full", self.storage).is_seed)
             self.assertFalse(Catalog(self.data.parent / "other", self.storage).is_seed)
 
+    def test_a_differently_cased_spelling_of_the_seed_counts_as_the_seed(self):
+        if not Path(str(self.data).upper()).exists():
+            self.skipTest("the temporary filesystem is case-sensitive")
+        with self.on_the_seed():
+            self.assertTrue(Catalog(Path(str(self.data).upper()), self.storage).is_seed)
+
+    def test_a_malformed_csv_on_the_seed_gets_the_seed_refusal(self):
+        with self.on_the_seed(), self.assertRaises(CatalogError) as raised:
+            self.catalog.import_csv("not,a,catalog\n1,2", mode="replace")
+        self.assertEqual(raised.exception.errors, [SEED_REFUSAL])
+
     def test_a_catalog_inside_the_seed_folder_saves_as_before(self):
         full = Catalog(self.data / "full", self.storage)
         guide = {"id": "GUIA-99", "text": "Gala: smoking negro."}
@@ -511,6 +522,38 @@ class CatalogTest(unittest.TestCase):
             self.catalog.restore_backup()
             self.assertEqual(list(images.glob("SAC-0417.*")), [])
             self.assertIsNone(self.image_of("SAC-0417"))
+
+    def test_a_failed_image_swap_rolls_back_the_catalog_and_the_previous_image(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        real_replace = os.replace
+
+        def failing(src, dst):
+            if Path(dst) == images / "SAC-0388.jpg":
+                raise OSError("disk full")
+            return real_replace(src, dst)
+
+        with mock.patch("src.admin.catalog.os.replace", failing), self.assertRaises(OSError):
+            self.catalog.save_image("SAC-0388", "image/jpeg", base64.b64encode(b"second").decode())
+        self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+        self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+        self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+
+    def test_a_same_name_upload_never_leaves_the_image_missing(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        real_replace = os.replace
+        seen = []
+
+        def recording(src, dst):
+            if str(src).endswith(".partial") and Path(src).parent == images:
+                seen.append((images / "SAC-0388.png").exists())
+            return real_replace(src, dst)
+
+        with mock.patch("src.admin.catalog.os.replace", recording):
+            self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"second").decode())
+        self.assertEqual(seen, [True])
+        self.assertEqual((images / "SAC-0388.png").read_bytes(), b"second")
 
     def test_an_image_that_is_not_valid_base64_is_refused_and_nothing_written(self):
         images = Path(self._tmp.name) / "storage" / "images"

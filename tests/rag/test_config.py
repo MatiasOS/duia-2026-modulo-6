@@ -14,7 +14,7 @@ def clean_environment():
 
 class LLMSettingsTest(unittest.TestCase):
     def setUp(self):
-        for patcher in (clean_environment(), mock.patch.object(config, "_load_dotenv")):
+        for patcher in (clean_environment(), mock.patch.object(config, "load_env_file")):
             patcher.start()
             self.addCleanup(patcher.stop)
 

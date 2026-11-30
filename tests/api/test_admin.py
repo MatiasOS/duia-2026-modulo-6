@@ -256,6 +256,15 @@ class AdminCatalogSaveTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual((response.json()["ok"], response.json()["image"]), (True, "/images/SAC-0388.png"))
 
+    def test_an_image_that_is_not_base64_is_refused_with_400_and_nothing_written(self):
+        before = (self.data / "catalog.json").read_bytes()
+        response = self.client.post("/admin/catalog/products/SAC-0388/image",
+                                    json={"content_type": "image/png", "data_base64": "abc"})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("base64" in e for e in self.errors(response)), self.errors(response))
+        self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+        self.assertEqual(list((self.assistant.settings.storage_dir / "images").glob("SAC-0388.*")), [])
+
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or fastapi's test client is not installed")
 class AdminPasswordTest(unittest.TestCase):

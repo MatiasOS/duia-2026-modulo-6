@@ -149,7 +149,12 @@ class Catalog:
         extension = IMAGE_TYPES.get(content_type)
         if extension is None:
             raise CatalogError([f"image type {content_type!r} not allowed; use {sorted(IMAGE_TYPES)}"])
-        data = base64.b64decode(data_base64)
+        try:
+            data = base64.b64decode(data_base64, validate=True)
+        except ValueError:
+            raise CatalogError([f"{sku}: the image is not valid base64"]) from None
+        if not data:
+            raise CatalogError([f"{sku}: the image is empty"])
         if len(data) > MAX_IMAGE_BYTES:
             raise CatalogError([f"image larger than {MAX_IMAGE_BYTES // (1024 * 1024)} MB"])
         product = next((p for p in self.products() if p["id"] == sku), None)

@@ -217,6 +217,15 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaises(CatalogError):
             self.catalog.save_image("SAC-0388", "application/pdf", "AAAA")
 
+    def test_an_image_that_is_not_valid_base64_is_refused_and_nothing_written(self):
+        images = Path(self._tmp.name) / "storage" / "images"
+        before = self.catalog.products()
+        for data in ("abc", "%%%", "", "añb="):
+            with self.subTest(data=data), self.assertRaises(CatalogError):
+                self.catalog.save_image("SAC-0388", "image/png", data)
+        self.assertEqual(list(images.glob("SAC-0388.*")), [])
+        self.assertEqual(self.catalog.products(), before)
+
     def test_guides_are_validated(self):
         guides = self.catalog.guides() + [{"id": "GUIA-20", "text": "Gala: smoking negro."}]
         self.catalog.save_guides(guides)

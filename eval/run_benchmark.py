@@ -5,7 +5,7 @@ evaluates them from what was persisted, and writes the input / expected /
 observed / validation record the assignment requires.
 
     python3 eval/run_benchmark.py                                    # mock
-    python3 eval/run_benchmark.py --assistant src.agent:assistant    # real agent
+    python3 eval/run_benchmark.py --assistant src.agent:OutfitAssistant   # real agent
     python3 eval/run_benchmark.py --repetitions 3 --run-id delivery
 
 Output goes to ``eval/results/<run_id>/``: ``traces.json``, ``results.json``

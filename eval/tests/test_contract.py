@@ -35,6 +35,11 @@ class Interface(unittest.TestCase):
         with self.assertRaises(ValueError):
             harness.load_assistant("eval.mock_assistant")
 
+    def test_load_assistant_says_what_it_found(self):
+        with self.assertRaises(TypeError) as caught:
+            harness.load_assistant("eval.harness:importlib")
+        self.assertIn("module", str(caught.exception))
+
 
 class AntiLeak(unittest.TestCase):
     def test_the_assistant_only_receives_user_id_and_messages(self):

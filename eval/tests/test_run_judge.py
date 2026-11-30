@@ -102,6 +102,15 @@ class ConfigurationTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             run_judge.check_independence("Meta-Llama/Llama-4-Scout-17B", "llama-3.3-70b-versatile")
 
+    def test_unprefixed_and_mixed_case_ids_of_different_families_are_accepted(self):
+        for judge_model, agent_model in [
+            ("llama-3.3-70b-versatile", "qwen/qwen3.8-27b"),
+            ("Meta-Llama/Llama-4-Scout-17B", "qwen/qwen3.8-27b"),
+            ("qwen-qwq-32b", "openai/gpt-oss-20b"),
+        ]:
+            with self.subTest(judge_model=judge_model):
+                self.assertIsNone(run_judge.check_independence(judge_model, agent_model))
+
     def test_a_distill_counts_for_every_family_it_names(self):
         with self.assertRaises(SystemExit):
             run_judge.check_independence("deepseek-r1-distill-llama-70b", "llama-3.3-70b-versatile")

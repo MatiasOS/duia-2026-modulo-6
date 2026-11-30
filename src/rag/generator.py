@@ -18,13 +18,16 @@ What this module adds to the notebook pattern:
 * reasoning a model writes in the text (``<think>…</think>``, or a block that
   ``max_tokens`` cut off before it closed) is removed before anything else reads the
   answer. An answer that was only reasoning is an ``EmptyAnswerError``.
+* ``unsupported_claims`` lists the ``$`` amounts and ids an answer states that neither
+  the verified facts nor the sources back, so the caller can refuse a text that
+  contradicts the data it shows next to it.
 """
 from __future__ import annotations
 
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Iterable, Optional, Sequence
 
 from eval.contract import Context
 from src.rag.config import LLMSettings, load_llm_settings, read_api_key
@@ -35,6 +38,9 @@ SOURCE_ID = re.compile(r"\b[A-Z]{2,}-\d+\b")
 
 THINKING = re.compile(r"<think>.*?(?:</think>|\Z)", re.DOTALL)
 """A reasoning block (Qwen3 writes one): it is not the answer. One cut off by ``max_tokens`` runs to the end."""
+
+AMOUNT = re.compile(r"\$\s?\d+(?:\.\d{3})*")
+"""A peso amount as the replies write it ("$198.500"), or as a model may ("$198500", "$ 198.500")."""
 
 RETRY_WAIT_BUDGET = 30.0
 """Seconds one LLM call may sleep on 429s, across all its retries.
@@ -80,6 +86,31 @@ def extract_citations(text: str, contexts: Sequence[Context]) -> list[str]:
         if source_id in retrieved and source_id not in cited:
             cited.append(source_id)
     return cited
+
+
+def _amount_value(amount: str) -> int:
+    """The value of an ``AMOUNT``: "$198.500" -> 198500."""
+    return int(re.sub(r"\D", "", amount))
+
+
+def unsupported_claims(text: str, facts: Sequence[str], contexts: Sequence[Context],
+                       amounts: Iterable[int] = ()) -> list[str]:
+    """The amounts and ids ``text`` states that nothing verified backs: as written, in order, without repeats.
+
+    An amount is backed when its value is one of the amounts in ``facts`` or in ``amounts``
+    (the total and the user's budget, say); an id, when ``facts`` name it or it is one of
+    the ``contexts``. Values are compared, not spellings: "$198500" matches a fact's "$198.500".
+
+    It does not see an amount written without "$" ("99 mil"), a stock count ("quedan 25
+    unidades"), or any other content a crafted message gets the model to write. The judge
+    (``grounded_answer``) still covers those.
+    """
+    verified = " ".join(facts)
+    backed_amounts = {_amount_value(a) for a in AMOUNT.findall(verified)} | set(amounts)
+    backed_ids = set(SOURCE_ID.findall(verified)) | {c.id for c in contexts}
+    claims = [(m.start(), m.group()) for m in AMOUNT.finditer(text) if _amount_value(m.group()) not in backed_amounts]
+    claims += [(m.start(), m.group()) for m in SOURCE_ID.finditer(text) if m.group() not in backed_ids]
+    return list(dict.fromkeys(claim for _, claim in sorted(claims)))
 
 
 def check_model_available(client: Any, model: str) -> None:

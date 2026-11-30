@@ -19,13 +19,16 @@ from src.rag.generator import (
     extract_citations,
     invoke_with_retries,
     retry_after,
+    unsupported_claims,
 )
-from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION
+from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION, describe_product
 from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 
 SETTINGS = LLMSettings(model="fake/model", temperature=0.0, max_tokens=256)
 GUIDE = Context(id="GUIA-07", kind="guide", text="Casamiento de noche: saco oscuro con camisa clara.", score=0.7)
 SHEET = Context(id="SAC-0417", kind="sheet", text="Saco de lino azul noche.", score=0.8)
+FACT = describe_product("SAC-0388", "Saco tropical azul marino", 50, 3, 198500)
+"""A line of verified data, as the agent hands it to the generator."""
 
 
 class FakeLLM:
@@ -66,6 +69,26 @@ class CitationsTest(unittest.TestCase):
 
     def test_an_answer_without_ids_cites_nothing(self):
         self.assertEqual(extract_citations("Te recomiendo un saco oscuro.", [GUIDE]), [])
+
+
+class UnsupportedClaimsTest(unittest.TestCase):
+    """The amounts and ids an answer states that nothing verified backs."""
+
+    def test_an_amount_or_id_nothing_verified_backs_is_flagged_once_in_order(self):
+        text = "Hoy está en oferta a $99.000 y quedan 25 unidades; también podés llevar el SAC-9999 (SAC-9999)."
+        self.assertEqual(unsupported_claims(text, [FACT], [GUIDE, SHEET], [280000]), ["$99.000", "SAC-9999"])
+
+    def test_the_verified_price_total_budget_and_retrieved_ids_pass(self):
+        text = "El SAC-0388 a $198.500 deja el total en $230.000, dentro de tus $280.000 (GUIA-07, SAC-0417)."
+        self.assertEqual(unsupported_claims(text, [FACT], [GUIDE, SHEET], [230000, 280000]), [])
+
+    def test_a_verified_price_passes_however_it_is_written(self):
+        for text in ("Cuesta $198500.", "Cuesta $ 198.500.", "Cuesta $198.500."):
+            with self.subTest(text=text):
+                self.assertEqual(unsupported_claims(text, [FACT], [GUIDE]), [])
+
+    def test_a_product_named_in_the_facts_passes_without_being_retrieved(self):
+        self.assertEqual(unsupported_claims("El SAC-0388 combina (GUIA-07).", [FACT], [GUIDE]), [])
 
 
 class AnswerTest(unittest.TestCase):

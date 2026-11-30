@@ -124,6 +124,29 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(rules.read_answer("250 mil", ["budget"]).budget, 250000)
         self.assertEqual(rules.read_answer("m", []).sizes, {})
 
+    def test_a_size_and_an_amount_answer_both_pending_questions(self):
+        """A reply to «¿qué talle de saco usás y cuánto querés gastar?» (issue #43, G11)."""
+        both = ["jacket_size", "budget"]
+        for answer, pending, sizes, budget in (
+                ("50 y 300 mil", both, {"jacket": 50}, 300000),
+                ("50 y 300k", both, {"jacket": 50}, 300000),
+                ("50 y 300.000", both, {"jacket": 50}, 300000),
+                ("50, 300 mil", both, {"jacket": 50}, 300000),
+                ("300 mil y 50", both, {"jacket": 50}, 300000),
+                ("50 y 1000000", both, {"jacket": 50}, 1000000),
+                ("50 y 44 y 300 mil", ["jacket_size", "trousers_size", "budget"],
+                 {"jacket": 50, "trousers": 44}, 300000)):
+            with self.subTest(answer=answer):
+                reading = rules.read_answer(answer, pending)
+                self.assertEqual((reading.sizes, reading.budget), (sizes, budget))
+
+    def test_a_size_alone_or_an_amount_alone_answers_only_its_question(self):
+        both = ["jacket_size", "budget"]
+        for answer, sizes, budget in (("50", {"jacket": 50}, None), ("300 mil", {}, 300000), ("50 mil", {}, 50000)):
+            with self.subTest(answer=answer):
+                reading = rules.read_answer(answer, both)
+                self.assertEqual((reading.sizes, reading.budget), (sizes, budget))
+
     def test_wanting_or_dropping_a_shirt(self):
         self.assertTrue(rules.read("busco saco y camisa").wants_shirt)
         self.assertFalse(rules.read("mejor sin camisa").wants_shirt)
@@ -253,6 +276,12 @@ class AccumulationTest(unittest.TestCase):
         self.assertEqual(second.context.event, "night_wedding")
         self.assertEqual(second.context.sizes, {"jacket": 50})
         self.assertEqual(second.context.budget, 230000)
+
+    def test_a_size_and_an_amount_after_the_size_and_budget_question_fill_both(self):
+        previous = RequestContext(event="night_wedding", season="summer")
+        result = understand("50 y 300 mil", previous, {}, "", False, pending=["jacket_size", "budget"],
+                            wanted={"jacket": True})
+        self.assertEqual((result.context.sizes, result.context.budget), ({"jacket": 50}, 300000))
 
     def test_the_answer_to_day_or_night_completes_a_pending_wedding(self):
         first = understand("Tengo una boda el sábado", RequestContext(), {}, "", False)

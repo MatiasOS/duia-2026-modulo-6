@@ -298,18 +298,37 @@ def _wishes(message: str, reading: Reading) -> None:
                     reading.wants[garment] = True
 
 
+AMOUNT = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?")
+"""A number with optional thousand separators, and an optional "mil" or "k"."""
+
+
+def _answer_words(text: str) -> str:
+    """The words of a short answer: punctuation and filler ("talle de", "uso", "es") removed."""
+    text = re.sub(r"[¿?¡!.,]", " ", text).strip()
+    words = re.sub(r"\b(?:talle|de|la|el|una|un|camisa|saco|uso|es|en|para|mi|seria|sería|pantalon|zapatos|"
+                   r"calzo|numero|calzado)\b", " ", text).split()
+    return " ".join(words)
+
+
+def _amount_anywhere(text: str) -> Optional[tuple[re.Match, int]]:
+    """The first amount in ``text`` (1000 or more) with its match, or None: "50 y 300 mil" -> 300000."""
+    for found in AMOUNT.finditer(text):
+        amount = parse_money(found.group(0))
+        if amount and amount >= 1000:
+            return found, amount
+    return None
+
+
 def read_answer(message: str, pending: list) -> Reading:
     """A short reply to the question the assistant just asked: "m", "50", "300 mil".
 
     Out of context these are ambiguous ("m" is a letter, "50" could be anything), so
     they are read only against ``pending``, the slots the last turn asked for. Numbers fill
-    the pending numeric sizes in order: "50", or "50 y 44" for two.
+    the pending numeric sizes in order: "50", or "50 y 44" for two. With the budget pending,
+    an amount anywhere ("50 y 300 mil") is the budget and the numbers around it are the sizes.
     """
     reading = Reading()
-    text = re.sub(r"[¿?¡!.,]", " ", plain(message)).strip()
-    words = re.sub(r"\b(?:talle|de|la|el|una|un|camisa|saco|uso|es|en|para|mi|seria|sería|pantalon|zapatos|"
-                   r"calzo|numero|calzado)\b", " ", text).split()
-    answer = " ".join(words)
+    answer = _answer_words(plain(message))
     if "shirt_size" in pending:
         letter = re.fullmatch(r"(xxl|xl|xs|s|m|l)", answer.replace("2xl", "xxl"))
         if letter:
@@ -321,13 +340,15 @@ def read_answer(message: str, pending: list) -> Reading:
     size_answer = answer
     if reading.budget is not None:
         size_answer = re.split(r"\$|\b(?:hasta|maximo|tope|presupuesto|gastar|tengo)\b", answer, maxsplit=1)[0]
+    elif "budget" in pending:
+        text = plain(message)
+        found = _amount_anywhere(text)
+        if found:
+            match, reading.budget = found
+            size_answer = _answer_words(text[:match.start()] + " " + text[match.end():])
     numbers = re.findall(r"\b(\d{2})\b", size_answer) if not re.search(r"\d{3}|mil|k\b", size_answer) else []
     for garment, number in zip(numeric, numbers):
         reading.sizes[garment] = int(number)
-    if "budget" in pending and reading.budget is None and not numbers:
-        amount = parse_money(answer)
-        if amount and amount >= 1000:
-            reading.budget = amount
     return reading
 
 

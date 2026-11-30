@@ -239,6 +239,25 @@ class AdminCatalogSaveTest(unittest.TestCase):
         self.assertEqual({p.name: p.read_bytes() for p in self.data.glob("*.json")}, before)
         self.assertEqual(list((self.assistant.settings.storage_dir / "images").glob("SAC-0388.*")), [])
 
+    def test_an_upload_whose_rebuild_fails_keeps_the_previous_image(self):
+        images = self.assistant.settings.storage_dir / "images"
+        upload = "/admin/catalog/products/SAC-0388/image"
+        first = {"content_type": "image/png", "data_base64": base64.b64encode(b"first").decode()}
+        self.assertEqual(self.client.post(upload, json=first).status_code, 200)
+        real_reload, failures = self.assistant.reload, [RuntimeError("the index could not be rebuilt")]
+
+        def reload_failing_once(**kwargs):
+            if failures:
+                raise failures.pop()
+            return real_reload(**kwargs)
+
+        second = {"content_type": "image/jpeg", "data_base64": base64.b64encode(b"second").decode()}
+        with mock.patch.object(self.assistant, "reload", side_effect=reload_failing_once):
+            self.assertEqual(self.client.post(upload, json=second).status_code, 400)
+        self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+        self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+        self.assertEqual(next(p["image"] for p in self.products() if p["id"] == "SAC-0388"), "/images/SAC-0388.png")
+
     def test_a_catalog_that_breaks_the_stock_base_is_refused_and_data_is_kept(self):
         before = (self.data / "catalog.json").read_bytes()
         products = self.products()

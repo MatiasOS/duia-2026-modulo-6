@@ -464,6 +464,54 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaises(CatalogError):
             self.catalog.save_image("SAC-0388", "application/pdf", "AAAA")
 
+    def image_of(self, sku: str) -> str | None:
+        return next(p.get("image") for p in self.catalog.products() if p["id"] == sku)
+
+    def break_catalog_on_disk(self):
+        """A hand-edited catalog.json the validator refuses, so the next save fails after the checks."""
+        raw = json.loads((self.data / "catalog.json").read_text(encoding="utf-8"))
+        raw["shirts"][0]["price"] = 0
+        (self.data / "catalog.json").write_text(json.dumps(raw), encoding="utf-8")
+
+    def test_a_refused_upload_keeps_the_previous_image_and_the_catalog_pointing_at_it(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        self.break_catalog_on_disk()
+        for content_type in ("image/jpeg", "image/png"):
+            with self.subTest(content_type=content_type):
+                with self.assertRaises(CatalogError):
+                    self.catalog.save_image("SAC-0388", content_type, base64.b64encode(b"second").decode())
+                self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+
+    def test_an_accepted_upload_replaces_the_previous_image(self):
+        images = self.storage / "images"
+        for second, kept in (("image/jpeg", "SAC-0388.jpg"), ("image/png", "SAC-0388.png")):
+            with self.subTest(second=second):
+                self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+                self.catalog.save_image("SAC-0388", second, base64.b64encode(b"second").decode())
+                self.assertEqual(sorted(p.name for p in images.iterdir()), [kept])
+                self.assertEqual((images / kept).read_bytes(), b"second")
+                self.assertEqual(self.image_of("SAC-0388"), f"/images/{kept}")
+
+    def test_restore_backup_after_an_upload_puts_the_previous_image_back(self):
+        """What the API does when the rebuild after an upload fails."""
+        images = self.storage / "images"
+        for second in ("image/jpeg", "image/png"):
+            with self.subTest(second=second):
+                self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+                self.catalog.save_image("SAC-0388", second, base64.b64encode(b"second").decode())
+                self.catalog.restore_backup()
+                self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+        with self.subTest(second="first upload"):
+            self.catalog.save_image("SAC-0417", "image/png", base64.b64encode(b"only").decode())
+            self.catalog.restore_backup()
+            self.assertEqual(list(images.glob("SAC-0417.*")), [])
+            self.assertIsNone(self.image_of("SAC-0417"))
+
     def test_an_image_that_is_not_valid_base64_is_refused_and_nothing_written(self):
         images = Path(self._tmp.name) / "storage" / "images"
         before = self.catalog.products()

@@ -21,7 +21,7 @@ from src.api.admin import build_router
 from src.infra.config import load_settings
 
 from src.api.scenarios import SCENARIOS
-from src.api.sessions import ConcurrentTurn, SessionStore, UnknownSession
+from src.api.sessions import ConcurrentTurn, SessionStore, StaleConversation, UnknownSession
 
 MESSAGE_MAX_CHARS = 2000
 """The longest message a turn takes; the chat page's input stops at the same length."""
@@ -85,6 +85,9 @@ class NewSession(BaseModel):
 
 class Message(BaseModel):
     message: str = Field(..., min_length=1, max_length=MESSAGE_MAX_CHARS, examples=["Tengo un casamiento a la noche en enero."])
+    expected_turns: Optional[int] = Field(
+        None, ge=0,
+        description="How many turns the sender was shown. A different count from the saved turns answers 409 and runs no turn; leave it out to skip the check.")
 
 
 @app.get("/health")
@@ -128,7 +131,11 @@ def list_sessions(limit: Annotated[int, Query(ge=1, le=200)] = 50) -> list[dict]
 
 @app.post("/sessions/{session_id}/messages")
 def send_message(session_id: str, body: Message) -> dict:
-    """Run one turn. Returns the contract ``Turn`` plus display details (product names, sources by facet)."""
+    """Run one turn. Returns the contract ``Turn`` plus display details (product names, sources by facet).
+
+    When ``expected_turns`` is given and the conversation has a different number of saved turns, it answers 409
+    and runs no turn; without it the message is added after the latest turn.
+    """
     assistant = get_assistant()
 
     def step(state: dict):
@@ -136,11 +143,17 @@ def send_message(session_id: str, body: Message) -> dict:
         return state, {"turn": asdict(turn), "details": state["details"]}
 
     try:
-        return get_store().run_turn(session_id, step)
+        return get_store().run_turn(session_id, step, expected_turns=body.expected_turns)
     except UnknownSession:
         raise HTTPException(404, f"unknown session {session_id!r}") from None
+    except StaleConversation as stale:
+        raise HTTPException(
+            409,
+            f"the conversation has {stale.stored} turns, not the {stale.expected} this message was sent after; "
+            "reload it and send the message again") from None
     except ConcurrentTurn:
-        raise HTTPException(409, "the conversation advanced in another tab; reload it") from None
+        raise HTTPException(
+            409, "the conversation was deleted or changed elsewhere while this turn ran; the turn was not saved") from None
 
 
 @app.get("/sessions/{session_id}")

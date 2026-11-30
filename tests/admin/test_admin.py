@@ -3,6 +3,8 @@ import base64
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +29,15 @@ class SettingsTest(unittest.TestCase):
         """Reapply the code defaults, so the modules are left as the code wrote them."""
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
+
+    def test_the_default_llm_mode_does_not_read_agent_llm(self):
+        """The defaults are captured at import, so a fresh interpreter sees the shell's ``AGENT_LLM``."""
+        env = {k: v for k, v in os.environ.items() if k != "GROQ_API_KEY"}
+        env["AGENT_LLM"] = "off"
+        done = subprocess.run(
+            [sys.executable, "-c", "from src.admin.settings import defaults; print(defaults()['llm']['mode'])"],
+            cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.strip(), "auto")
 
     def test_a_rules_vocabulary_of_the_wrong_shape_is_refused_and_the_file_kept(self):
         self.store.update("llm", {"temperature": 0.4})

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import os
+from typing import Any
 
 import pandas as pd
 import requests
@@ -45,6 +46,38 @@ def api(method: str, path: str, **kwargs):
     return response.json() if "json" in response.headers.get("content-type", "") else response.text
 
 
+def failure_notice(error: requests.RequestException) -> str:
+    """What failed in a request to the API, for the reader.
+
+    Copied from the chat page (``src/ui/app.py``), which this page cannot import, with this page's
+    300 s timeout. The detail of an HTTP error is the API's JSON ``detail``; FastAPI's own 500 is
+    plain text. A ``ConnectTimeout`` is also a ``ConnectionError``: that request never reached the API.
+    """
+    if isinstance(error, requests.ConnectionError):
+        return f"No responde la API en {API_URL}. Iniciala con `python run.py`."
+    if isinstance(error, requests.Timeout):
+        return "La API no respondió en 5 minutos."
+    if isinstance(error, requests.HTTPError) and error.response is not None:
+        reply = error.response
+        try:
+            detail = str(reply.json()["detail"])
+        except (ValueError, KeyError, TypeError):
+            detail = reply.text.strip() or reply.reason
+        return f"La API respondió {reply.status_code}: {detail}"
+    return f"Falló el pedido a la API ({type(error).__name__})."
+
+
+def fetch(path: str) -> Any | None:
+    """GET ``path``; a failure shows a notice and gives ``None``, a refused password reruns to the form."""
+    try:
+        return api("GET", path)
+    except PermissionError:
+        st.rerun()
+    except requests.RequestException as error:
+        st.error(failure_notice(error))
+    return None
+
+
 def run(action, success: str) -> None:
     """Call the API, then show the result (errors from the validator, one per line).
 
@@ -55,6 +88,11 @@ def run(action, success: str) -> None:
             result = action()
     except ValueError as e:
         st.error("No se guardó nada. Corregí esto:\n\n" + "\n".join(f"- {x}" for x in e.args[0]))
+        return
+    except PermissionError:
+        st.rerun()
+    except requests.RequestException as error:
+        st.error(failure_notice(error))
         return
     st.session_state.flash = (success, (result or {}).get("warnings", []))
     st.rerun()
@@ -89,13 +127,15 @@ st.caption(f"Catálogo, guías de estilo, imágenes y configuración del asisten
 try:
     info = api("GET", "/admin/settings")
 except PermissionError:
+    if st.session_state.pop("admin_password", None):
+        st.error("Contraseña incorrecta.")
     password = st.text_input("Contraseña de administración (ADMIN_PASSWORD en .env)", type="password")
     if st.button("Entrar") and password:
         st.session_state.admin_password = password
         st.rerun()
     st.stop()
-except requests.RequestException:
-    st.error(f"No responde la API en {API_URL}. Iniciala con `python run.py`.")
+except requests.RequestException as error:
+    st.error(failure_notice(error))
     st.stop()
 
 flash = st.session_state.pop("flash", None)
@@ -111,7 +151,9 @@ if running.get("llm_unavailable"):
     st.warning(running["llm_unavailable"], title="El LLM no está activo: el asistente responde con reglas y plantillas")
 
 tabs = st.tabs(["Catálogo", "Imágenes", "Guías de estilo", "Importar / exportar", "Configuración", "Reglas"])
-data = api("GET", "/admin/catalog")
+data = fetch("/admin/catalog")
+if data is None:
+    st.stop()
 products = data["products"]
 
 with tabs[0]:
@@ -218,8 +260,10 @@ with tabs[3]:
                 "Importación aplicada. La base y el índice RAG se reconstruyeron.")
     st.divider()
     st.subheader("Exportar")
-    st.download_button("⬇️ Descargar catálogo actual (CSV)", api("GET", "/admin/catalog/export"),
-                       file_name="catalogo.csv", mime="text/csv")
+    csv_text = fetch("/admin/catalog/export")
+    if csv_text is not None:
+        st.download_button("⬇️ Descargar catálogo actual (CSV)", csv_text,
+                           file_name="catalogo.csv", mime="text/csv")
 
 effective, default_values, changed = info["effective"], info["defaults"], set(info["changed"])
 

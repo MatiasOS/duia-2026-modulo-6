@@ -33,6 +33,11 @@ GUIDES = [{"id": "GUIA-01", "text": "Para un casamiento de noche, saco oscuro."}
 RUNNING = {"llm": "offline", "llm_mode": "auto", "llm_unavailable": None, "agent_model": "model",
            "temperature": 0.0, "max_tokens": 1024}
 
+FAILURES = ((500, "La API respondió 500: Internal Server Error"), (422, "La API respondió 422"),
+            (requests.ReadTimeout("read timed out"), "5 minutos"),
+            (requests.ConnectionError("refused"), "No responde la API"),
+            (requests.ConnectTimeout("connect timeout"), "No responde la API"))
+
 
 def page_constant(name: str):
     tree = ast.parse(PAGE.read_text(encoding="utf-8"))
@@ -154,6 +159,59 @@ class AdminPageTest(unittest.TestCase):
         self.assertEqual(at.number_input(key="weights_with_history-profile").value, 0.0)
         for stored in ("32", "9", "-0.5"):
             self.assertIn(f"valor guardado {stored} está fuera del rango", warnings(at))
+
+    def test_a_failed_save_shows_a_notice_instead_of_a_traceback(self):
+        for failure, notice in FAILURES:
+            with self.subTest(failure=failure):
+                self.api.failures = {}
+                at = self.open_page()
+                self.api.failures[("PUT", "/admin/settings/llm")] = failure
+                at = click(at, "Guardar")
+                self.assertFalse(at.exception)
+                self.assertIn(notice, notices(at))
+
+    def test_a_failed_catalog_read_shows_a_notice_instead_of_a_traceback(self):
+        for failure, notice in FAILURES[:3]:
+            with self.subTest(failure=failure):
+                self.api.failures = {("GET", "/admin/catalog"): failure}
+                at = self.open_page()
+                self.assertFalse(at.exception)
+                self.assertIn(notice, notices(at))
+
+    def test_a_failed_export_shows_a_notice_and_keeps_the_rest_of_the_page(self):
+        for failure, notice in FAILURES[:3]:
+            with self.subTest(failure=failure):
+                self.api.failures = {("GET", "/admin/catalog/export"): failure}
+                at = self.open_page()
+                self.assertFalse(at.exception)
+                self.assertIn(notice, notices(at))
+                self.assertEqual(len(at.download_button), 0)
+                self.assertTrue(rules_tab_drawn(at))
+
+    def test_a_wrong_password_shows_an_error_next_to_the_form(self):
+        self.api.password = "secreta"
+        at = self.open_page()
+        self.assertEqual(notices(at), "")
+        at.text_input[0].set_value("otra")
+        at = click(at, "Entrar")
+        self.assertFalse(at.exception)
+        self.assertIn("Contraseña incorrecta", notices(at))
+        self.assertNotIn("admin_password", at.session_state)
+        at.text_input[0].set_value("secreta")
+        at = click(at, "Entrar")
+        self.assertEqual(notices(at), "")
+        self.assertTrue(rules_tab_drawn(at))
+
+    def test_a_password_refused_during_a_save_returns_to_the_form(self):
+        self.api.password = "secreta"
+        at = self.open_page()
+        at.text_input[0].set_value("secreta")
+        at = click(at, "Entrar")
+        self.api.password_changes_at = ("PUT", "/admin/settings/llm")
+        at = click(at, "Guardar")
+        self.assertFalse(at.exception)
+        self.assertIn("Contraseña incorrecta", notices(at))
+        self.assertFalse(rules_tab_drawn(at))
 
 
 if __name__ == "__main__":

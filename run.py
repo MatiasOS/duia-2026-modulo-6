@@ -32,6 +32,8 @@ from pathlib import Path
 from src.infra.config import load_env_file, load_settings
 
 ROOT = Path(__file__).resolve().parent
+PAGE_WAIT_SECONDS = 60
+"""How long ``run.py`` waits for the page before it says so and keeps running."""
 
 
 def storage_ready() -> bool:
@@ -164,8 +166,11 @@ def main(argv: list[str] | None = None) -> int:
                 cwd=ROOT, env=ui_env,
             )
             processes.append(ui)
-            if wait_until_ready(f"http://{reach}:{args.ui_port}/_stcore/health", ui, seconds=60):
+            if wait_until_ready(f"http://{reach}:{args.ui_port}/_stcore/health", ui, seconds=PAGE_WAIT_SECONDS):
                 print(f"✔ Page ready: http://{reach}:{args.ui_port}", flush=True)
+            elif ui.poll() is None:
+                print(f"⚠ The page did not answer within {PAGE_WAIT_SECONDS} seconds; it may still be loading. "
+                      f"Try http://{reach}:{args.ui_port} in a moment.", file=sys.stderr, flush=True)
         print("Ctrl+C to stop.", flush=True)
 
         while all(p.poll() is None for p in processes):

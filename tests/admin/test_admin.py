@@ -550,19 +550,12 @@ class CatalogTest(unittest.TestCase):
             self.assertIsNone(self.image_of("SAC-0417"))
 
     def test_a_failed_image_swap_rolls_back_the_catalog_and_the_previous_image(self):
-        """The step after the catalog save fails: retiring the old image (new name) or swapping in the new one (same name)."""
+        """Retiring the old image into the backup fails after the catalog save, under a new name and under the same one."""
         images = self.storage / "images"
         self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
-        real_replace = os.replace
-
-        def failing_swap(src, dst):
-            if Path(dst) == images / "SAC-0388.png" and str(src).endswith(".partial"):
-                raise OSError("disk full")
-            return real_replace(src, dst)
-
         for content_type, failure in (
             ("image/jpeg", mock.patch("src.admin.catalog.shutil.move", side_effect=OSError("disk full"))),
-            ("image/png", mock.patch("src.admin.catalog.os.replace", failing_swap)),
+            ("image/png", mock.patch("src.admin.catalog.shutil.copy2", side_effect=OSError("disk full"))),
         ):
             with self.subTest(content_type=content_type):
                 with failure, self.assertRaises(OSError):

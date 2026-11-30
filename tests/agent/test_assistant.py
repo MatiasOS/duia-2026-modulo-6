@@ -820,6 +820,13 @@ class FailedRebuildTest(unittest.TestCase):
             self.assistant.reload(rebuild=True)
         self.assertEqual(self.assistant.stock_db.describe()["products"], 17)
 
+    def test_a_failed_rebuild_clears_the_rebuild_flag(self):
+        with mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                        lambda _, texts: model_download_fails(texts)), self.assertRaises(OSError):
+            self.assistant.reload(rebuild=True)
+        self.assertFalse(self.assistant.rebuilding)
+        self.assertEqual(self.assistant.stock_counts, {"products": 17, "stock_rows": 53})
+
 
 def edit_json(path: Path, change) -> None:
     """Apply ``change`` to the JSON document at ``path`` and write it back, as an edit of ``data/`` would."""
@@ -945,6 +952,29 @@ class RebuiltStorageTest(unittest.TestCase):
         _, turn = self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
         self.assertIn("stock", [stage.name for stage in turn.stages])
         OutfitAssistant(settings=self.settings, mode="off").close()
+
+    def test_the_stock_counts_stay_readable_while_a_rebuild_has_the_base_closed(self):
+        """What /health serves during a catalog rebuild, read while the stock base is closed (issue #45)."""
+        seen = []
+
+        def look_then_build_index(settings, index):
+            with self.assertRaises(sqlite3.ProgrammingError):
+                self.assistant.stock_db.describe()
+            seen.append((self.assistant.stock_counts, self.assistant.rebuilding))
+            build_index(settings, index)
+
+        with mock.patch("src.infra.build.build_index", look_then_build_index):
+            self.assistant.reload(rebuild=True)
+        self.assertEqual(seen, [({"products": 17, "stock_rows": 53}, True)])
+        self.assertFalse(self.assistant.rebuilding)
+
+    def test_the_stock_counts_follow_the_rebuilt_catalog(self):
+        edit_json(self.data / "catalog.json", lambda catalog: catalog["jackets"].append({
+            "id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111", "color_name": "negro",
+            "price": 199000, "stock": {"50": 2}, "occasions": ["night_wedding"], "season": "summer",
+            "description": "Saco de lino negro, liviano y formal, para casamiento de noche."}))
+        self.assistant.reload(rebuild=True)
+        self.assertEqual(self.assistant.stock_counts, {"products": 18, "stock_rows": 54})
 
     def test_a_sheet_the_stock_base_lacks_names_the_mismatch_and_the_rebuild(self):
         """The base is rebuilt without jackets under the running assistant, as a build from other data would leave it."""

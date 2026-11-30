@@ -28,6 +28,35 @@ class SettingsTest(unittest.TestCase):
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
 
+    def test_a_rules_vocabulary_of_the_wrong_shape_is_refused_and_the_file_kept(self):
+        self.store.update("llm", {"temperature": 0.4})
+        text = self.store.path.read_text(encoding="utf-8")
+        for values, key in (
+            ({"color_words": ["azul"]}, "rules.color_words"),
+            ({"color_words": {"azul": 5}}, "rules.color_words"),
+            ({"color_words": {" ": "azul"}}, "rules.color_words"),
+            ({"size_words": {"enorme": "XXXL"}}, "rules.size_words"),
+            ({"season_months": {"marzo": "autumn"}}, "rules.season_months"),
+            ({"other_event_words": "gala"}, "rules.other_event_words"),
+            ({"other_event_words": ["gala", 5]}, "rules.other_event_words"),
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update("rules", values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.path.read_text(encoding="utf-8"), text)
+
+    def test_a_size_word_in_lowercase_is_still_accepted(self):
+        self.store.update("rules", {"size_words": {"enorme": "xxl"}})
+        admin_settings.apply(self.store.effective())
+        self.assertEqual(rules.SIZE_WORDS, {"enorme": "XXL"})
+
+    def test_a_color_word_with_an_unclosed_parenthesis_is_saved_and_read(self):
+        self.store.update("rules", {"color_words": {"azul (marino": "azul"}})
+        admin_settings.apply(self.store.effective())
+        self.assertEqual(rules.read("un saco en azul (marino").color, "azul")
+        self.assertIsNone(rules.read("hola").color)
+
     def test_a_change_question_left_out_keeps_the_code_question(self):
         self.store.update("replies", {"change_questions": {"budget": "¿Subís el tope?"}})
         admin_settings.apply(self.store.effective())

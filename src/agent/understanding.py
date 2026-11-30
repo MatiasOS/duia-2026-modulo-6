@@ -191,7 +191,7 @@ def _valid_color(color: Optional[str]) -> Optional[str]:
 def _mentions_season(message: str) -> bool:
     text = rules.plain(message)
     words = list(rules.SEASON_WORDS) + list(rules.SEASON_MONTHS)
-    return any(re.search(rf"\b{w}\b", text) for w in words)
+    return any(re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text) for w in words)
 
 
 def _says_shirt_size(size: str, text: str) -> bool:

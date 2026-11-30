@@ -119,6 +119,14 @@ class AdminSettingsSaveTest(unittest.TestCase):
         running = self.assistant.describe()
         self.assertEqual((running["temperature"], running["llm_mode"]), (0.4, mode))
 
+    def test_a_rules_vocabulary_that_is_not_a_dict_is_refused_with_400_and_the_file_kept(self):
+        self.assertEqual(self.save_llm(temperature=0.4).status_code, 200)
+        text = self.file.read_text(encoding="utf-8")
+        response = self.client.put("/admin/settings/rules", json={"color_words": ["azul"]})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("rules.color_words" in e for e in self.errors(response)), self.errors(response))
+        self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
     def test_saving_on_with_a_model_groq_does_not_serve_is_refused(self):
         with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqWithoutModels):
             response = self.save_llm(mode="on", model="retired/model")

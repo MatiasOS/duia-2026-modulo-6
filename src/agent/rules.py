@@ -190,7 +190,7 @@ def _season(message: str, reading: Reading) -> None:
         if re.search(rf"\b{word}\b", text):
             reading.season = season
     for month, season in SEASON_MONTHS.items():
-        if re.search(rf"\b{month}\b", text):
+        if re.search(rf"(?<!\w){re.escape(month)}(?!\w)", text):
             reading.season = season
 
 
@@ -351,10 +351,10 @@ def _color(message: str, reading: Reading) -> None:
     A negated color ("que no sea azul") is not a request for it.
     """
     text = plain(message)
-    words = "|".join(sorted({plain(w) for w in COLOR_WORDS}, key=len, reverse=True))
+    words = "|".join(re.escape(w) for w in sorted({plain(w) for w in COLOR_WORDS}, key=len, reverse=True))
     patterns = (
-        rf"\b(?:en|algo|color|tono)\s+({words})\b",
-        rf"\bsaco\s+(?:de\s+color\s+)?({words})\b",
+        rf"\b(?:en|algo|color|tono)\s+({words})(?!\w)",
+        rf"\bsaco\s+(?:de\s+color\s+)?({words})(?!\w)",
     )
     for pattern in patterns:
         for found in re.finditer(pattern, text):
@@ -367,14 +367,14 @@ def _color(message: str, reading: Reading) -> None:
 
 NEGATIVE_COLOR = (
     r"\b(?:no\s+(?:sea|quiero(?:\s+(?:algo|nada))?|me\s+gusta(?:\s+el)?)|nada|sin|evit\w*|menos|ni)"
-    r"\s+(?:de\s+)?(?:color\s+)?({words})\b"
+    r"\s+(?:de\s+)?(?:color\s+)?({words})(?!\w)"
 )
 
 
 def _excluded_colors(message: str, reading: Reading) -> None:
     """Jacket colors the user rejects: "que no sea azul", "nada gris", "sin beige"."""
     text = plain(message)
-    words = "|".join(sorted({plain(w) for w in COLOR_WORDS}, key=len, reverse=True))
+    words = "|".join(re.escape(w) for w in sorted({plain(w) for w in COLOR_WORDS}, key=len, reverse=True))
     for found in re.finditer(NEGATIVE_COLOR.format(words=words), text):
         color = COLOR_WORDS[found.group(1)]
         if color not in reading.excluded_colors:

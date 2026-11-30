@@ -130,6 +130,11 @@ class RulesTest(unittest.TestCase):
 
 
 class ValidationTest(unittest.TestCase):
+    def test_a_month_word_with_a_parenthesis_keeps_its_season(self):
+        with mock.patch.object(rules, "SEASON_MONTHS", {"ene(ro": "summer"}):
+            u = understand("Una boda en ene(ro", RequestContext(), {}, "", False)
+        self.assertEqual(u.context.season, "summer")
+
     def test_a_season_the_message_does_not_name_is_dropped(self):
         inferred = rules.Reading(event="other", event_text="fiesta en la playa", season="summer")
         self.assertIsNone(validate(inferred, "una fiesta en la playa").season)

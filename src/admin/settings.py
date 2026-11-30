@@ -30,6 +30,7 @@ import threading
 from pathlib import Path
 from typing import Any, Optional
 
+from eval.contract import SEASONS
 from src.agent import ranking, replies, rules, understanding
 from src.rag import prompt, retriever
 from src.rag import config as rag_config
@@ -144,6 +145,16 @@ def _questions(value: object, key: str) -> None:
         _text(question, f"{key}.{name}")
 
 
+def _word_map(value: object, key: str) -> dict[str, str]:
+    """``value`` when it maps each non-empty word to non-empty text, or a ``SettingsError`` naming ``key`` and the word."""
+    if not isinstance(value, dict):
+        raise SettingsError(f"{key} must map each word to its meaning")
+    for word, meaning in value.items():
+        _text(word, f"{key} word")
+        _text(meaning, f"{key}.{word}")
+    return value
+
+
 def validate(settings: dict) -> None:
     """Raise ``SettingsError`` naming the key when a value in ``settings`` cannot run; the page answers it with a 400."""
     llm = settings["llm"]
@@ -188,6 +199,17 @@ def validate(settings: dict) -> None:
     _text(settings["replies"]["wedding_time"], "replies.wedding_time")
     for key in ("questions", "change_questions"):
         _questions(settings["replies"][key], f"replies.{key}")
+    vocabulary = settings["rules"]
+    _word_map(vocabulary["color_words"], "rules.color_words")
+    for word, size in _word_map(vocabulary["size_words"], "rules.size_words").items():
+        if size.upper() not in rules.SHIRT_SIZES:
+            raise SettingsError(f"rules.size_words.{word} must be one of {', '.join(rules.SHIRT_SIZES)}")
+    for month, season in _word_map(vocabulary["season_months"], "rules.season_months").items():
+        if season not in SEASONS:
+            raise SettingsError(f"rules.season_months.{month} must be one of {', '.join(SEASONS)}")
+    words = vocabulary["other_event_words"]
+    if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
+        raise SettingsError("rules.other_event_words must be a list of words")
 
 
 def apply(settings: dict) -> None:

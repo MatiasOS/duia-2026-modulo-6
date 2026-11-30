@@ -13,7 +13,9 @@ from eval.contract import (
     CANONICAL_STAGES,
     CONSTRAINTS,
     DECISIONS,
+    EVENTS,
     GARMENTS,
+    SEASONS,
     SLOTS,
     STOCK_TOOL,
     CaseTrace,
@@ -110,6 +112,10 @@ def _context(t: Turn) -> list[str]:
     if t.context is None:
         return ["does not expose the extracted context"]
     failures = []
+    if t.context.event is not None and t.context.event not in EVENTS:
+        failures.append(f"event {t.context.event!r} not in {EVENTS}")
+    if t.context.season is not None and t.context.season not in SEASONS:
+        failures.append(f"season {t.context.season!r} not in {SEASONS}")
     unknown = [g for g in t.context.own_garments if g not in GARMENTS]
     if unknown:
         failures.append(f"own_garments {unknown} not in {GARMENTS}")

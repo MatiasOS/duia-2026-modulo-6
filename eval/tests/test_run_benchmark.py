@@ -13,13 +13,26 @@ from eval.contract import Turn
 from eval.tests import doubles
 
 
-def run(*arguments: str) -> tuple[int, Path, str]:
-    """Run the benchmark into a temp dir. Returns (exit code, output dir, stdout)."""
+def run(test: unittest.TestCase, *arguments: str) -> tuple[int, Path, str]:
+    """Run the benchmark into a temp dir that ``test`` removes when it finishes.
+
+    Returns (exit code, output dir, stdout).
+    """
     output = Path(tempfile.mkdtemp(prefix="benchmark-"))
+    test.addCleanup(shutil.rmtree, output, ignore_errors=True)
     console = io.StringIO()
     with contextlib.redirect_stdout(console):
         code = run_benchmark.main(["--output", str(output), "--run-id", "test", *arguments])
     return code, output, console.getvalue()
+
+
+class RunCleanupTest(unittest.TestCase):
+    def test_run_removes_its_output_folder(self):
+        inner = unittest.TestCase()
+        _, output, _ = run(inner, "--assistant", "eval.tests.doubles:crasher")
+        self.assertTrue(output.exists())
+        inner.doCleanups()
+        self.assertFalse(output.exists())
 
 
 def null_response(turn: Turn) -> None:
@@ -78,7 +91,7 @@ MALFORMED = [
 class Benchmark(unittest.TestCase):
     def test_the_mock_passes_and_leaves_the_evidence(self):
         """Each case records the four things the assignment asks to record per case."""
-        code, output, console = run()
+        code, output, console = run(self)
         self.assertEqual(code, 0)
         self.assertIn("RESULT: 5/5 cases passed", console)
 
@@ -97,19 +110,19 @@ class Benchmark(unittest.TestCase):
             self.assertIn(case["input"]["messages"][0], report)
 
     def test_the_adversary_fails_with_a_non_zero_exit_code(self):
-        code, _, console = run("--assistant", "eval.mock_adversary:assistant")
+        code, _, console = run(self, "--assistant", "eval.mock_adversary:assistant")
         self.assertEqual(code, 1)
         self.assertIn("RESULT: 0/5 cases passed", console)
 
     def test_a_crashing_assistant_does_not_abort_the_run(self):
-        code, output, console = run("--assistant", "eval.tests.doubles:crasher")
+        code, output, console = run(self, "--assistant", "eval.tests.doubles:crasher")
         self.assertEqual(code, 1)
         self.assertIn("RuntimeError: no connection to the LLM", console)
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(len(results["cases"]), 5)
 
     def test_an_assistant_crash_is_not_reported_as_a_malformed_trace(self):
-        _, output, _ = run("--assistant", "eval.tests.doubles:crasher")
+        _, output, _ = run(self, "--assistant", "eval.tests.doubles:crasher")
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(results["cases"][0]["repetitions"][0]["error"], "RuntimeError: no connection to the LLM")
 
@@ -117,7 +130,7 @@ class Benchmark(unittest.TestCase):
         for name, corrupt, exception in MALFORMED:
             with self.subTest(name):
                 doubles.corrupter.arm(corrupt)
-                code, output, console = run("--assistant", "eval.tests.doubles:corrupter")
+                code, output, console = run(self, "--assistant", "eval.tests.doubles:corrupter")
                 self.assertEqual(code, 1)
                 self.assertIn("RESULT: 4/5 cases passed", console)
                 self.assertTrue((output / "traces.json").exists())
@@ -138,7 +151,7 @@ class Benchmark(unittest.TestCase):
 
     def test_a_non_string_decision_fails_the_case_and_still_renders(self):
         doubles.corrupter.arm(lambda turn: setattr(turn, "decision", None))
-        code, output, console = run("--assistant", "eval.tests.doubles:corrupter")
+        code, output, console = run(self, "--assistant", "eval.tests.doubles:corrupter")
         self.assertEqual(code, 1)
         self.assertIn("RESULT: 4/5 cases passed", console)
         broken = json.loads((output / "results.json").read_text(encoding="utf-8"))["cases"][0]
@@ -148,7 +161,7 @@ class Benchmark(unittest.TestCase):
 
     def test_a_non_numeric_usage_value_is_left_out_of_the_totals(self):
         doubles.corrupter.arm(cost_known_on_the_first_turn_only)
-        code, output, console = run("--assistant", "eval.tests.doubles:corrupter")
+        code, output, console = run(self, "--assistant", "eval.tests.doubles:corrupter")
         self.assertEqual(code, 0)
         self.assertIn("RESULT: 5/5 cases passed", console)
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
@@ -156,7 +169,7 @@ class Benchmark(unittest.TestCase):
 
     def test_metrics_come_from_the_first_well_formed_repetition(self):
         doubles.corrupter.arm(null_response)
-        code, output, _ = run("--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        code, output, _ = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
         self.assertEqual(code, 1)
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         broken = results["cases"][0]
@@ -167,14 +180,14 @@ class Benchmark(unittest.TestCase):
 
     def test_each_case_runs_once_per_repetition(self):
         doubles.spy.user_ids.clear()
-        code, output, _ = run("--assistant", "eval.tests.doubles:spy", "--repetitions", "2")
+        code, output, _ = run(self, "--assistant", "eval.tests.doubles:spy", "--repetitions", "2")
         self.assertEqual(code, 0)
         self.assertEqual(len(doubles.spy.user_ids), 5 * 2)
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertTrue(all(len(c["repetitions"]) == 2 for c in results["cases"]))
 
     def test_a_usage_key_the_assistant_reports_reaches_the_report(self):
-        code, output, console = run("--assistant", "eval.tests.doubles:reports_usage")
+        code, output, console = run(self, "--assistant", "eval.tests.doubles:reports_usage")
         turns = sum(len(c["input"]["messages"]) for c in doubles.cases().values())
         self.assertEqual(code, 0)
         self.assertIn(f"explanations_rejected={turns}", (output / "report.md").read_text(encoding="utf-8"))
@@ -182,7 +195,7 @@ class Benchmark(unittest.TestCase):
 
     def test_admin_overrides_refuse_the_run_naming_the_sections(self):
         with contextlib.redirect_stderr(io.StringIO()) as errors:
-            code, output, _ = run("--assistant", "eval.tests.doubles:altered")
+            code, output, _ = run(self, "--assistant", "eval.tests.doubles:altered")
         self.assertEqual(code, 2)
         self.assertIn("llm, prompts", errors.getvalue())
         self.assertIn("--allow-admin-overrides", errors.getvalue())
@@ -190,7 +203,7 @@ class Benchmark(unittest.TestCase):
 
     def test_with_the_flag_admin_overrides_run_and_the_report_says_so(self):
         with contextlib.redirect_stderr(io.StringIO()) as errors:
-            code, output, _ = run("--assistant", "eval.tests.doubles:altered", "--allow-admin-overrides")
+            code, output, _ = run(self, "--assistant", "eval.tests.doubles:altered", "--allow-admin-overrides")
         self.assertEqual(code, 0)
         self.assertIn("warning: running with admin overrides in llm, prompts", errors.getvalue())
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
@@ -200,7 +213,7 @@ class Benchmark(unittest.TestCase):
     def test_an_assistant_without_admin_overrides_runs_unmarked(self):
         """An assistant that reports a model but no ``admin_overrides`` runs as before."""
         with contextlib.redirect_stderr(io.StringIO()) as errors:
-            code, output, _ = run("--assistant", "eval.tests.doubles:unaltered")
+            code, output, _ = run(self, "--assistant", "eval.tests.doubles:unaltered")
         self.assertEqual(code, 0)
         self.assertEqual(errors.getvalue(), "")
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))

@@ -41,6 +41,10 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(d.reciprocal_rank(["x", "a"], {"a"}), 0.5)
         self.assertEqual(d.reciprocal_rank(["x"], {"a"}), 0.0)
 
+    def test_reciprocal_rank_counts_distinct_ids(self):
+        self.assertEqual(d.reciprocal_rank(["a", "a", "b"], {"b"}), 0.5)
+        self.assertEqual(d.reciprocal_rank(["b", "b", "a"], {"b"}), 1.0)
+
     def test_undefined_cases(self):
         self.assertIsNone(d.recall_at_k(["a"], set(), 3))
         self.assertIsNone(d.precision_at_k(["a"], {"a"}, 0))

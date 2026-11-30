@@ -32,7 +32,7 @@ def run_case(assistant: Assistant, case: dict) -> CaseTrace:
 
 
 def load_assistant(path: str) -> Assistant:
-    """Load an assistant from ``module:attribute`` (e.g. ``src.agent:assistant``).
+    """Load an assistant from ``module:attribute`` (e.g. ``src.agent:OutfitAssistant``).
 
     The attribute may be an instance or a class; a class is instantiated with
     no arguments.
@@ -43,5 +43,8 @@ def load_assistant(path: str) -> Assistant:
     target = getattr(importlib.import_module(module), attribute)
     assistant = target() if isinstance(target, type) else target
     if not isinstance(assistant, Assistant):
-        raise TypeError(f"{path} does not implement new_state and run_turn (see eval/contract.py)")
+        raise TypeError(
+            f"{path} is a {type(assistant).__name__}, not an assistant: "
+            "it does not implement new_state and run_turn (see eval/contract.py)"
+        )
     return assistant

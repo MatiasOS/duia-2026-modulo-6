@@ -312,6 +312,26 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(len(self.api.saved["s1"]), 1)
         self.assertEqual(self.api.posted, ["primero", "primero"])
 
+    def test_a_saved_timeout_whose_resend_fails_again_is_not_offered_twice(self):
+        """The first «Reenviar» fails without telling whether the timed-out turn was saved; the next one finds it saved and offers nothing more."""
+        cases = (("500", 500, False),
+                 ("no connection", requests.ConnectionError("connection refused"), False),
+                 ("409 whose reload fails", None, True))
+        for name, failure, history_down in cases:
+            with self.subTest(failure=name):
+                self.api.message_failures = [SAVE_THEN_TIME_OUT, failure]
+                at = send(self.open_page(), "primero")
+                session_id = f"s{self.api.created}"
+                self.api.fail_history = history_down
+                at = at.button(key="resend").click().run()
+                self.api.fail_history = False
+                self.assertIn("resend", button_keys(at))
+                at = at.button(key="resend").click().run()
+                self.assertFalse(at.exception)
+                self.assertEqual(turns_shown(at), ["primero"])
+                self.assertNotIn("resend", button_keys(at))
+                self.assertEqual(len(self.api.saved[session_id]), 1)
+
     def test_a_turn_saved_after_a_timeout_is_shown_before_the_next_message_goes(self):
         self.api.message_failures = [SAVE_THEN_TIME_OUT]
         at = send(self.open_page(), "primero")

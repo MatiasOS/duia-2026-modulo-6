@@ -168,8 +168,9 @@ st.info(f"El asistente corre con **{running['llm']}** · modelo `{running['agent
 if running.get("llm_unavailable"):
     st.warning(running["llm_unavailable"], title="El LLM no está activo: el asistente responde con reglas y plantillas")
 if info.get("data_is_seed"):
-    st.warning("La API corre sobre el seed del benchmark (`data/`): podés mirar y exportar, pero cada guardado se "
-               "rechaza. El seed se cambia a mano, junto con `eval/fixtures/cases.json`. Para editar el catálogo, "
+    st.warning("La API corre sobre el seed del benchmark (`data/`): podés mirar y exportar el catálogo, pero se "
+               "rechaza todo guardado del catálogo, las imágenes y las guías (la configuración y las reglas sí se "
+               "guardan). El seed se cambia a mano, junto con `eval/fixtures/cases.json`. Para editar el catálogo, "
                "iniciá `python run.py` sin `--seed` o apuntá `DATA_DIR` a otro directorio.")
 
 tabs = st.tabs(["Catálogo", "Imágenes", "Guías de estilo", "Importar / exportar", "Configuración", "Reglas"])

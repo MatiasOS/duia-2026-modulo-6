@@ -149,6 +149,9 @@ class AdminPageTest(unittest.TestCase):
         tabs = next(i for i, node in enumerate(children) if node.type == "tab_container")
         self.assertLess(seed, tabs)
         self.assertIn("DATA_DIR", children[seed].value)
+        for scope in ("catálogo", "imágenes", "guías", "la configuración y las reglas sí se guardan"):
+            self.assertIn(scope, children[seed].value)
+        self.assertNotIn("cada guardado", children[seed].value)
         self.assertTrue(rules_tab_drawn(at))
 
     def test_no_seed_warning_on_other_data(self):

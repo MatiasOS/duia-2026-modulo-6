@@ -111,7 +111,7 @@ Cada sección arranca con los valores del código, se puede cambiar y tiene «Re
 
 ## Cargar productos, guías o perfiles nuevos
 
-Para la instalación, usá **Administración → Catálogo** o editá los JSON de `data/full/`. El conjunto en `data/` corresponde al benchmark y el panel no lo modifica: sobre `data/` (con `python run.py --seed` o una API levantada sin `DATA_DIR`) avisa arriba y rechaza todo guardado. Para validar los datos de instalación y reconstruir:
+Para la instalación, usá **Administración → Catálogo** o editá los JSON de `data/full/`. El conjunto en `data/` corresponde al benchmark y el panel no lo modifica: sobre `data/` (con `python run.py --seed` o una API levantada sin `DATA_DIR`) avisa arriba y rechaza todo guardado del catálogo, las imágenes y las guías (la configuración y las reglas sí se guardan). Para validar los datos de instalación y reconstruir:
 
 ```bash
 DATA_DIR=data/full python -m src.infra.validate  # revisa los datos (errores bloquean el build, avisos no)

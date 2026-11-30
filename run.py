@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     it. The dataset is ``DATA_DIR`` from the shell or ``.env``, else the full installation catalog
     (data/full/); the storage follows it unless ``STORAGE_DIR`` is set (``src/infra/config.py``),
     so each dataset runs on its own generated storage. ``--seed`` sets both to the benchmark
-    seed (data/ and storage/). A blank port falls back to the default.
+    seed (data/ and storage/). A blank port or ``DATA_DIR`` falls back to the default.
     """
     load_env_file()
     parser = argparse.ArgumentParser(description="Start the outfit assistant: API (agent + RAG) and page.")
@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.seed:
         os.environ.update(DATA_DIR="data", STORAGE_DIR="storage")
     else:
-        os.environ.setdefault("DATA_DIR", "data/full")
+        os.environ["DATA_DIR"] = os.environ.get("DATA_DIR") or "data/full"
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     if args.offline:

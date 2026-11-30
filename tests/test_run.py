@@ -72,7 +72,9 @@ class RunMainTest(unittest.TestCase):
         """The API process resolves the storage of the dataset it runs: an exported DATA_DIR=data no longer gets storage/full."""
         for argv, environ, dotenv, storage in (((), {}, "", "storage/full"), (("--seed",), {}, "", "storage"),
                                                ((), {"DATA_DIR": "data"}, "", "storage"),
-                                               ((), {}, "DATA_DIR=data\n", "storage")):
+                                               ((), {}, "DATA_DIR=data\n", "storage"),
+                                               ((), {}, "DATA_DIR=\n", "storage/full"),
+                                               ((), {"DATA_DIR": ""}, "", "storage/full")):
             with self.subTest(argv=argv, environ=environ, dotenv=dotenv):
                 launch = self.launch(*argv, environ=environ, dotenv=dotenv)
                 with mock.patch.dict(os.environ, launch.api[1], clear=True), mock.patch.object(config, "load_env_file"):

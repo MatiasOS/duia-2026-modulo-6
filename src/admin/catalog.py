@@ -217,10 +217,13 @@ class Catalog:
     def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
         """Store an uploaded image for ``sku`` and point the product at it. Returns the image path.
 
-        The image is written as ``<sku><ext>.partial`` and the catalog saved first. Only once the
-        catalog accepts it do the previous ``<sku>.*`` images move into the save's backup folder
-        (``<backup>/images/``) and the partial take its place, so a refused upload keeps the
-        previous image. ``restore_backup`` puts the previous images back.
+        The catalog never names a file that is not on disk, wherever the process stops. An image
+        under a new name is in place before the catalog points at it, and removed if the catalog
+        refuses it. An image under the current name is written as ``<sku><ext>.partial`` and swapped
+        in after the catalog save. Only once the catalog accepts the upload do the previous
+        ``<sku>.*`` images move into the save's backup folder (``<backup>/images/``), so a refused
+        upload keeps the previous image. A partial left by an interrupted upload is removed by the
+        next one. ``restore_backup`` puts the previous images back and deletes a new one.
         """
         self._refuse_seed()
         extension = IMAGE_TYPES.get(content_type)
@@ -240,17 +243,26 @@ class Catalog:
         if not re.fullmatch(r"[A-Z]{3}-\d{3,}", sku):
             raise CatalogError([f"{sku}: invalid id"])
         self.images_dir.mkdir(parents=True, exist_ok=True)
+        for stale in self.images_dir.glob(f"{sku}.*.partial"):
+            stale.unlink(missing_ok=True)
         old_images = [p for p in self.images_dir.glob(f"{sku}.*") if p.suffix in IMAGE_TYPES.values()]
         image = self.images_dir / f"{sku}{extension}"
         partial = image.with_name(image.name + ".partial")
-        partial.write_bytes(data)
+        same_name = image in old_images
         product["image"] = f"/images/{sku}{extension}"
         try:
+            partial.write_bytes(data)
+            if not same_name:
+                os.replace(partial, image)
             self.upsert_product(product)
         except BaseException:
             partial.unlink(missing_ok=True)
+            if not same_name:
+                image.unlink(missing_ok=True)
             raise
         try:
+            if not same_name:
+                self._last_backup[image] = None
             retired = self._last_backup[self.data_dir / "catalog.json"].parent / "images"
             retired.mkdir(exist_ok=True)
             for old in old_images:
@@ -259,12 +271,12 @@ class Catalog:
                 else:
                     shutil.move(old, retired / old.name)
                 self._last_backup[old] = retired / old.name
-            os.replace(partial, image)
+            if same_name:
+                os.replace(partial, image)
         except BaseException:
             self.restore_backup()
             partial.unlink(missing_ok=True)
             raise
-        self._last_backup.setdefault(image, None)
         return product["image"]
 
 

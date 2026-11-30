@@ -286,6 +286,32 @@ def write_failures() -> dict:
             "swapping": mock.patch("src.admin.catalog.os.replace", side_effect=OSError(28, "No space left on device"))}
 
 
+UPLOAD_STOPPED_AT = """
+import os
+import sys
+from pathlib import Path
+from unittest import mock
+
+from src.admin import catalog
+
+data, storage, stop_at = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+swaps = []
+real_replace = os.replace
+
+
+def replace_or_stop(src, dst):
+    if len(swaps) == stop_at:
+        os._exit(3)
+    swaps.append(dst)
+    return real_replace(src, dst)
+
+
+with mock.patch.object(catalog.os, "replace", replace_or_stop):
+    catalog.Catalog(data, storage).save_image("SAC-0388", "image/jpeg", "c2Vjb25k")
+"""
+"""A process that uploads a jpeg for SAC-0388 and dies (exit 3) before its file swap number ``stop_at``."""
+
+
 @contextlib.contextmanager
 def frozen_clock():
     """Every backup made inside reads the same time, as two saves within one clock tick do."""
@@ -554,6 +580,45 @@ class CatalogTest(unittest.TestCase):
             self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"second").decode())
         self.assertEqual(seen, [True])
         self.assertEqual((images / "SAC-0388.png").read_bytes(), b"second")
+
+    def test_an_upload_stopped_at_any_step_leaves_the_catalog_image_on_disk(self):
+        """The process can die between any two file swaps; the image the catalog names exists after each."""
+        finished = False
+        for stop_at in range(10):
+            with self.subTest(stop_at=stop_at):
+                folder = Path(self._tmp.name) / f"stopped-{stop_at}"
+                shutil.copytree(self.data, folder / "data")
+                catalog = Catalog(folder / "data", folder / "storage")
+                catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+                done = subprocess.run(
+                    [sys.executable, "-c", UPLOAD_STOPPED_AT, str(folder / "data"), str(folder / "storage"),
+                     str(stop_at)], cwd=ROOT, capture_output=True, text=True)
+                self.assertIn(done.returncode, (0, 3), done.stderr)
+                image = next(p.get("image") for p in catalog.products() if p["id"] == "SAC-0388")
+                self.assertTrue((folder / "storage" / image.removeprefix("/")).is_file(), image)
+                finished = done.returncode == 0
+            if finished:
+                break
+        self.assertTrue(finished)
+
+    def test_the_next_upload_removes_a_partial_an_interrupted_one_left(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        (images / "SAC-0388.jpg.partial").write_bytes(b"half")
+        self.catalog.save_image("SAC-0388", "image/webp", base64.b64encode(b"second").decode())
+        self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.webp"])
+
+    def test_an_image_write_that_fails_leaves_the_previous_image_and_no_partial(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        for content_type in ("image/jpeg", "image/png"):
+            for step, failure in write_failures().items():
+                with self.subTest(content_type=content_type, step=step):
+                    with failure, self.assertRaises(OSError):
+                        self.catalog.save_image("SAC-0388", content_type, base64.b64encode(b"second").decode())
+                    self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                    self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                    self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
 
     def test_an_image_that_is_not_valid_base64_is_refused_and_nothing_written(self):
         images = Path(self._tmp.name) / "storage" / "images"

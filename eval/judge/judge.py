@@ -88,15 +88,31 @@ def build_prompt(entry: dict) -> str:
     return MARKER.sub(lambda marker: fields.get(marker.group(1), marker.group(0)), template)
 
 
+def find_verdicts_object(output: str) -> dict | None:
+    """The first JSON object in the reply that names a criterion, wherever it starts and ends.
+
+    Decoding starts at each ``{`` and stops where the object closes, so braces in
+    the text before or after it, or another object without criteria, do not hide it.
+    """
+    decoder = json.JSONDecoder()
+    for start in (i for i, char in enumerate(output) if char == "{"):
+        try:
+            data, _ = decoder.raw_decode(output, start)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and any(criterion in data for criterion in CRITERIA):
+            return data
+    return None
+
+
 def parse(output: str) -> dict:
-    """Parse the judge's JSON into {criterion: {verdict, reason}}. Raises ValueError if malformed."""
-    found = re.search(r"\{.*\}", output, re.DOTALL)
-    if not found:
+    """Parse the judge's JSON into {criterion: {verdict, reason}}. Raises ValueError if malformed.
+
+    Text around the JSON object is ignored, braces included.
+    """
+    data = find_verdicts_object(output)
+    if data is None:
         raise ValueError("the judge returned no JSON")
-    try:
-        data = json.loads(found.group(0))
-    except json.JSONDecodeError as e:
-        raise ValueError(f"the judge returned invalid JSON: {e}") from e
     verdicts = {}
     for criterion in CRITERIA:
         item = data.get(criterion)

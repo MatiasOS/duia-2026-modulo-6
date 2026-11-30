@@ -72,6 +72,21 @@ class Parse(unittest.TestCase):
         verdicts = judge.parse(yes_man_judge(""))
         self.assertEqual({v["verdict"] for v in verdicts.values()}, {"yes"})
 
+    def test_reads_json_with_braces_around_it(self):
+        valid = judge_reply(dict.fromkeys(judge.CRITERIA, "yes"))
+        for reply in (
+            "Sure, here it is:\n" + valid,
+            "Thinking {about it}. " + valid,
+            valid + "\nNote: see {rubric}.",
+            '{"note": "draft"} ' + valid,
+        ):
+            with self.subTest(reply=reply[:25]):
+                self.assertEqual({v["verdict"] for v in judge.parse(reply).values()}, {"yes"})
+
+    def test_keeps_braces_inside_a_reason(self):
+        reply = json.dumps({c: {"verdict": "no", "reason": "no {size} given}"} for c in judge.CRITERIA})
+        self.assertEqual(judge.parse("ok: " + reply)["grounded_answer"]["reason"], "no {size} given}")
+
     def test_rejects_malformed_output(self):
         incomplete = judge_reply({"grounded_answer": "yes"})
         off_scale = judge_reply(dict.fromkeys(judge.CRITERIA, "maybe"))

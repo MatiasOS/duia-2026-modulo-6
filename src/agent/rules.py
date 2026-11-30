@@ -169,7 +169,7 @@ def _event(message: str, reading: Reading) -> None:
         reading.wedding_without_time = True
         return
     named = [(plain(word), found) for word in OTHER_EVENT_WORDS
-             if (found := re.search(rf"\b{re.escape(plain(word))}\b", text))]
+             if (found := re.search(rf"(?<!\w){re.escape(plain(word))}(?!\w)", text))]
     if not named:
         return
     reading.event = "other"
@@ -460,9 +460,9 @@ def option_color(message: str, garment: str, explicit_focus: bool) -> Optional[s
     for clause in re.split(r"[.;!?\n]", text):
         named = re.search(noun, clause) if explicit_focus else None
         if named:
-            color = re.match(rf"\s+(?:(?:tene[sn]|hay|en|de\s+color)\s+)*({words})\b", clause[named.end():])
+            color = re.match(rf"\s+(?:(?:tene[sn]|hay|en|de\s+color)\s+)*({words})(?!\w)", clause[named.end():])
         elif not explicit_focus:
-            color = re.search(rf"\b(?:tene[sn]|hay|busco|quiero|mostrame|prefiero)\s+(?:(?:uno|una|unos|unas|algo|en)\s+)*({words})\b", clause)
+            color = re.search(rf"\b(?:tene[sn]|hay|busco|quiero|mostrame|prefiero)\s+(?:(?:uno|una|unos|unas|algo|en)\s+)*({words})(?!\w)", clause)
         else:
             continue
         if color:

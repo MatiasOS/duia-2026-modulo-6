@@ -197,7 +197,7 @@ def _mentions_season(message: str) -> bool:
 def _says_shirt_size(size: str, text: str) -> bool:
     """The letter as a whole word ("m"), or a word users say for that size ("mediana", "extra grande")."""
     return bool(re.search(rf"\b{size.lower()}\b", text)) or any(
-        letter == size and re.search(rf"\b{re.escape(word)}\b", text) for word, letter in rules.SIZE_WORDS.items())
+        letter == size and re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) for word, letter in rules.SIZE_WORDS.items())
 
 
 def _says_color(color: str, text: str) -> bool:

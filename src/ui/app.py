@@ -296,11 +296,15 @@ def render_failed_send() -> None:
     """The message of this conversation whose turn did not come back, its notice and «Reenviar».
 
     When the API may have saved the message's turn after all (``maybe_saved``), «Actualizar»
-    shows what it saved; if the message's turn is among the turns saved since the failure,
+    shows what it saved. Once the turns shown include the message's turn among those saved
+    since the failure (after «Actualizar», or the conversation reopened from the sidebar),
     there is nothing left to resend.
     """
     failed = st.session_state.get("failed_send")
     if not failed or failed["session_id"] != st.session_state.session_id:
+        return
+    if failed["maybe_saved"] and answered_since(failed["message"], failed["turns_before"]):
+        st.session_state.pop("failed_send")
         return
     st.error(failed["notice"], title="El mensaje no tuvo respuesta")
     st.code(failed["message"], language=None, wrap_lines=True)
@@ -310,8 +314,7 @@ def render_failed_send() -> None:
                 send(failed["message"])
             st.rerun()
         if failed["maybe_saved"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
-            if reload_history(failed["session_id"]) and answered_since(failed["message"], failed["turns_before"]):
-                st.session_state.pop("failed_send")
+            reload_history(failed["session_id"])
             st.rerun()
 
 

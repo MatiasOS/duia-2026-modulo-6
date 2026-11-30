@@ -66,7 +66,8 @@ class FakeApi:
     ``SAVE_THEN_TIME_OUT`` saves the turn and then raises ``requests.ReadTimeout``,
     ``DELETE_THEN_409`` deletes the conversation and answers 409. A message whose ``expected_turns``
     differs from the turns saved is refused with 409 and saved nowhere, like the real API.
-    ``health`` is what ``GET /health`` answers.
+    ``health`` is what ``GET /health`` answers. With ``list_sessions`` the sidebar lists the
+    conversations with turns; otherwise it lists none.
     """
 
     def __init__(self):
@@ -78,6 +79,7 @@ class FakeApi:
         self.fail_new_session = False
         self.fail_history = False
         self.fail_health = False
+        self.list_sessions = False
         self.health = {"status": "ok", "llm": None, "embedding_model": "fake", "assistant": {"name": "Asistente"}}
 
     def save(self, session_id: str, message: str) -> dict:
@@ -94,6 +96,10 @@ class FakeApi:
             if self.fail_health:
                 raise requests.ConnectionError("connection refused")
             return response(200, self.health)
+        if method == "GET" and path == "/sessions" and self.list_sessions:
+            return response(200, [{"session_id": session_id, "user_id": None, "updated_at": time.time(),
+                                   "turns": len(turns), "title": turns[0]["turn"]["user_input"]}
+                                  for session_id, turns in self.saved.items() if turns])
         if method == "GET" and path in ("/users", "/sessions"):
             return response(200, [])
         if method == "GET" and path == "/scenarios":
@@ -377,6 +383,19 @@ class ChatPageApiErrorsTest(unittest.TestCase):
                 self.assertEqual(turns_shown(at), ["primero"])
                 self.assertNotIn("resend", button_keys(at))
                 self.assertEqual(len(self.api.saved[session_id]), 1)
+
+    def test_a_saved_timeout_reopened_from_the_sidebar_is_not_offered_again(self):
+        """The turn timed out but was saved; the person starts another conversation and reopens this one from the sidebar, which shows the turn answered, so «Reenviar» is gone."""
+        self.api.list_sessions = True
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), "primero")
+        new_conversation = next(button for button in at.sidebar.button if "Nueva conversación" in button.label)
+        at = new_conversation.click().run()
+        at = at.button(key="open-s1").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero"])
+        self.assertNotIn("resend", button_keys(at))
+        self.assertEqual(len(self.api.saved["s1"]), 1)
 
     def test_a_turn_saved_after_a_timeout_is_shown_before_the_next_message_goes(self):
         self.api.message_failures = [SAVE_THEN_TIME_OUT]

@@ -536,10 +536,11 @@ class TurnGraph:
     def recommend(self, state: TurnState, usage: dict, details: dict) -> tuple[str, list]:
         """The verifiable reply: products from the base, explanation from the LLM (or a template).
 
-        A failed LLM call never breaks the turn: the template still answers. So does an
-        explanation that names a ``$`` amount or an id the turn did not verify (the chosen
-        products' prices, the total, the budget, the retrieved sources): it would contradict
-        the list above it. It is counted in ``usage["explanations_rejected"]``. The citations are
+        A failed LLM call never breaks the turn: the template still answers. The template also
+        answers when the explanation names a ``$`` amount or an id the turn did not verify (the
+        chosen products' prices, the total, the budget, the retrieved sources), since it would
+        contradict the list above it; that is counted in ``usage["explanations_rejected"]``. The
+        model's text is used only once the check passes. The citations are
         the sources that back the answer: the guides of the request's facets, the sheets of the
         products offered and whatever else the explanation cites. A product mentioned only
         because it was excluded is not a source of the answer.
@@ -559,17 +560,17 @@ class TurnGraph:
             question = replies.explanation_request(state["message"], chosen, context, understanding.own_descriptions)
             try:
                 answer = self.a.generator.answer_with_context(question, guides + sheets, facts)
-                explanation = answer.text
                 usage["llm_calls"] = usage.get("llm_calls", 0) + 1
                 for key in ("input_tokens", "output_tokens", "retries"):
                     usage[key] = usage.get(key, 0) + answer.usage.get(key, 0)
                 total = sum(i.price for i in chosen)
                 amounts = [total] if context.budget is None else [total, context.budget]
-                claims = unsupported_claims(explanation, facts, retrieval.contexts, amounts)
+                claims = unsupported_claims(answer.text, facts, retrieval.contexts, amounts)
                 if claims:
-                    explanation = ""
                     usage["explanations_rejected"] = usage.get("explanations_rejected", 0) + 1
                     details["unsupported_claims"] = claims
+                else:
+                    explanation = answer.text
             except Exception as exc:
                 usage["llm_errors"] = usage.get("llm_errors", 0) + 1
                 details["llm_error"] = f"{type(exc).__name__}: {exc}"[:300]

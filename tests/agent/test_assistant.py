@@ -380,6 +380,16 @@ class AssistantTest(unittest.TestCase):
                 self.assertEqual(final.usage["explanations_rejected"], 1)
                 self.assertEqual(state["details"]["unsupported_claims"], [claim])
 
+    def test_an_explanation_the_check_cannot_read_is_replaced_by_the_template(self):
+        """An amount too long for ``int()`` (Python caps it at 4300 digits) makes the check raise: the text is not kept."""
+        amount = "$" + "9" * 5000
+        _, turns = self.converse(self.make(FakeLLM(text=f"Cuesta {amount} (GUIA-12).")), SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertNotIn(amount, final.response)
+        self.assertEqual(final.response, offline[-1].response)
+        self.assertEqual(final.usage["llm_errors"], 1)
+
     def test_an_explanation_naming_only_verified_amounts_and_retrieved_ids_is_kept(self):
         _, offline = self.converse(self.offline, SCENARIOS[0])
         verified = offline[-1]

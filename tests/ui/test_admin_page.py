@@ -232,6 +232,24 @@ class AdminPageTest(unittest.TestCase):
         body = next(json for method, path, json in self.api.sent if path == "/admin/catalog/import")
         self.assertEqual(body, {"csv": "id,name\nSAC-0999,Saco bordó\n", "mode": "upsert"})
 
+    def test_pending_table_edits_are_warned_in_the_images_and_import_tabs(self):
+        pending = ({"edited_rows": {0: {"name": "Editado"}}, "added_rows": [], "deleted_rows": []},
+                   {"edited_rows": {}, "added_rows": [{"id": "SAC-0999", "name": "Nuevo"}], "deleted_rows": []},
+                   {"edited_rows": {}, "added_rows": [], "deleted_rows": [1]})
+        for state in pending:
+            with self.subTest(state=state):
+                at = self.open_page(editor_state=state)
+                self.assertFalse(at.exception)
+                for tab in (1, 3):
+                    self.assertIn("cambios sin guardar", warnings(at.tabs[tab]))
+                for tab in (0, 2):
+                    self.assertNotIn("cambios sin guardar", warnings(at.tabs[tab]))
+
+    def test_no_warning_without_pending_table_edits(self):
+        for state in (None, {"edited_rows": {}, "added_rows": [], "deleted_rows": []}):
+            with self.subTest(state=state):
+                self.assertNotIn("cambios sin guardar", warnings(self.open_page(editor_state=state)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -107,6 +107,23 @@ def stock_text(stock: dict) -> str:
     return ";".join(f"{size}:{units}" for size, units in stock.items())
 
 
+def pending_table_edits() -> bool:
+    """True when the products table holds edits that were not saved.
+
+    A dynamic ``st.data_editor`` is identified by its data, so a catalog change made from another
+    tab turns it into a new widget and its edits are lost.
+    """
+    state = st.session_state.get("products_editor") or {}
+    return any(state.get(key) for key in ("edited_rows", "added_rows", "deleted_rows"))
+
+
+def unsaved_edits_warning() -> None:
+    """Warn that an action in the Imágenes and Importar tabs reloads the catalog."""
+    if pending_table_edits():
+        st.warning("Hay cambios sin guardar en la tabla de productos (pestaña Catálogo). Guardalos primero: "
+                   "subir una imagen, usar una URL o importar recarga el catálogo y los descarta.")
+
+
 def bounded(label: str, value: int | float, low: int | float, high: int | float | None = None) -> int | float:
     """Move ``value`` into ``[low, high]`` (no upper bound when ``high`` is None) and say so.
 
@@ -197,6 +214,7 @@ with tabs[0]:
             f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.")
 
 with tabs[1]:
+    unsaved_edits_warning()
     st.subheader("Imágenes de productos")
     st.caption("Subí un archivo (PNG, JPG o WebP, hasta 5 MB) o pegá la URL pública de una imagen. "
                "El chat muestra la imagen de cada producto que recomienda.")
@@ -245,6 +263,7 @@ with tabs[2]:
             f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.")
 
 with tabs[3]:
+    unsaved_edits_warning()
     st.subheader("Importar catálogo desde CSV")
     st.caption("Columnas: id, type, name, color, color_name, price, stock, season, description, image (opcional) "
                "y occasions (opcional). Stock como 48:1;50:3; ocasiones separadas por punto y coma, por ejemplo "

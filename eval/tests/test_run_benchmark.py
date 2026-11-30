@@ -173,6 +173,13 @@ class Benchmark(unittest.TestCase):
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertTrue(all(len(c["repetitions"]) == 2 for c in results["cases"]))
 
+    def test_a_usage_key_the_assistant_reports_reaches_the_report(self):
+        code, output, console = run("--assistant", "eval.tests.doubles:reports_usage")
+        turns = sum(len(c["input"]["messages"]) for c in doubles.cases().values())
+        self.assertEqual(code, 0)
+        self.assertIn(f"explanations_rejected={turns}", (output / "report.md").read_text(encoding="utf-8"))
+        self.assertIn(f"explanations_rejected={turns}", console)
+
     def test_admin_overrides_refuse_the_run_naming_the_sections(self):
         with contextlib.redirect_stderr(io.StringIO()) as errors:
             code, output, _ = run("--assistant", "eval.tests.doubles:altered")

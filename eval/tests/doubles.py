@@ -97,8 +97,28 @@ class Described:
         return dict(self._meta)
 
 
+class ReportsUsage:
+    """Wraps the mock and reports, on every turn, a usage key the evaluation does not know.
+
+    It stands in for an agent that counts something new in ``Turn.usage`` (here one
+    rejected LLM explanation per turn).
+    """
+
+    def __init__(self) -> None:
+        self._mock = MockAssistant(seed())
+
+    def new_state(self, user_id: Optional[str] = None) -> dict:
+        return self._mock.new_state(user_id)
+
+    def run_turn(self, state: dict, message: str) -> tuple[dict, Turn]:
+        state, turn = self._mock.run_turn(state, message)
+        turn.usage = {**turn.usage, "explanations_rejected": 1}
+        return state, turn
+
+
 spy = Spy()
 crasher = Crasher()
 corrupter = Corrupter()
 altered = Described({"agent_model": "mock", "admin_overrides": ["llm", "prompts"]})
 unaltered = Described({"agent_model": "mock"})
+reports_usage = ReportsUsage()

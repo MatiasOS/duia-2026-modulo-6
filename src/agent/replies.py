@@ -2,10 +2,13 @@
 
 The parts a user must be able to verify are written here, deterministically,
 from the stock tool and the base: the product ids, sizes, stock and prices, the
-total, the user's own garments and the sources. The LLM only writes the
-explanation of *why* the set fits (``Generator``), and an offline template does
-it when there is no LLM. So a wrong sentence from the model can never change a
-price or a size the user reads.
+total, the user's own garments and the sources. The model cannot change them.
+
+The LLM writes only the explanation of *why* the set fits (``Generator``), and an
+offline template does it when there is no LLM. That explanation is checked after
+it is written (``TurnGraph.recommend`` with ``generator.unsupported_claims``): when
+it names a ``$`` amount or an id the turn did not verify, the template answers
+instead. The check sees only those two; ``unsupported_claims`` names what it misses.
 """
 from __future__ import annotations
 

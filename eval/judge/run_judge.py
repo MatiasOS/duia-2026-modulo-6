@@ -83,6 +83,9 @@ MODEL_FAMILIES: dict[str, str] = {
 """Lowercase token of a model id (a run of letters: a provider prefix or a model name) -> family.
 
 A model whose id holds no token listed here is refused until its token is added.
+A family is the lab whose weights the model comes from: a fine-tune or distill counts for its base
+model's family, so the lookup over every token of the id gives a distill both families.
+Never add a generic token (``org``, ``instruct``, ``compound``) that would tag unrelated ids.
 """
 
 
@@ -98,10 +101,9 @@ def check_independence(judge_model: str, agent_model: str, traced: bool = False)
     ``traced`` says the agent model was read from a run's traces rather than from ``.env``,
     so the message does not tell the reader to change ``AGENT_MODEL``, which would change nothing.
     """
-    source = " (the agent model comes from the run's traces)" if traced else ""
-    for model in (judge_model, agent_model):
+    traced_note = " (the agent model comes from the run's traces)" if traced else ""
+    for model, note in ((judge_model, ""), (agent_model, traced_note)):
         if not families(model):
-            note = source if model == agent_model and model != judge_model else ""
             raise SystemExit(
                 f"the family of {model} is unknown{note}: add its token to MODEL_FAMILIES in eval/judge/run_judge.py"
             )

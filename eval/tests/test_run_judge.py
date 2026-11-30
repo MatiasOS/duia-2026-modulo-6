@@ -232,11 +232,13 @@ class JudgeRunTest(unittest.TestCase):
             self.judge_traces(config, {"llm": "groq", "agent_model": "openai/gpt-oss-20b"})
         self.assertIn("traces", str(conflict.exception))
         self.assertNotIn("AGENT_MODEL", str(conflict.exception))
-        shutil.rmtree(self.results / "r1")
+
+    def test_an_unknown_traced_model_says_it_came_from_the_traces(self):
         with self.assertRaises(SystemExit) as unknown:
             self.judge_traces(CONFIG, {"llm": "groq", "agent_model": "mystery-model-9b"})
         self.assertIn("mystery-model-9b", str(unknown.exception))
         self.assertIn("traces", str(unknown.exception))
+        self.assertNotIn("AGENT_MODEL", str(unknown.exception))
 
     def test_a_mixed_run_names_the_model_and_the_offline_cases(self):
         cases = load_cases()[:2]

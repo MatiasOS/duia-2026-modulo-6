@@ -1,4 +1,7 @@
-"""``python run.py`` starts the API and the page on the address ``--host`` names: this machine by default.
+"""``python run.py`` starts the API and the page with the settings of its options, the shell and ``.env``.
+
+The order is: a command-line option, then a variable exported in the shell, then ``.env``, then the
+default. Both servers listen on the address ``--host`` names: this machine by default.
 
 ``run.main`` runs for real. The storage check, the build, the two processes, the readiness
 wait and the SIGTERM handler are simulated, so a test reads the command and the environment
@@ -45,7 +48,7 @@ class RunMainTest(unittest.TestCase):
     def launch(self, *argv: str, environ: Optional[dict] = None, dotenv: str = "") -> Launch:
         """Run ``run.main(argv)`` with the shell's environment minus ``LAUNCH_VARIABLES``, plus ``environ``.
 
-        The repository's ``.env`` is replaced by a file holding ``dotenv``.
+        The repository's ``.env`` (``config.ENV_FILE``) is replaced by a file holding ``dotenv``.
         """
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -54,7 +57,7 @@ class RunMainTest(unittest.TestCase):
         shell = {name: value for name, value in os.environ.items() if name not in LAUNCH_VARIABLES}
         stderr = io.StringIO()
         with mock.patch.dict(os.environ, {**shell, **(environ or {})}, clear=True), \
-                mock.patch.object(run, "ENV_FILE", env_file), \
+                mock.patch.object(config, "ENV_FILE", env_file), \
                 mock.patch.object(run, "storage_ready", return_value=True), \
                 mock.patch.object(run.subprocess, "run") as build, \
                 mock.patch.object(run.subprocess, "Popen") as popen, \
@@ -67,12 +70,60 @@ class RunMainTest(unittest.TestCase):
 
     def test_each_dataset_runs_on_its_own_storage(self):
         """The API process resolves the storage of the dataset it runs: an exported DATA_DIR=data no longer gets storage/full."""
-        for argv, environ, storage in (((), {}, "storage/full"), (("--seed",), {}, "storage"),
-                                       ((), {"DATA_DIR": "data"}, "storage")):
-            with self.subTest(argv=argv, environ=environ):
-                launch = self.launch(*argv, environ=environ)
+        for argv, environ, dotenv, storage in (((), {}, "", "storage/full"), (("--seed",), {}, "", "storage"),
+                                               ((), {"DATA_DIR": "data"}, "", "storage"),
+                                               ((), {}, "DATA_DIR=data\n", "storage")):
+            with self.subTest(argv=argv, environ=environ, dotenv=dotenv):
+                launch = self.launch(*argv, environ=environ, dotenv=dotenv)
                 with mock.patch.dict(os.environ, launch.api[1], clear=True), mock.patch.object(config, "load_env_file"):
                     self.assertEqual(config.load_settings().storage_dir, config.ROOT / storage)
+
+    def test_ports_come_from_dotenv(self):
+        """The lines .env.example ships, uncommented, inline comments included."""
+        launch = self.launch(dotenv="API_PORT=9000      # API with the agent and the RAG; interactive docs at /docs\n"
+                                    "UI_PORT=9501       # Streamlit page\n")
+        self.assertEqual(option(launch.api[0], "--port"), "9000")
+        self.assertEqual(option(launch.page[0], "--server.port"), "9501")
+        self.assertEqual(launch.page[1]["API_URL"], "http://localhost:9000")
+
+    def test_an_option_beats_the_shell_which_beats_dotenv(self):
+        dotenv = "API_PORT=9000\nUI_PORT=9501\n"
+        shell = {"API_PORT": "9100", "UI_PORT": "9601"}
+        launch = self.launch(environ=shell, dotenv=dotenv)
+        self.assertEqual((option(launch.api[0], "--port"), option(launch.page[0], "--server.port")), ("9100", "9601"))
+        launch = self.launch("--api-port", "9200", "--ui-port", "9701", environ=shell, dotenv=dotenv)
+        self.assertEqual((option(launch.api[0], "--port"), option(launch.page[0], "--server.port")), ("9200", "9701"))
+
+    def test_a_blank_port_keeps_the_default(self):
+        launch = self.launch(dotenv="API_PORT=\nUI_PORT=\n")
+        self.assertEqual((option(launch.api[0], "--port"), option(launch.page[0], "--server.port")), ("8000", "8501"))
+
+    def test_an_invalid_port_stops_with_a_usage_error(self):
+        """argparse's error and exit code 2, as for a bad --api-port, instead of a traceback."""
+        with self.assertRaises(SystemExit) as raised:
+            self.launch(dotenv="API_PORT=abc\n")
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_dataset_comes_from_dotenv(self):
+        api_env = self.launch(dotenv="DATA_DIR=data\nSTORAGE_DIR=somewhere\n").api[1]
+        self.assertEqual((api_env["DATA_DIR"], api_env["STORAGE_DIR"]), ("data", "somewhere"))
+
+    def test_an_exported_data_dir_beats_dotenv(self):
+        api_env = self.launch(environ={"DATA_DIR": "data/full"}, dotenv="DATA_DIR=data\n").api[1]
+        self.assertEqual(api_env["DATA_DIR"], "data/full")
+
+    def test_seed_beats_the_shell_and_dotenv(self):
+        """--seed is an explicit option: the API and the storage build both get the benchmark seed."""
+        other = {"DATA_DIR": "data/full", "STORAGE_DIR": "storage/full"}
+        for environ, dotenv in ((other, ""), ({}, "DATA_DIR=data/full\nSTORAGE_DIR=storage/full\n")):
+            with self.subTest(environ=environ, dotenv=dotenv):
+                launch = self.launch("--seed", "--rebuild", environ=environ, dotenv=dotenv)
+                for env in (launch.api[1], launch.build.call_args.kwargs["env"]):
+                    self.assertEqual((env["DATA_DIR"], env["STORAGE_DIR"]), ("data", "storage"))
+
+    def test_offline_beats_agent_llm_in_dotenv(self):
+        """run.py now carries .env's values to the API: --offline must still switch the LLM off."""
+        self.assertEqual(self.launch("--offline", dotenv="AGENT_LLM=on\n").api[1]["AGENT_LLM"], "off")
 
     def test_listens_on_localhost_by_default(self):
         launch = self.launch()
@@ -100,7 +151,7 @@ class RunMainTest(unittest.TestCase):
         self.assertIn("ADMIN_PASSWORD", launch.stderr)
 
     def test_password_in_dotenv_allows_network(self):
-        """run.py has not loaded .env yet, but the API will: a password there is enough."""
+        """run.py loads .env before it checks: a password there is enough."""
         launch = self.launch("--host", "0.0.0.0", dotenv="ADMIN_PASSWORD=secreto\n")
         self.assertEqual(option(launch.api[0], "--host"), "0.0.0.0")
 

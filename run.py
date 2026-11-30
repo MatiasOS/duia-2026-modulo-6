@@ -7,9 +7,15 @@
    page (Streamlit, http://localhost:8501) on another port.
 
 Ctrl+C stops both. Options: ``--rebuild``, ``--offline`` (no LLM), ``--api-port``,
-``--ui-port``, ``--api-only``, ``--host``. Both servers listen only on this machine
+``--ui-port``, ``--api-only``, ``--host``, ``--seed``. Both servers listen only on this machine
 (``127.0.0.1``) unless ``--host`` names another address: ``--host 0.0.0.0`` opens them
 to the network.
+
+Each setting comes from, in this order: a command-line option, a variable exported in the
+shell, the repository's ``.env`` (loaded before anything is read), then the default. So
+``API_PORT``, ``UI_PORT``, ``DATA_DIR``, ``STORAGE_DIR`` and ``ADMIN_PASSWORD`` work the same
+written in ``.env`` or exported. ``--seed`` always runs the benchmark seed: ``DATA_DIR=data``
+and ``STORAGE_DIR=storage``, whatever the shell or ``.env`` say.
 """
 from __future__ import annotations
 
@@ -23,17 +29,13 @@ import time
 import urllib.request
 from pathlib import Path
 
-from dotenv import dotenv_values
+from src.infra.config import load_env_file, load_settings
 
 ROOT = Path(__file__).resolve().parent
-ENV_FILE = ROOT / ".env"
-"""The ``.env`` the API process loads when it starts (``src/infra/config.py``)."""
 
 
 def storage_ready() -> bool:
-    sys.path.insert(0, str(ROOT))
     from src.infra import build
-    from src.infra.config import load_settings
 
     return build.storage_ready(load_settings())
 
@@ -62,12 +64,10 @@ def url_host(host: str) -> str:
 def admin_password_set() -> bool:
     """Whether the API will ask for a password: ``ADMIN_PASSWORD`` as its process will see it.
 
-    An exported value wins, even an empty one, because ``load_dotenv`` never overrides it;
-    otherwise the value in ``ENV_FILE``. It reads ``.env`` without loading it into ``os.environ``.
+    ``main`` loads ``.env`` first, so the file's value is already in ``os.environ``. An exported
+    value wins, even an empty one, because loading ``.env`` never overrides it.
     """
-    if "ADMIN_PASSWORD" in os.environ:
-        return bool(os.environ["ADMIN_PASSWORD"])
-    return bool(dotenv_values(ENV_FILE).get("ADMIN_PASSWORD"))
+    return bool(os.environ.get("ADMIN_PASSWORD"))
 
 
 def wait_until_ready(url: str, process: subprocess.Popen, seconds: int) -> bool:
@@ -98,13 +98,18 @@ def stop(processes: list[subprocess.Popen]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Start the storage, the API and the page; return the exit code.
 
-    The full installation catalog (data/full/) is the default; ``--seed`` uses the benchmark
-    seed (data/). Only ``DATA_DIR`` is set: the storage follows it (``src/infra/config.py``),
-    so each dataset runs on its own generated storage.
+    ``.env`` is loaded before the options are parsed, so the port defaults and the dataset see
+    it. The dataset is ``DATA_DIR`` from the shell or ``.env``, else the full installation catalog
+    (data/full/); the storage follows it unless ``STORAGE_DIR`` is set (``src/infra/config.py``),
+    so each dataset runs on its own generated storage. ``--seed`` sets both to the benchmark
+    seed (data/ and storage/). A blank port falls back to the default.
     """
+    load_env_file()
     parser = argparse.ArgumentParser(description="Start the outfit assistant: API (agent + RAG) and page.")
-    parser.add_argument("--api-port", type=int, default=int(os.environ.get("API_PORT", 8000)))
-    parser.add_argument("--ui-port", type=int, default=int(os.environ.get("UI_PORT", 8501)))
+    parser.add_argument("--api-port", type=int, default=os.environ.get("API_PORT") or "8000",
+                        help="API port (default: API_PORT, else 8000)")
+    parser.add_argument("--ui-port", type=int, default=os.environ.get("UI_PORT") or "8501",
+                        help="page port (default: UI_PORT, else 8501)")
     parser.add_argument("--rebuild", action="store_true", help="rebuild the stock base and the RAG index first")
     parser.add_argument("--offline", action="store_true", help="never call the LLM (AGENT_LLM=off)")
     parser.add_argument("--api-only", action="store_true", help="start only the API")
@@ -119,7 +124,10 @@ def main(argv: list[str] | None = None) -> int:
               "Set ADMIN_PASSWORD in .env, or leave --host at 127.0.0.1.", file=sys.stderr)
         return 2
 
-    os.environ.setdefault("DATA_DIR", "data" if args.seed else "data/full")
+    if args.seed:
+        os.environ.update(DATA_DIR="data", STORAGE_DIR="storage")
+    else:
+        os.environ.setdefault("DATA_DIR", "data/full")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     if args.offline:

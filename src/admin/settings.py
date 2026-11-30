@@ -24,6 +24,7 @@ import copy
 import dataclasses
 import hashlib
 import json
+import math
 import os
 import threading
 from pathlib import Path
@@ -111,11 +112,16 @@ class SettingsError(ValueError):
 
 
 def _number(value: object, key: str, kind: type = float) -> float | int:
-    """``value`` as a ``kind`` (float or int), or a ``SettingsError`` naming ``key`` when it is not a number."""
+    """``value`` as a ``kind`` (float or int), or a ``SettingsError`` naming ``key`` when it is not a finite number (a bool is not one)."""
     try:
-        return kind(value)
-    except (ValueError, TypeError):
+        if isinstance(value, bool):
+            raise TypeError
+        number = kind(value)
+        if not math.isfinite(number):
+            raise ValueError
+    except (ValueError, TypeError, OverflowError):
         raise SettingsError(f"{key} must be a number") from None
+    return number
 
 
 def _text(value: object, key: str, empty_ok: bool = False) -> str:

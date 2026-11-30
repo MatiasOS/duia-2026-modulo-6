@@ -51,6 +51,20 @@ class SettingsTest(unittest.TestCase):
         llm = admin_settings.llm_settings(self.store.effective())
         self.assertEqual((llm.temperature, llm.max_tokens), (1.0, 512))
 
+    def test_an_infinite_nan_or_boolean_number_is_refused_naming_the_key(self):
+        for section, values, key in (
+            ("llm", {"max_tokens": float("inf")}, "llm.max_tokens"),
+            ("recommendations", {"count": float("inf")}, "recommendations.count"),
+            ("llm", {"temperature": float("nan")}, "llm.temperature"),
+            ("ranking", {"weights_new_user": {"context": float("nan"), "profile": 1, "popularity": 1}}, "ranking.weights_new_user"),
+            ("llm", {"max_tokens": True}, "llm.max_tokens"),
+        ):
+            with self.subTest(key=key, values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update(section, values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
     def test_an_extraction_prompt_with_a_stray_brace_is_refused_with_the_doubled_braces_hint(self):
         for extraction in ("{colors} {context} {last_reply} {", "{colors.name}", "{colors[a]}", "{colors:d}"):
             with self.subTest(extraction=extraction):

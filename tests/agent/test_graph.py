@@ -13,6 +13,8 @@ except ImportError:  # pragma: no cover
 
 from eval.contract import RequestContext, Turn
 from src.agent import rules
+from src.infra.corpus_index import SearchHit
+from src.rag.retriever import Retriever
 
 PRODUCTS = {
     "SAC-1": {"id": "SAC-1", "type": "jacket", "name": "Saco lino azul", "color_name": "azul"},
@@ -166,6 +168,59 @@ class InventedEventTest(unittest.TestCase):
         update = graph.understand_request(state)
         self.assertEqual(update["decision"], "clarify")
         self.assertIn("event", update["missing"])
+
+
+class ScriptedIndex:
+    """A corpus index whose similarities are written per query; the real ``Retriever`` runs on it.
+
+    ``documents`` maps an id to ``(kind, text, product_type)`` and ``similarity`` maps a query to
+    ``{id: score}``; a pair it does not list scores 0.
+    """
+
+    def __init__(self, documents: dict[str, tuple], similarity: dict[str, dict[str, float]]) -> None:
+        self.documents = documents
+        self.similarity = similarity
+
+    def count(self) -> int:
+        return len(self.documents)
+
+    def search(self, query: str, k: int = 5, kind: str | None = None, product_type: str | None = None) -> list:
+        hits = [SearchHit(id=doc_id, kind=doc_kind, text=text, score=self.similarity.get(query, {}).get(doc_id, 0.0))
+                for doc_id, (doc_kind, text, doc_type) in self.documents.items()
+                if kind in (None, doc_kind) and product_type in (None, doc_type)]
+        return sorted(hits, key=lambda hit: -hit.score)[:k]
+
+
+@unittest.skipIf(langgraph is None, "langgraph is not installed")
+class LexicalBackupTest(unittest.TestCase):
+    def test_the_guide_the_lexical_backup_adds_carries_its_similarity_to_the_query(self):
+        """The event phrase's closest guide does not name the cóctel, so the lexical backup adds GUIA-15.
+
+        It enters ``retrieved_contexts`` with its similarity to the turn's query (0.2), not to the
+        event phrase (0.35); ``facet_guides`` keeps the event phrase's guide.
+        """
+        from src.agent.graph import TurnGraph
+
+        query, event = "saco para cóctel o after office", "cóctel o after office"
+        index = ScriptedIndex(
+            {"GUIA-05": ("guide", "Evento de día al aire libre.", None),
+             "GUIA-18": ("guide", "Casual de fin de semana.", None),
+             "GUIA-07": ("guide", "Casamiento de noche.", None),
+             "GUIA-15": ("guide", "Cóctel o after office: saco sport sin estructura.", None),
+             "SAC-1": ("sheet", "Saco sport azul.", "jacket")},
+            {query: {"GUIA-05": 0.6, "GUIA-18": 0.5, "GUIA-07": 0.4, "GUIA-15": 0.2, "SAC-1": 0.3},
+             event: {"GUIA-05": 0.4, "GUIA-15": 0.35}},
+        )
+        graph = TurnGraph(SimpleNamespace(retriever=Retriever(index)))
+        understanding = SimpleNamespace(context=RequestContext(event="other", sizes={"jacket": 50}),
+                                        own_descriptions={}, event_text="cóctel after office",
+                                        wants_shirt=False, wanted={})
+        turn = Turn(turn_id=1, user_input="Es para un cóctel after office, saco talle 50")
+        update = graph.retrieval({"understanding": understanding, "details": {"locked_products": {}}, "turn": turn})
+        self.assertEqual(turn.retrieval_query, query)
+        self.assertEqual(update["details"]["facet_guides"], {"event": "GUIA-15"})
+        self.assertEqual({c.id: c.score for c in turn.retrieved_contexts},
+                         {"GUIA-05": 0.6, "GUIA-18": 0.5, "GUIA-07": 0.4, "GUIA-15": 0.2, "SAC-1": 0.3})
 
 
 if __name__ == "__main__":

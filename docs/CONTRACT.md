@@ -60,7 +60,7 @@ Todo lo que afirma `context` tiene que estar dicho en `messages`: un caso que de
 | `decision` | str | qué hizo el asistente (ver Decisión) |
 | `context` | RequestContext | lo que el asistente entendió hasta este turno, acumulado |
 | `missing` | list[str] | slots que pide, si la decisión es `clarify` |
-| `retrieved_contexts` | list[Context] | lo que recuperó el RAG (fichas y guías) |
+| `retrieved_contexts` | list[Context] | lo que recuperó el RAG (fichas y guías), de mayor a menor `score` |
 | `citations` | list[str] | ids de las fuentes que cita la respuesta |
 | `tool_calls` | list[ToolCall] | herramientas llamadas, con argumentos y resultado |
 | `recommendation` | Recommendation \| null | la recomendación verificable (ver Decisión) |
@@ -92,7 +92,7 @@ Todo lo que afirma `context` tiene que estar dicho en `messages`: un caso que de
 | `id` | str | id de la fuente (p. ej. `GUIA-07`, `SAC-0388`) |
 | `kind` | str | `sheet` (ficha de producto) \| `guide` (guía de estilo) |
 | `text` | str | texto recuperado |
-| `score` | float \| null | similitud, si la expone el retriever |
+| `score` | float \| null | similitud con `retrieval_query`, si la expone el retriever |
 
 ### `ToolCall`
 
@@ -173,7 +173,7 @@ Valen para cualquier trace, sin ground truth:
 5. Todo turno expone `context`.
 6. Cada producto recomendado existe en `data/catalog.json` con ese precio, y ese stock mayor que cero en ese talle. `total` es la suma de los precios.
 7. Cada producto recomendado tiene una llamada `check_stock(sku, size)` en el mismo turno, cuyo resultado coincide con el producto y con la base.
-8. Cada fuente recuperada existe en el corpus con el `kind` correcto, y toda cita está entre las recuperadas.
+8. Cada fuente recuperada existe en el corpus con el `kind` correcto, las que traen `score` van de mayor a menor, y toda cita está entre las recuperadas.
 9. Los tres rankings ordenan el mismo conjunto, sin repetidos.
 10. Las etapas no suman más que `total_duration_ms`, que no supera `measured_duration_ms`.
 
@@ -204,3 +204,4 @@ El stock y el precio salen de la herramienta, no de las fichas. Por eso sus resu
 - `own_garments` usa tipos de prenda (`trousers`), no claves internas (`pant`).
 - Un turno por mensaje es obligatorio; antes el trace podía traer solo el último.
 - `CaseTrace.from_dict` reconstruye `Product`: el trace sobrevive a guardarse y recargarse.
+- `Context.score` es la similitud con `retrieval_query` y `retrieved_contexts` va de mayor a menor `score` (invariante 8). Antes cada fuente traía el score de la consulta que la encontró, y el orden mezclaba números que no se podían comparar.

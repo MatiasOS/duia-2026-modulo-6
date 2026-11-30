@@ -179,6 +179,20 @@ class Conformance(unittest.TestCase):
             tr.turns[-1].citations.append("GUIA-09")
         self.assertEqual(self.breaking("typical_case", mutate), {"sources"})
 
+    def test_sources_out_of_score_order(self):
+        def mutate(tr):
+            tr.turns[-1].retrieved_contexts.reverse()
+        self.assertEqual(self.breaking("typical_case", mutate), {"sources"})
+
+    def test_a_source_without_score_is_left_out_of_the_order(self):
+        """``score`` is optional: an unscored source does not break the order of the rest.
+
+        Ties are a valid order too: the mock's own trace has them and passes.
+        """
+        def mutate(tr):
+            tr.turns[-1].retrieved_contexts[1].score = None
+        self.assertEqual(self.breaking("typical_case", mutate), set())
+
     def test_rankings_over_different_sets(self):
         def mutate(tr):
             tr.turns[-1].rankings.hybrid.pop()

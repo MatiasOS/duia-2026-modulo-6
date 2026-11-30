@@ -71,6 +71,7 @@ class Context:
     """One of ``SOURCE_KINDS``."""
     text: str
     score: Optional[float] = None
+    """Similarity to ``Turn.retrieval_query``, if the retriever exposes it."""
 
 
 @dataclass
@@ -161,6 +162,7 @@ class Turn:
     turn_id: int
     user_input: str
     retrieved_contexts: list[Context] = field(default_factory=list)
+    """Sheets and guides the RAG retrieved, highest ``score`` first."""
     tool_calls: list[ToolCall] = field(default_factory=list)
     response: str = ""
     recommendation: Optional[Recommendation] = None

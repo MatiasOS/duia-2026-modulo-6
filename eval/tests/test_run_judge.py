@@ -15,19 +15,25 @@ from eval.mock_assistant import assistant as mock_assistant
 from eval.run_benchmark import load_cases
 from eval.tests.doubles import FlakyLLM
 
-CONFIG = {"judge_model": "j", "judge_temperature": 0, "agent_model": "a", "version": judge.VERSION}
+CONFIG = {"judge_model": "j", "judge_temperature": 0, "version": judge.VERSION}
 
 
 def judge_reply(_prompt: str) -> str:
     return json.dumps({c: {"verdict": "yes", "reason": "ok"} for c in judge.CRITERIA})
 
 
-def write_traces(results: Path, run_id: str, cases: list[dict]) -> None:
-    """Write ``<results>/<run_id>/traces.json`` with the mock's trace of each case, at repetition 1."""
+def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | None = None) -> None:
+    """Write ``<results>/<run_id>/traces.json`` with the mock's trace of each case, at repetition 1.
+
+    ``meta``, when given, becomes the ``meta`` of every trace.
+    """
     runs = [
         {"case_id": c["id"], "repetition": 1, "trace": harness.run_case(mock_assistant, c).to_dict(), "error": None}
         for c in cases
     ]
+    if meta is not None:
+        for run in runs:
+            run["trace"]["meta"] = meta
     (results / run_id).mkdir(parents=True)
     (results / run_id / "traces.json").write_text(json.dumps(runs), encoding="utf-8")
 
@@ -52,24 +58,45 @@ class ConfigurationTest(unittest.TestCase):
 
     def test_the_judge_and_the_agent_are_configured_apart(self):
         os.environ.update({"JUDGE_MODEL": "openai/gpt-oss-120b", "AGENT_MODEL": "qwen/qwen3.8-27b"})
-        config = run_judge.settings()
-        self.assertEqual((config["judge_model"], config["agent_model"]), ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"))
-        run_judge.check_independence(config)
+        self.assertNotIn("agent_model", run_judge.settings())
+        self.assertEqual(run_judge.configured_agent_model(), "qwen/qwen3.8-27b")
+        run_judge.check_independence("openai/gpt-oss-120b", "qwen/qwen3.8-27b")
 
     def test_the_old_agent_variable_is_still_read(self):
         os.environ["GROQ_MODEL"] = "qwen/other"
-        self.assertEqual(run_judge.settings()["agent_model"], "qwen/other")
+        self.assertEqual(run_judge.configured_agent_model(), "qwen/other")
 
     def test_a_judge_of_the_agents_family_is_refused(self):
         os.environ.update({"JUDGE_MODEL": "openai/gpt-oss-120b", "AGENT_MODEL": "openai/gpt-oss-20b"})
         with self.assertRaises(SystemExit):
-            run_judge.check_independence(run_judge.settings())
+            run_judge.check_independence(run_judge.settings()["judge_model"], run_judge.configured_agent_model())
+
+    def test_check_refuses_a_configured_agent_of_the_judges_family(self):
+        os.environ.update({"JUDGE_MODEL": "openai/gpt-oss-120b", "AGENT_MODEL": "openai/gpt-oss-20b"})
+        groq = mock.Mock()
+        with mock.patch.object(run_judge, "groq_llm", groq), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                run_judge.main(["--check"])
+        groq.assert_not_called()
 
 
 class JudgeRunTest(unittest.TestCase):
     def setUp(self):
         self.results = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.results)
+        env = mock.patch.dict(os.environ, {"AGENT_MODEL": "meta-llama/llama-4-scout-17b"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def judged(self, run_id: str) -> tuple[dict, str]:
+        """The ``judge.json`` and ``judge.md`` that ``main`` wrote for ``run_id``."""
+        folder = self.results / run_id
+        return json.loads((folder / "judge.json").read_text(encoding="utf-8")), (folder / "judge.md").read_text(encoding="utf-8")
+
+    def judge_traces(self, config: dict, meta: dict) -> dict:
+        write_traces(self.results, "r1", load_cases()[:1], meta)
+        with mock.patch.object(run_judge, "RESULTS", self.results):
+            return run_judge.judge_run("r1", judge_reply, config)
 
     def test_every_case_is_judged_and_reported(self):
         cases = load_cases()
@@ -122,6 +149,69 @@ class JudgeRunTest(unittest.TestCase):
         data = json.loads(saved.read_text(encoding="utf-8"))
         self.assertEqual((status, data["judged"]), (1, 3))
         self.assertIn("503 Service Unavailable", data["error"])
+
+    def test_the_report_names_the_traced_model_not_the_environments(self):
+        write_traces(self.results, "r1", load_cases()[:1], {"llm": "groq", "agent_model": "qwen/qwen3.8-27b"})
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        saved, report = self.judged("r1")
+        self.assertEqual(saved["agent"], {"models": ["qwen/qwen3.8-27b"], "llm": ["groq"]})
+        self.assertNotIn("agent_model", saved["config"])
+        self.assertIn("`qwen/qwen3.8-27b`", report)
+        self.assertNotIn("llama", report)
+
+    def test_an_offline_run_names_no_model(self):
+        write_traces(self.results, "r1", load_cases()[:1], {"llm": "offline", "agent_model": "qwen/qwen3.8-27b"})
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        saved, report = self.judged("r1")
+        self.assertEqual(saved["agent"]["models"], [])
+        self.assertIn("agent offline (no LLM wrote the replies)", report)
+        self.assertNotIn("qwen", report)
+
+    def test_traces_without_meta_say_the_model_was_not_recorded(self):
+        write_traces(self.results, "r1", load_cases()[:1])
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        saved, report = self.judged("r1")
+        self.assertEqual(saved["agent"], {"models": [], "llm": []})
+        self.assertIn("agent model not recorded", report)
+
+    def test_offline_traces_do_not_count_for_independence(self):
+        config = {**CONFIG, "judge_model": "qwen/qwen3.8-27b"}
+        result = self.judge_traces(config, {"llm": "offline", "agent_model": "qwen/qwen3.8-27b"})
+        self.assertEqual(result["agent"]["models"], [])
+
+    def test_a_traced_model_of_the_judges_family_is_refused(self):
+        config = {**CONFIG, "judge_model": "qwen/qwen3.8-27b"}
+        with self.assertRaises(SystemExit):
+            self.judge_traces(config, {"llm": "groq", "agent_model": "qwen/qwen3.8-27b"})
+
+    def test_a_mixed_run_names_the_model_and_the_offline_cases(self):
+        cases = load_cases()[:2]
+        write_traces(self.results, "r1", cases)
+        path = self.results / "r1" / "traces.json"
+        runs = json.loads(path.read_text(encoding="utf-8"))
+        runs[0]["trace"]["meta"] = {"llm": "groq", "agent_model": "qwen/qwen3.8-27b"}
+        runs[1]["trace"]["meta"] = {"llm": "offline", "agent_model": "qwen/qwen3.8-27b"}
+        path.write_text(json.dumps(runs), encoding="utf-8")
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        self.assertIn("agent `qwen/qwen3.8-27b` (some cases offline)", self.judged("r1")[1])
+
+    def test_the_older_model_key_is_still_read(self):
+        result = self.judge_traces(CONFIG, {"model": "qwen/old"})
+        self.assertEqual(result["agent"]["models"], ["qwen/old"])
+
+    def test_only_the_judged_repetition_names_the_agent(self):
+        write_traces(self.results, "r1", load_cases()[:1])
+        path = self.results / "r1" / "traces.json"
+        [first] = json.loads(path.read_text(encoding="utf-8"))
+        second = json.loads(json.dumps(first))
+        first["trace"]["meta"] = {"llm": "groq", "agent_model": "qwen/a"}
+        second.update(repetition=2)
+        second["trace"]["meta"] = {"llm": "groq", "agent_model": "qwen/b"}
+        failed = {"case_id": "x", "repetition": 1, "trace": None, "error": "boom"}
+        path.write_text(json.dumps([first, second, failed]), encoding="utf-8")
+        with mock.patch.object(run_judge, "RESULTS", self.results):
+            result = run_judge.judge_run("r1", judge_reply, CONFIG, repetition=1)
+        self.assertEqual(result["agent"]["models"], ["qwen/a"])
 
 
 if __name__ == "__main__":

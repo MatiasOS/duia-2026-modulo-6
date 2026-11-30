@@ -4,10 +4,10 @@
     python -m eval.judge.run_judge --calibrate                  # agreement with calibration.json
     python -m eval.judge.run_judge --run-id delivery            # judge eval/results/delivery/traces.json
 
-The judge model is configured apart from the agent model, both in ``.env``:
-
-    AGENT_MODEL=qwen/qwen3.8-27b          # the assistant (src/rag/config.py)
-    JUDGE_MODEL=openai/gpt-oss-20b        # judge model (default)
+The judge model comes from ``JUDGE_MODEL`` in ``.env`` (default
+``openai/gpt-oss-20b``). The agent model is read from the run's traces, which
+record the model that ran; ``AGENT_MODEL`` is only checked at start-up and by
+``--check``.
 
 The judge must not be the agent's model nor of its family (self-preference,
 rubric.md): the run stops when they share the provider prefix (``openai/``,
@@ -51,9 +51,13 @@ def settings() -> dict:
         "judge_model": os.environ.get("JUDGE_MODEL") or os.environ.get("GROQ_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
         "judge_temperature": float(os.environ.get("JUDGE_TEMPERATURE") or 0),
         "judge_max_tokens": int(os.environ.get("JUDGE_MAX_TOKENS") or os.environ.get("GROQ_JUDGE_MAX_TOKENS") or 4096),
-        "agent_model": os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_AGENT_MODEL,
         "version": judge.VERSION,
     }
+
+
+def configured_agent_model() -> str:
+    """The agent model the environment configures; a run's traces say which one actually ran."""
+    return os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_AGENT_MODEL
 
 
 def family(model: str) -> str:
@@ -61,10 +65,10 @@ def family(model: str) -> str:
     return model.split("/", 1)[0] if "/" in model else model
 
 
-def check_independence(config: dict) -> None:
-    if config["judge_model"] == config["agent_model"] or family(config["judge_model"]) == family(config["agent_model"]):
+def check_independence(judge_model: str, agent_model: str) -> None:
+    if judge_model == agent_model or family(judge_model) == family(agent_model):
         raise SystemExit(
-            f"the judge ({config['judge_model']}) must be of another family than the agent ({config['agent_model']}): "
+            f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): "
             "change JUDGE_MODEL or AGENT_MODEL in .env"
         )
 
@@ -101,13 +105,32 @@ def groq_llm(config: dict, retries: int = 3, wait_seconds: float = 20.0) -> Call
     return llm
 
 
-def models_in_traces(runs: list) -> set:
-    """Agent models recorded in the traces' metadata (``agent_model`` or ``model``)."""
-    models = set()
-    for record in runs:
-        meta = (record.get("trace") or {}).get("meta", {})
-        models.update(m for m in (meta.get("agent_model"), meta.get("model")) if m)
-    return models
+def traced_agent(records: list) -> dict:
+    """What the traces' ``meta`` say about the agent: ``models`` that ran and the ``llm`` modes seen.
+
+    A trace whose ``llm`` is ``offline`` was written by templates, so its
+    configured model is not counted among ``models``. Records without a trace
+    or without ``meta`` contribute nothing.
+    """
+    models, modes = set(), set()
+    for record in records:
+        meta = (record.get("trace") or {}).get("meta") or {}
+        if meta.get("llm"):
+            modes.add(meta["llm"])
+        model = meta.get("agent_model") or meta.get("model")
+        if model and meta.get("llm") != "offline":
+            models.add(model)
+    return {"models": sorted(models), "llm": sorted(modes)}
+
+
+def agent_phrase(agent: dict) -> str:
+    """The report's words for the agent: a model ran, the run was offline, or nothing was recorded."""
+    if agent["models"]:
+        offline = " (some cases offline)" if "offline" in agent["llm"] else ""
+        return "agent " + ", ".join(f"`{m}`" for m in agent["models"]) + offline
+    if "offline" in agent["llm"]:
+        return "agent offline (no LLM wrote the replies)"
+    return "agent model not recorded"
 
 
 def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: int = 1) -> dict:
@@ -120,9 +143,10 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
     asked.
     """
     runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
-    for model in models_in_traces(runs):
-        check_independence({**config, "agent_model": model})
     records = [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
+    agent = traced_agent(records)
+    for model in agent["models"]:
+        check_independence(config["judge_model"], model)
     judged, stopped = [], None
     for record in records:
         trace = CaseTrace.from_dict(record["trace"])
@@ -136,7 +160,7 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
             break
         judged.append({"case_id": trace.case_id, "input": entry, "verdicts": verdicts, "error": error})
     return {
-        "run_id": run_id, "repetition": repetition, "config": config,
+        "run_id": run_id, "repetition": repetition, "config": config, "agent": agent,
         "cases": len(records), "judged": judged, "error": stopped,
     }
 
@@ -146,8 +170,8 @@ def render(result: dict) -> str:
     lines = [
         f"# Juez LLM · corrida `{result['run_id']}`",
         "",
-        f"Modelo juez `{config['judge_model']}` (temperatura {config['judge_temperature']}) · "
-        f"agente `{config['agent_model']}` · prompt y rúbrica v{config['version']}",
+        f"Judge model `{config['judge_model']}` (temperature {config['judge_temperature']}) · "
+        f"{agent_phrase(result['agent'])} · prompt and rubric v{config['version']}",
         "",
     ]
     if result["error"]:
@@ -186,8 +210,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     config = settings()
-    check_independence(config)
+    agent_model = configured_agent_model()
+    check_independence(config["judge_model"], agent_model)
     print(json.dumps(config, indent=2))
+    print(f"configured agent model: {agent_model} (a run's traces name the model that ran)")
     if args.check or not (args.calibrate or args.run_id):
         return 0
 

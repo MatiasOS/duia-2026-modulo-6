@@ -298,7 +298,9 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
 
     Patterns win on what they read exactly (sizes, budget, season, color); the
     model fills what the patterns missed, and wins on the event and on the
-    descriptions of the user's garments, where paraphrase matters most.
+    descriptions of the user's garments, where paraphrase matters most. Own garments keep
+    the order the rules read them in, then the ones only the model read, because the order
+    reaches the retrieval query.
 
     The model tends to copy the jacket size onto "mi pantalón": only a purchase the rules saw
     gets a trousers or shoes size from it. A garment the rules read as a purchase is not owned,
@@ -346,7 +348,7 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
         value = pick(f"sizes.{garment}", by_rules.sizes.get(garment), by_llm.sizes.get(garment))
         if value is not None:
             merged.sizes[garment] = value
-    for garment in set(by_rules.own_garments) | set(by_llm.own_garments):
+    for garment in dict.fromkeys([*by_rules.own_garments, *by_llm.own_garments]):
         value = pick(
             f"own_garments.{garment}", by_rules.own_garments.get(garment), by_llm.own_garments.get(garment),
             prefer_rules=False,

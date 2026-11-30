@@ -11,6 +11,7 @@ ground truth, which ``src/`` never reads.
 """
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -263,12 +264,21 @@ class AssistantTest(unittest.TestCase):
         self.assertNotIn("Lo que ya tenés", turn.response)
 
     def test_a_sold_out_size_offers_the_sizes_in_stock(self):
-        state = self.offline.new_state(None)
-        state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco talle 54, hasta $280.000")
-        self.assertEqual(turn.recommendation.blocked_by, "size")
-        self.assertIn("no hay talle 54; sí hay", turn.response)
-        state, turn = self.offline.run_turn(state, "52")
-        self.assertEqual((turn.decision, turn.context.sizes), ("recommend", {"jacket": 52}))
+        messages = ["Casamiento de noche en verano, saco talle 54, hasta $280.000", "52"]
+        _, (offer, answer) = self.converse(self.offline, {"user_id": None, "messages": messages})
+        self.assertEqual(offer.recommendation.blocked_by, "size")
+        self.assertIn("no hay talle 54; sí hay", offer.response)
+        offered = {(sku, size)
+                   for sku, sizes in re.findall(r"([A-Z]{2,}-\d+) \([^)]*\) en talle ([\w, ]+)", offer.response)
+                   for size in sizes.split(", ")}
+        self.assertTrue(offered)
+        checked = {(call.arguments["sku"], str(call.arguments["size"])): call.result["stock"]
+                   for call in offer.tool_calls}
+        self.assertEqual({pair for pair in checked if pair[1] != "54"}, offered)
+        self.assertTrue(all(checked[pair] > 0 for pair in offered))
+        checks = check_conformance(messages, CaseTrace("sold_out_size", [offer, answer]), self.seed)
+        self.assertEqual({name: c["detail"] for name, c in checks.items() if not c["passed"]}, {})
+        self.assertEqual((answer.decision, answer.context.sizes), ("recommend", {"jacket": 52}))
 
     def test_a_follow_up_that_names_the_wedding_keeps_it(self):
         state = self.offline.new_state(None)
@@ -283,6 +293,7 @@ class AssistantTest(unittest.TestCase):
         state = self.offline.new_state(None)
         state, turn = self.offline.run_turn(state, "Casamiento de noche en verano, saco 50 y camisa M, hasta $150.000")
         self.assertIn("Las más económicas", turn.response)
+        self.assertLessEqual({str(c.arguments["size"]) for c in turn.tool_calls}, {"50", "M"})
         state, turn = self.offline.run_turn(state, "250 mil")
         self.assertEqual((turn.decision, turn.context.budget), ("recommend", 250000))
 

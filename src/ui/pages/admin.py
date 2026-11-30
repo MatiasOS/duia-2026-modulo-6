@@ -68,6 +68,21 @@ def stock_text(stock: dict) -> str:
     return ";".join(f"{size}:{units}" for size, units in stock.items())
 
 
+def bounded(label: str, value: int | float, low: int | float, high: int | float | None = None) -> int | float:
+    """Move ``value`` into ``[low, high]`` (no upper bound when ``high`` is None) and say so.
+
+    A value from ``.env`` or a hand-edited settings file can fall outside a widget's range, and
+    ``st.number_input`` stops the script on it. The limits are the ones ``settings.validate``
+    enforces, so only a value the API would refuse moves, and the warning names it. Ints stay ints
+    and floats stay floats: Streamlit refuses mixed numeric types.
+    """
+    shown = max(low, value) if high is None else min(max(low, value), high)
+    if shown != value:
+        st.warning(f"«{label}»: el valor guardado {value} está fuera del rango que acepta la API; "
+                   f"se muestra {shown}. Guardá para corregirlo.")
+    return shown
+
+
 st.title("🛠️ Administración")
 st.caption(f"Catálogo, guías de estilo, imágenes y configuración del asistente. API: {API_URL}")
 
@@ -233,9 +248,10 @@ with tabs[4]:
         mode_value = st.selectbox("Modo", modes, index=modes.index(llm["mode"]), format_func={
             "auto": "auto: usa el LLM si hay GROQ_API_KEY", "on": "on: exige el LLM", "off": "off: reglas y plantillas"}.get)
         model = st.text_input("Modelo del agente (Groq)", llm["model"])
-        temperature = st.slider("Temperatura", 0.0, 1.5, float(llm["temperature"]), 0.05,
+        temperature = st.slider("Temperatura", 0.0, 2.0, bounded("Temperatura", float(llm["temperature"]), 0.0, 2.0), 0.05,
                                 help="0 = la respuesta más estable; más alto = más variada")
-        max_tokens = st.number_input("Máximo de tokens de salida", 64, 8192, int(llm["max_tokens"]), 64)
+        max_tokens = st.number_input("Máximo de tokens de salida", 64, None,
+                                     bounded("Máximo de tokens de salida", int(llm["max_tokens"]), 64), 64)
         if st.form_submit_button("Guardar"):
             save("llm", {"mode": mode_value, "model": model.strip(), "temperature": temperature,
                          "max_tokens": int(max_tokens)})
@@ -278,8 +294,9 @@ with tabs[4]:
 
     section_header("recommendations")
     with st.form("recommendations"):
-        count = st.number_input("Cantidad de opciones que muestra el chat en cada recomendación", 1, 6,
-                                int(effective["recommendations"]["count"]),
+        count_label = "Cantidad de opciones que muestra el chat en cada recomendación"
+        count = st.number_input(count_label, 1, 6,
+                                bounded(count_label, int(effective["recommendations"]["count"]), 1, 6),
                                 help="La primera es la recomendada; las demás son alternativas verificadas, "
                                      "con un saco distinto cada una mientras haya.")
         if st.form_submit_button("Guardar"):
@@ -289,12 +306,16 @@ with tabs[4]:
     section_header("retrieval")
     rt = effective["retrieval"]
     with st.form("retrieval"):
-        evidence = st.slider("Umbral de evidencia (similitud mínima del evento con su guía)", 0.0, 1.0,
-                             float(rt["evidence_threshold"]), 0.01)
-        facet = st.slider("Umbral por faceta (guías de temporada y combinación)", 0.0, 1.0,
-                          float(rt["facet_threshold"]), 0.01)
-        sheets = st.number_input("Fichas recuperadas por prenda", 1, 50, int(rt["sheets_per_garment"]))
-        guides_k = st.number_input("Guías por consulta", 1, 20, int(rt["guides_per_query"]))
+        evidence_label = "Umbral de evidencia (similitud mínima del evento con su guía)"
+        evidence = st.slider(evidence_label, -1.0, 1.0,
+                             bounded(evidence_label, float(rt["evidence_threshold"]), -1.0, 1.0), 0.01)
+        facet_label = "Umbral por faceta (guías de temporada y combinación)"
+        facet = st.slider(facet_label, -1.0, 1.0,
+                          bounded(facet_label, float(rt["facet_threshold"]), -1.0, 1.0), 0.01)
+        sheets = st.number_input("Fichas recuperadas por prenda", 1, None,
+                                 bounded("Fichas recuperadas por prenda", int(rt["sheets_per_garment"]), 1))
+        guides_k = st.number_input("Guías por consulta", 1, None,
+                                   bounded("Guías por consulta", int(rt["guides_per_query"]), 1))
         if st.form_submit_button("Guardar"):
             save("retrieval", {"evidence_threshold": evidence, "facet_threshold": facet,
                                "sheets_per_garment": int(sheets), "guides_per_query": int(guides_k)})
@@ -310,7 +331,8 @@ with tabs[4]:
                                                   ("weights_new_user", "Cliente nuevo"))):
             with column:
                 st.markdown(f"**{title}**")
-                weights[key] = {w: st.number_input(w, 0.0, 1.0, float(rk[key][w]), 0.01, key=f"{key}-{w}")
+                weights[key] = {w: st.number_input(w, 0.0, None, bounded(w, float(rk[key][w]), 0.0), 0.01,
+                                                          key=f"{key}-{w}")
                                 for w in ("context", "profile", "popularity")}
         order = st.text_input("Orden de negociabilidad (de más a menos negociable)", ", ".join(rk["negotiability"]))
         if st.form_submit_button("Guardar"):

@@ -16,7 +16,7 @@ from eval.run_benchmark import load_cases
 from eval.tests.doubles import FlakyLLM
 from eval.tests.test_code_language import SPANISH, words
 
-CONFIG = {"judge_model": "j", "judge_temperature": 0, "version": judge.VERSION}
+CONFIG = {"judge_model": "openai/gpt-oss-20b", "judge_temperature": 0, "version": judge.VERSION}
 
 
 def judge_reply(_prompt: str) -> str:
@@ -80,6 +80,41 @@ class ConfigurationTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 run_judge.main(["--check"])
         groq.assert_not_called()
+
+    def test_same_family_ids_without_a_prefix_are_refused(self):
+        with self.assertRaises(SystemExit):
+            run_judge.check_independence("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+
+    def test_a_prefixed_and_an_unprefixed_id_of_one_family_are_refused(self):
+        for judge_model, agent_model in [
+            ("meta-llama/llama-4-scout-17b", "llama-3.3-70b-versatile"),
+            ("qwen-qwq-32b", "qwen/qwen3.8-27b"),
+        ]:
+            with self.subTest(judge_model=judge_model), self.assertRaises(SystemExit):
+                run_judge.check_independence(judge_model, agent_model)
+
+    def test_family_ignores_case_and_prefix_spelling(self):
+        with self.assertRaises(SystemExit):
+            run_judge.check_independence("Meta-Llama/Llama-4-Scout-17B", "llama-3.3-70b-versatile")
+
+    def test_a_distill_counts_for_every_family_it_names(self):
+        with self.assertRaises(SystemExit):
+            run_judge.check_independence("deepseek-r1-distill-llama-70b", "llama-3.3-70b-versatile")
+
+    def test_an_unknown_model_is_refused_with_where_to_add_it(self):
+        with self.assertRaises(SystemExit) as agent:
+            run_judge.check_independence("openai/gpt-oss-20b", "mystery-model-9b")
+        self.assertIn("mystery-model-9b", str(agent.exception))
+        self.assertIn("MODEL_FAMILIES", str(agent.exception))
+        with self.assertRaises(SystemExit) as judge:
+            run_judge.check_independence("mystery-judge-1b", "qwen/qwen3.8-27b")
+        self.assertIn("mystery-judge-1b", str(judge.exception))
+
+    def test_the_default_pair_is_accepted(self):
+        self.assertIsNone(run_judge.check_independence("openai/gpt-oss-20b", "qwen/qwen3.8-27b"))
+        groq = mock.Mock()
+        with mock.patch.object(run_judge, "groq_llm", groq), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run_judge.main(["--check"]), 0)
 
 
 class JudgeRunTest(unittest.TestCase):

@@ -1,14 +1,19 @@
 """The catalog and the guides as the admin page edits them.
 
-``data/`` stays the source of truth: the admin writes ``catalog.json`` and
+The admin edits ``data/full/`` (or whatever ``DATA_DIR`` points at). The benchmark seed
+``data/`` is read-only for it (``SEED_DIR``): every save on it is refused with ``CatalogError``,
+while reads and the CSV export keep working.
+
+The data folder stays the source of truth: the admin writes ``catalog.json`` and
 ``guides.json`` there, after validating the result (``src/infra/validate.py``)
-and keeping a copy of the previous files in ``storage/backups/<time>/``. Then the
+and keeping a copy of the previous files in ``storage/backups/<time to the microsecond>/``. Then the
 stock base and the RAG index are rebuilt, as ``python -m src.infra.build`` does.
 If that rebuild fails, the API puts the replaced files back from that copy
 (``Catalog.restore_backup``).
 
 A product's ``image`` is an http(s) URL or ``/images/<file>``, a file uploaded
-from the admin and kept in ``storage/images/`` (served by the API).
+from the admin and kept in ``storage/images/`` (served by the API). The image an upload replaces
+goes to the same backup folder (``images/``), and a rollback puts it back.
 
 CSV format (one product per row, UTF-8, comma separated)::
 
@@ -24,13 +29,15 @@ import base64
 import csv
 import io
 import json
+import os
 import re
 import shutil
 import tempfile
-import time
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from src.infra.config import ROOT
 from src.infra.validate import validate
 
 CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description", "image",
@@ -38,14 +45,56 @@ CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "s
 GROUP_BY_TYPE = {"jacket": "jackets", "shirt": "shirts", "trousers": "trousers", "shoes": "shoes"}
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+SEED_DIR: Path = ROOT / "data"
+"""The benchmark seed, which the admin reads but never writes. Tests patch this name."""
+SEED_REFUSAL = ("data/ is the benchmark seed: the admin only reads it, because it changes by hand together with "
+                "eval/fixtures/cases.json. To edit a catalog, start python run.py without --seed "
+                "(it uses data/full/) or point DATA_DIR at another directory.")
 
 
 class CatalogError(ValueError):
-    """The change would leave data/ invalid; nothing was written. ``errors`` lists why."""
+    """A change the admin refuses: it would leave the data invalid, or the data is the benchmark seed.
+
+    Nothing was written; ``errors`` lists why.
+    """
 
     def __init__(self, errors: list[str]) -> None:
         super().__init__("; ".join(errors))
         self.errors = errors
+
+
+def _new_backup_dir(backups: Path) -> Path:
+    """Create and return a new empty folder in ``backups`` for one save, named by the time to the microsecond.
+
+    If the name is taken (two saves on one clock reading) ``-1``, ``-2``, ... is appended, so no
+    save overwrites the backup of an earlier one.
+    """
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    name, attempt = stamp, 0
+    while True:
+        try:
+            (backups / name).mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            attempt += 1
+            name = f"{stamp}-{attempt}"
+        else:
+            return backups / name
+
+
+def _write_atomically(target: Path, content: bytes) -> None:
+    """Write ``content`` to ``target`` so a reader sees the old file or the new one, never part of one.
+
+    The bytes go to ``<name>.partial`` beside the target and ``os.replace`` swaps it in, as in
+    ``SettingsStore._write`` and ``build_stock_db``. Any failure removes the partial and re-raises;
+    a stale partial from a crash is overwritten.
+    """
+    partial = target.with_name(target.name + ".partial")
+    try:
+        partial.write_bytes(content)
+        os.replace(partial, target)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
 
 
 class Catalog:
@@ -53,8 +102,24 @@ class Catalog:
         self.data_dir = Path(data_dir)
         self.storage_dir = Path(storage_dir)
         self.images_dir = self.storage_dir / "images"
-        self._last_backup: dict[str, Path] = {}
-        """The files the last write replaced: name in ``data/`` -> its copy in ``storage/backups/``."""
+        self._last_backup: dict[Path, Optional[Path]] = {}
+        """The files the last write replaced or created.
+
+        Path -> its copy in ``storage/backups/``, or ``None`` when the write created it.
+        """
+
+    @property
+    def is_seed(self) -> bool:
+        """Whether this catalog's data folder is the benchmark seed itself (not a folder inside it).
+
+        Compared by file identity, so a symlink, a ``..`` or a differently cased spelling on a
+        case-insensitive disk all name the seed.
+        """
+        return self.data_dir.exists() and SEED_DIR.exists() and self.data_dir.samefile(SEED_DIR)
+
+    def _refuse_seed(self) -> None:
+        if self.is_seed:
+            raise CatalogError([SEED_REFUSAL])
 
     def _read(self, name: str) -> dict:
         return json.loads((self.data_dir / name).read_text(encoding="utf-8"))
@@ -89,32 +154,36 @@ class Catalog:
 
     def _write(self, files: dict[str, dict]) -> list[str]:
         """Validate the data with ``files`` replaced, back up the current ones, then write."""
+        self._refuse_seed()
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("catalog.json", "guides.json", "popularity.json", "profiles.json"):
                 shutil.copy(self.data_dir / name, Path(tmp) / name)
-            for name, content in files.items():
-                (Path(tmp) / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
-                                              encoding="utf-8")
+            texts = {name: json.dumps(content, ensure_ascii=False, indent=2) + "\n"
+                     for name, content in files.items()}
+            for name, text in texts.items():
+                (Path(tmp) / name).write_text(text, encoding="utf-8")
             report = validate(Path(tmp))
         if not report.ok:
             raise CatalogError(report.errors)
-        backup = self.storage_dir / "backups" / time.strftime("%Y%m%d-%H%M%S")
-        backup.mkdir(parents=True, exist_ok=True)
-        for name, content in files.items():
+        backup = _new_backup_dir(self.storage_dir / "backups")
+        for name, text in texts.items():
             shutil.copy(self.data_dir / name, backup / name)
-            (self.data_dir / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
-                                              encoding="utf-8")
-        self._last_backup = {name: backup / name for name in files}
+            _write_atomically(self.data_dir / name, text.encode("utf-8"))
+        self._last_backup = {self.data_dir / name: backup / name for name in files}
         return report.warnings
 
     def restore_backup(self) -> None:
-        """Put back in ``data/`` the files this catalog's last write replaced, from their backup copies.
+        """Put back the files this catalog's last write replaced, from their backup copies, atomically.
 
-        Only those files: two saves in the same second share a backup folder. The API calls it
+        Only those files: the ones in ``data/`` and, after ``save_image``, the product images it
+        replaced. A file the write created (a first upload's image) is deleted. The API calls it
         when the storage cannot be rebuilt from a saved change.
         """
-        for name, copy in self._last_backup.items():
-            shutil.copy(copy, self.data_dir / name)
+        for target, copy in self._last_backup.items():
+            if copy is None:
+                target.unlink(missing_ok=True)
+            else:
+                _write_atomically(target, copy.read_bytes())
 
     def export_csv(self) -> str:
         out = io.StringIO()
@@ -129,6 +198,7 @@ class Catalog:
 
     def import_csv(self, text: str, mode: str = "upsert") -> tuple[int, list[str]]:
         """Load products from CSV. ``replace`` swaps the whole catalog; ``upsert`` adds or updates by id."""
+        self._refuse_seed()
         if mode not in ("upsert", "replace"):
             raise CatalogError([f"mode must be upsert or replace, got {mode!r}"])
         rows, errors = parse_csv(text)
@@ -145,7 +215,17 @@ class Catalog:
         return len(rows), notes + self.save_products(products)
 
     def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
-        """Store an uploaded image for ``sku`` and point the product at it. Returns the image path."""
+        """Store an uploaded image for ``sku`` and point the product at it. Returns the image path.
+
+        The catalog never names a file that is not on disk, wherever the process stops. An image
+        under a new name is in place before the catalog points at it, and removed if the catalog
+        refuses it. An image under the current name is written as ``<sku><ext>.partial`` and swapped
+        in after the catalog save. Only once the catalog accepts the upload do the previous
+        ``<sku>.*`` images move into the save's backup folder (``<backup>/images/``), so a refused
+        upload keeps the previous image. A partial left by an interrupted upload is removed by the
+        next one. ``restore_backup`` puts the previous images back and deletes a new one.
+        """
+        self._refuse_seed()
         extension = IMAGE_TYPES.get(content_type)
         if extension is None:
             raise CatalogError([f"image type {content_type!r} not allowed; use {sorted(IMAGE_TYPES)}"])
@@ -163,11 +243,40 @@ class Catalog:
         if not re.fullmatch(r"[A-Z]{3}-\d{3,}", sku):
             raise CatalogError([f"{sku}: invalid id"])
         self.images_dir.mkdir(parents=True, exist_ok=True)
-        for old in self.images_dir.glob(f"{sku}.*"):
-            old.unlink()
-        (self.images_dir / f"{sku}{extension}").write_bytes(data)
+        for stale in self.images_dir.glob(f"{sku}.*.partial"):
+            stale.unlink(missing_ok=True)
+        old_images = [p for p in self.images_dir.glob(f"{sku}.*") if p.suffix in IMAGE_TYPES.values()]
+        image = self.images_dir / f"{sku}{extension}"
+        partial = image.with_name(image.name + ".partial")
+        same_name = image in old_images
         product["image"] = f"/images/{sku}{extension}"
-        self.upsert_product(product)
+        try:
+            partial.write_bytes(data)
+            if not same_name:
+                os.replace(partial, image)
+            self.upsert_product(product)
+        except BaseException:
+            partial.unlink(missing_ok=True)
+            if not same_name:
+                image.unlink(missing_ok=True)
+            raise
+        try:
+            if not same_name:
+                self._last_backup[image] = None
+            retired = self._last_backup[self.data_dir / "catalog.json"].parent / "images"
+            retired.mkdir(exist_ok=True)
+            for old in old_images:
+                if old == image:
+                    shutil.copy2(old, retired / old.name)
+                else:
+                    shutil.move(old, retired / old.name)
+                self._last_backup[old] = retired / old.name
+            if same_name:
+                os.replace(partial, image)
+        except BaseException:
+            self.restore_backup()
+            partial.unlink(missing_ok=True)
+            raise
         return product["image"]
 
 

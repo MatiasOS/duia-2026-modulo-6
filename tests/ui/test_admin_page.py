@@ -61,6 +61,7 @@ class FakeAdminApi:
         self.failures: dict[tuple[str, str], int | Exception] = {}
         self.password_changes_at: tuple[str, str] | None = None
         self.sent: list[tuple[str, str, Any]] = []
+        self.data_is_seed = False
 
     def request(self, method, url, headers=None, timeout=None, **kwargs) -> requests.Response:
         path = urlsplit(url).path
@@ -76,7 +77,8 @@ class FakeAdminApi:
             raise failure
         if (method, path) == ("GET", "/admin/settings"):
             return response(200, {"effective": self.effective, "defaults": admin_settings.defaults(),
-                                  "changed": [], "running": RUNNING, "env_mode": None})
+                                  "changed": [], "running": RUNNING, "env_mode": None,
+                                  "data_is_seed": self.data_is_seed})
         if (method, path) == ("GET", "/admin/catalog"):
             return response(200, {"products": self.products, "guides": GUIDES})
         if (method, path) == ("GET", "/admin/catalog/export"):
@@ -137,6 +139,23 @@ class AdminPageTest(unittest.TestCase):
         sheets = next(n for n in at.number_input if n.label == "Fichas recuperadas por prenda")
         self.assertEqual((sheets.value, sheets.max), (500, None))
         self.assertEqual(at.number_input(key="weights_new_user-context").value, 5.0)
+
+    def test_the_page_warns_above_the_tabs_when_the_api_runs_on_the_seed(self):
+        self.api.data_is_seed = True
+        at = self.open_page()
+        self.assertFalse(at.exception)
+        children = list(at.main.children.values())
+        seed = next(i for i, node in enumerate(children) if node.type == "warning" and "seed del benchmark" in node.value)
+        tabs = next(i for i, node in enumerate(children) if node.type == "tab_container")
+        self.assertLess(seed, tabs)
+        self.assertIn("DATA_DIR", children[seed].value)
+        for scope in ("catálogo", "imágenes", "guías", "la configuración y las reglas sí se guardan"):
+            self.assertIn(scope, children[seed].value)
+        self.assertNotIn("cada guardado", children[seed].value)
+        self.assertTrue(rules_tab_drawn(at))
+
+    def test_no_seed_warning_on_other_data(self):
+        self.assertNotIn("seed del benchmark", warnings(self.open_page()))
 
     def test_a_large_max_tokens_can_be_corrected_from_the_page(self):
         self.api.effective["llm"]["max_tokens"] = 16384

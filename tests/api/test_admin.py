@@ -214,6 +214,55 @@ class AdminCatalogSaveTest(unittest.TestCase):
         jacket.update(changes)
         return jacket
 
+    def test_settings_say_whether_the_api_runs_on_the_seed(self):
+        self.assertIs(self.client.get("/admin/settings").json()["data_is_seed"], False)
+        with mock.patch("src.admin.catalog.SEED_DIR", self.data):
+            self.assertIs(self.client.get("/admin/settings").json()["data_is_seed"], True)
+
+    def test_every_admin_save_on_the_seed_answers_400_naming_it_and_data_is_kept(self):
+        before = {p.name: p.read_bytes() for p in self.data.glob("*.json")}
+        products, guides = self.products(), self.client.get("/admin/catalog").json()["guides"]
+        with_url = [dict(products[0], image="https://example.com/saco.jpg")] + products[1:]
+        png = base64.b64encode(b"png").decode()
+        saves = {
+            "products": ("PUT", "/admin/catalog/products", {"products": products}),
+            "image url": ("PUT", "/admin/catalog/products", {"products": with_url}),
+            "guides": ("PUT", "/admin/catalog/guides", {"guides": guides}),
+            "csv": ("POST", "/admin/catalog/import",
+                    {"csv": self.client.get("/admin/catalog/export").text, "mode": "replace"}),
+            "image": ("POST", "/admin/catalog/products/SAC-0388/image",
+                      {"content_type": "image/png", "data_base64": png}),
+        }
+        with mock.patch("src.admin.catalog.SEED_DIR", self.data):
+            for name, (method, path, body) in saves.items():
+                with self.subTest(save=name):
+                    response = self.client.request(method, path, json=body)
+                    self.assertEqual(response.status_code, 400)
+                    self.assertTrue(any("seed" in e for e in self.errors(response)), self.errors(response))
+            self.assertEqual(self.client.get("/admin/catalog/export").status_code, 200)
+            self.assertEqual(len(self.products()), 17)
+        self.assertEqual({p.name: p.read_bytes() for p in self.data.glob("*.json")}, before)
+        self.assertEqual(list((self.assistant.settings.storage_dir / "images").glob("SAC-0388.*")), [])
+
+    def test_an_upload_whose_rebuild_fails_keeps_the_previous_image(self):
+        images = self.assistant.settings.storage_dir / "images"
+        upload = "/admin/catalog/products/SAC-0388/image"
+        first = {"content_type": "image/png", "data_base64": base64.b64encode(b"first").decode()}
+        self.assertEqual(self.client.post(upload, json=first).status_code, 200)
+        real_reload, failures = self.assistant.reload, [RuntimeError("the index could not be rebuilt")]
+
+        def reload_failing_once(**kwargs):
+            if failures:
+                raise failures.pop()
+            return real_reload(**kwargs)
+
+        second = {"content_type": "image/jpeg", "data_base64": base64.b64encode(b"second").decode()}
+        with mock.patch.object(self.assistant, "reload", side_effect=reload_failing_once):
+            self.assertEqual(self.client.post(upload, json=second).status_code, 400)
+        self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+        self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+        self.assertEqual(next(p["image"] for p in self.products() if p["id"] == "SAC-0388"), "/images/SAC-0388.png")
+
     def test_a_catalog_that_breaks_the_stock_base_is_refused_and_data_is_kept(self):
         before = (self.data / "catalog.json").read_bytes()
         products = self.products()

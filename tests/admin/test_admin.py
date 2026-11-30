@@ -1,5 +1,6 @@
 """The admin backend: settings with code defaults, and catalog edits that keep data/ valid."""
 import base64
+import contextlib
 import json
 import os
 import shutil
@@ -7,12 +8,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
 from eval.contract import RequestContext
 from src.admin import settings as admin_settings
-from src.admin.catalog import Catalog, CatalogError, parse_stock
+from src.admin.catalog import SEED_REFUSAL, Catalog, CatalogError, parse_stock
 from src.admin.settings import SettingsError, SettingsStore
 from src.agent import ranking, replies, rules
 from src.infra.config import ROOT
@@ -278,15 +280,152 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(rules.read("un saco bordeaux").color, "bordó")
 
 
+REAL_WRITE_BYTES = Path.write_bytes
+
+
+def cut_mid_write(path: Path, data: bytes) -> int:
+    """``Path.write_bytes`` as a full disk runs it: half the data lands, then ``OSError``."""
+    REAL_WRITE_BYTES(path, data[: len(data) // 2])
+    raise OSError(28, "No space left on device")
+
+
+def write_failures() -> dict:
+    """The two ways writing a file in data/ can fail: midway through the data, or while swapping it in."""
+    return {"writing": mock.patch.object(Path, "write_bytes", cut_mid_write),
+            "swapping": mock.patch("src.admin.catalog.os.replace", side_effect=OSError(28, "No space left on device"))}
+
+
+UPLOAD_STOPPED_AT = """
+import os
+import sys
+from pathlib import Path
+from unittest import mock
+
+from src.admin import catalog
+
+data, storage, stop_at = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+swaps = []
+real_replace = os.replace
+
+
+def replace_or_stop(src, dst):
+    if len(swaps) == stop_at:
+        os._exit(3)
+    swaps.append(dst)
+    return real_replace(src, dst)
+
+
+with mock.patch.object(catalog.os, "replace", replace_or_stop):
+    catalog.Catalog(data, storage).save_image("SAC-0388", "image/jpeg", "c2Vjb25k")
+"""
+"""A process that uploads a jpeg for SAC-0388 and dies (exit 3) before its file swap number ``stop_at``."""
+
+
+@contextlib.contextmanager
+def frozen_clock():
+    """Every backup made inside reads the same time, as two saves within one clock tick do."""
+    with mock.patch("src.admin.catalog.datetime") as clock:
+        clock.now.return_value = datetime(2026, 11, 30, 12, 0, 0)
+        yield
+
+
 class CatalogTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.data = Path(self._tmp.name) / "data"
         shutil.copytree(ROOT / "data", self.data)
-        self.catalog = Catalog(self.data, Path(self._tmp.name) / "storage")
+        self.storage = Path(self._tmp.name) / "storage"
+        self.catalog = Catalog(self.data, self.storage)
 
     def tearDown(self):
         self._tmp.cleanup()
+
+    def on_the_seed(self):
+        """Make this test's copy of data/ the protected seed folder."""
+        return mock.patch("src.admin.catalog.SEED_DIR", self.data)
+
+    def test_a_save_that_fails_leaves_the_previous_file_and_no_partial(self):
+        before = (self.data / "catalog.json").read_bytes()
+        for step, failure in write_failures().items():
+            with self.subTest(step=step):
+                with failure, self.assertRaises(OSError):
+                    self.catalog.upsert_product(self.new_jacket())
+                self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+                self.assertEqual(list(self.data.glob("*.partial")), [])
+
+    def test_a_restore_that_fails_leaves_the_saved_file_and_no_partial(self):
+        self.catalog.upsert_product(self.new_jacket())
+        saved = (self.data / "catalog.json").read_bytes()
+        for step, failure in write_failures().items():
+            with self.subTest(step=step):
+                with failure, self.assertRaises(OSError):
+                    self.catalog.restore_backup()
+                self.assertEqual((self.data / "catalog.json").read_bytes(), saved)
+                self.assertEqual(list(self.data.glob("*.partial")), [])
+
+    def test_a_partial_left_by_a_crash_is_replaced_by_the_next_save(self):
+        (self.data / "catalog.json.partial").write_text('{"jackets": [', encoding="utf-8")
+        self.catalog.upsert_product(self.new_jacket())
+        self.assertIn("SAC-0999", [p["id"] for p in self.catalog.products()])
+        self.assertEqual(list(self.data.glob("*.partial")), [])
+
+    def test_every_save_on_the_seed_is_refused_naming_it_and_nothing_is_written(self):
+        before = {p.name: p.read_bytes() for p in self.data.glob("*.json")}
+        saves = {
+            "products": lambda: self.catalog.save_products(self.catalog.products()),
+            "guides": lambda: self.catalog.save_guides(self.catalog.guides()),
+            "upsert": lambda: self.catalog.upsert_product(self.new_jacket()),
+            "delete": lambda: self.catalog.delete_product("SAC-0388"),
+            "csv": lambda: self.catalog.import_csv(self.catalog.export_csv(), mode="replace"),
+            "image": lambda: self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"png").decode()),
+        }
+        with self.on_the_seed():
+            for name, save in saves.items():
+                with self.subTest(save=name):
+                    with self.assertRaises(CatalogError) as raised:
+                        save()
+                    message = "; ".join(raised.exception.errors)
+                    for term in ("seed", "--seed", "DATA_DIR"):
+                        self.assertIn(term, message)
+        self.assertEqual({p.name: p.read_bytes() for p in self.data.glob("*.json")}, before)
+        self.assertFalse((self.storage / "images").exists())
+        self.assertFalse((self.storage / "backups").exists())
+
+    def test_reads_and_the_export_keep_working_on_the_seed(self):
+        with self.on_the_seed():
+            self.assertEqual(len(self.catalog.products()), 17)
+            self.assertEqual(len(self.catalog.guides()), 8)
+            self.assertEqual(len(self.catalog.export_csv().splitlines()), 18)
+
+    def test_only_the_seed_folder_itself_is_the_seed(self):
+        with self.on_the_seed():
+            self.assertTrue(Catalog(self.data, self.storage).is_seed)
+            self.assertTrue(Catalog(self.data / "full" / "..", self.storage).is_seed)
+            self.assertFalse(Catalog(self.data / "full", self.storage).is_seed)
+            self.assertFalse(Catalog(self.data.parent / "other", self.storage).is_seed)
+
+    def test_a_differently_cased_spelling_of_the_seed_counts_as_the_seed(self):
+        if not Path(str(self.data).upper()).exists():
+            self.skipTest("the temporary filesystem is case-sensitive")
+        with self.on_the_seed():
+            self.assertTrue(Catalog(Path(str(self.data).upper()), self.storage).is_seed)
+
+    def test_a_malformed_csv_on_the_seed_gets_the_seed_refusal(self):
+        with self.on_the_seed(), self.assertRaises(CatalogError) as raised:
+            self.catalog.import_csv("not,a,catalog\n1,2", mode="replace")
+        self.assertEqual(raised.exception.errors, [SEED_REFUSAL])
+
+    def test_a_catalog_inside_the_seed_folder_saves_as_before(self):
+        full = Catalog(self.data / "full", self.storage)
+        guide = {"id": "GUIA-99", "text": "Gala: smoking negro."}
+        with self.on_the_seed():
+            full.save_guides(full.guides() + [guide])
+        self.assertIn(guide, full.guides())
+
+    def test_the_repository_data_folder_is_the_seed(self):
+        """Read only: nothing here saves, so the real data/ is never at risk."""
+        self.assertTrue(Catalog(ROOT / "data", self.storage).is_seed)
+        self.assertFalse(Catalog(ROOT / "data" / "full", self.storage).is_seed)
 
     def new_jacket(self, **changes):
         jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",
@@ -308,15 +447,34 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual((self.data / "catalog.json").read_bytes(), before)
 
     def test_restore_backup_leaves_files_the_last_save_did_not_replace(self):
-        """Two saves in the same second share a backup folder; undoing the second keeps the first."""
+        """Two saves on one clock reading; undoing the second puts back only the file it replaced."""
         guides = (self.data / "guides.json").read_bytes()
-        with mock.patch("src.admin.catalog.time.strftime", return_value="20261128-120000"):
+        with frozen_clock():
             self.catalog.upsert_product(self.new_jacket())
             saved = (self.data / "catalog.json").read_bytes()
             self.catalog.save_guides(self.catalog.guides() + [{"id": "GUIA-20", "text": "Gala: smoking negro."}])
         self.catalog.restore_backup()
         self.assertEqual((self.data / "catalog.json").read_bytes(), saved)
         self.assertEqual((self.data / "guides.json").read_bytes(), guides)
+
+    def test_two_saves_leave_two_backup_folders_the_first_with_the_original(self):
+        original = (self.data / "guides.json").read_bytes()
+        guides = self.catalog.guides()
+        self.catalog.save_guides(guides[:-1])
+        self.catalog.save_guides(guides[:-2])
+        backups = sorted((self.storage / "backups").iterdir())
+        self.assertEqual(len(backups), 2)
+        self.assertEqual((backups[0] / "guides.json").read_bytes(), original)
+
+    def test_two_saves_on_one_clock_reading_still_get_two_backup_folders(self):
+        original = (self.data / "guides.json").read_bytes()
+        guides = self.catalog.guides()
+        with frozen_clock():
+            self.catalog.save_guides(guides[:-1])
+            between = (self.data / "guides.json").read_bytes()
+            self.catalog.save_guides(guides[:-2])
+        backups = sorted((self.storage / "backups").iterdir())
+        self.assertEqual([(b / "guides.json").read_bytes() for b in backups], [original, between])
 
     def test_an_invalid_change_writes_nothing(self):
         before = (self.data / "catalog.json").read_text(encoding="utf-8")
@@ -351,6 +509,124 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue((Path(self._tmp.name) / "storage" / "images" / "SAC-0388.png").is_file())
         with self.assertRaises(CatalogError):
             self.catalog.save_image("SAC-0388", "application/pdf", "AAAA")
+
+    def image_of(self, sku: str) -> str | None:
+        return next(p.get("image") for p in self.catalog.products() if p["id"] == sku)
+
+    def break_catalog_on_disk(self):
+        """A hand-edited catalog.json the validator refuses, so the next save fails after the checks."""
+        raw = json.loads((self.data / "catalog.json").read_text(encoding="utf-8"))
+        raw["shirts"][0]["price"] = 0
+        (self.data / "catalog.json").write_text(json.dumps(raw), encoding="utf-8")
+
+    def test_a_refused_upload_keeps_the_previous_image_and_the_catalog_pointing_at_it(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        self.break_catalog_on_disk()
+        for content_type in ("image/jpeg", "image/png"):
+            with self.subTest(content_type=content_type):
+                with self.assertRaises(CatalogError):
+                    self.catalog.save_image("SAC-0388", content_type, base64.b64encode(b"second").decode())
+                self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+
+    def test_an_accepted_upload_replaces_the_previous_image(self):
+        images = self.storage / "images"
+        for second, kept in (("image/jpeg", "SAC-0388.jpg"), ("image/png", "SAC-0388.png")):
+            with self.subTest(second=second):
+                self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+                self.catalog.save_image("SAC-0388", second, base64.b64encode(b"second").decode())
+                self.assertEqual(sorted(p.name for p in images.iterdir()), [kept])
+                self.assertEqual((images / kept).read_bytes(), b"second")
+                self.assertEqual(self.image_of("SAC-0388"), f"/images/{kept}")
+
+    def test_restore_backup_after_an_upload_puts_the_previous_image_back(self):
+        """What the API does when the rebuild after an upload fails."""
+        images = self.storage / "images"
+        for second in ("image/jpeg", "image/png"):
+            with self.subTest(second=second):
+                self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+                self.catalog.save_image("SAC-0388", second, base64.b64encode(b"second").decode())
+                self.catalog.restore_backup()
+                self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+        with self.subTest(second="first upload"):
+            self.catalog.save_image("SAC-0417", "image/png", base64.b64encode(b"only").decode())
+            self.catalog.restore_backup()
+            self.assertEqual(list(images.glob("SAC-0417.*")), [])
+            self.assertIsNone(self.image_of("SAC-0417"))
+
+    def test_a_failed_image_swap_rolls_back_the_catalog_and_the_previous_image(self):
+        """Retiring the old image into the backup fails after the catalog save, under a new name and under the same one."""
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        for content_type, failure in (
+            ("image/jpeg", mock.patch("src.admin.catalog.shutil.move", side_effect=OSError("disk full"))),
+            ("image/png", mock.patch("src.admin.catalog.shutil.copy2", side_effect=OSError("disk full"))),
+        ):
+            with self.subTest(content_type=content_type):
+                with failure, self.assertRaises(OSError):
+                    self.catalog.save_image("SAC-0388", content_type, base64.b64encode(b"second").decode())
+                self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+
+    def test_a_same_name_upload_never_leaves_the_image_missing(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        real_replace = os.replace
+        seen = []
+
+        def recording(src, dst):
+            if str(src).endswith(".partial") and Path(src).parent == images:
+                seen.append((images / "SAC-0388.png").exists())
+            return real_replace(src, dst)
+
+        with mock.patch("src.admin.catalog.os.replace", recording):
+            self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"second").decode())
+        self.assertEqual(seen, [True])
+        self.assertEqual((images / "SAC-0388.png").read_bytes(), b"second")
+
+    def test_an_upload_stopped_at_any_step_leaves_the_catalog_image_on_disk(self):
+        """The process can die between any two file swaps; the image the catalog names exists after each."""
+        finished = False
+        for stop_at in range(10):
+            with self.subTest(stop_at=stop_at):
+                folder = Path(self._tmp.name) / f"stopped-{stop_at}"
+                shutil.copytree(self.data, folder / "data")
+                catalog = Catalog(folder / "data", folder / "storage")
+                catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+                done = subprocess.run(
+                    [sys.executable, "-c", UPLOAD_STOPPED_AT, str(folder / "data"), str(folder / "storage"),
+                     str(stop_at)], cwd=ROOT, capture_output=True, text=True)
+                self.assertIn(done.returncode, (0, 3), done.stderr)
+                image = next(p.get("image") for p in catalog.products() if p["id"] == "SAC-0388")
+                self.assertTrue((folder / "storage" / image.removeprefix("/")).is_file(), image)
+                finished = done.returncode == 0
+            if finished:
+                break
+        self.assertTrue(finished)
+
+    def test_the_next_upload_removes_a_partial_an_interrupted_one_left(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        (images / "SAC-0388.jpg.partial").write_bytes(b"half")
+        self.catalog.save_image("SAC-0388", "image/webp", base64.b64encode(b"second").decode())
+        self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.webp"])
+
+    def test_an_image_write_that_fails_leaves_the_previous_image_and_no_partial(self):
+        images = self.storage / "images"
+        self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
+        for content_type in ("image/jpeg", "image/png"):
+            for step, failure in write_failures().items():
+                with self.subTest(content_type=content_type, step=step):
+                    with failure, self.assertRaises(OSError):
+                        self.catalog.save_image("SAC-0388", content_type, base64.b64encode(b"second").decode())
+                    self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                    self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                    self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
 
     def test_an_image_that_is_not_valid_base64_is_refused_and_nothing_written(self):
         images = Path(self._tmp.name) / "storage" / "images"

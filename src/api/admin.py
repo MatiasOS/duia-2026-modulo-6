@@ -10,6 +10,7 @@ A settings change the assistant cannot run with (the LLM mode ``on`` without
 running assistant stay as they were. So is a catalog change the storage cannot be
 rebuilt from: ``data/`` gets back the files it replaced, the storage is rebuilt
 from them, and the 400 names the error.
+Every catalog save on the benchmark seed ``data/`` answers 400 as well: the admin only reads it.
 """
 from __future__ import annotations
 
@@ -148,7 +149,7 @@ def build_router(get_assistant: Callable[[], Any]) -> APIRouter:
         assistant = get_assistant()
         return {"effective": assistant.admin.effective(), "defaults": defaults(),
                 "changed": assistant.admin.changed_sections(), "running": assistant.describe(),
-                "env_mode": os.environ.get("AGENT_LLM")}
+                "env_mode": os.environ.get("AGENT_LLM"), "data_is_seed": catalog().is_seed}
 
     @router.put("/settings/{section}")
     def save_settings(section: str, values: dict) -> dict:

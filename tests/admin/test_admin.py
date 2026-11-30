@@ -30,9 +30,21 @@ class SettingsTest(unittest.TestCase):
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
 
+    def other_temperature(self) -> float:
+        """A temperature that differs from the code's default, whatever GROQ_TEMPERATURE is set to."""
+        default = admin_settings.defaults()["llm"]["temperature"]
+        return 1.1 if default != 1.1 else 1.2
+
     def test_saving_the_llm_form_keeps_only_the_values_that_differ_from_the_code(self):
-        self.store.update("llm", {**self.store.effective()["llm"], "temperature": 0.4})
-        self.assertEqual(self.store.overrides(), {"llm": {"temperature": 0.4}})
+        temperature = self.other_temperature()
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": temperature})
+        self.assertEqual(self.store.overrides(), {"llm": {"temperature": temperature}})
+
+    def test_saving_the_default_temperature_again_drops_the_override(self):
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": self.other_temperature()})
+        default = admin_settings.defaults()["llm"]["temperature"]
+        self.store.update("llm", {**self.store.effective()["llm"], "temperature": default})
+        self.assertEqual(self.store.overrides(), {"llm": {}})
 
     def test_a_model_left_at_the_default_follows_a_later_agent_model(self):
         """A fresh interpreter with another AGENT_MODEL (an exported variable beats .env) runs that model."""
@@ -245,7 +257,7 @@ class SettingsTest(unittest.TestCase):
     def test_only_values_that_differ_from_the_code_count_as_altered(self):
         """A section saved untouched is still listed as saved, but it does not alter a run."""
         self.store.update("replies", admin_settings.defaults()["replies"])
-        self.store.update("llm", {"temperature": 0.4})
+        self.store.update("llm", {"temperature": self.other_temperature()})
         self.assertEqual(admin_settings.altered_sections(self.store.effective()), ["llm"])
         self.assertEqual(self.store.changed_sections(), ["llm", "replies"])
 

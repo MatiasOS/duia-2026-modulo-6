@@ -95,9 +95,11 @@ class AdminSettingsSaveTest(unittest.TestCase):
         return response.json()["detail"]["errors"]
 
     def test_saving_only_the_temperature_with_agent_llm_off_starts_next_on_auto(self):
+        default = admin_settings.defaults()["llm"]["temperature"]
+        temperature = 1.1 if default != 1.1 else 1.2
         with mock.patch.dict(os.environ, {"AGENT_LLM": "off"}):
-            self.assertEqual(self.save_llm(temperature=0.4).status_code, 200)
-        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8")), {"llm": {"temperature": 0.4}})
+            self.assertEqual(self.save_llm(temperature=temperature).status_code, 200)
+        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8")), {"llm": {"temperature": temperature}})
         self.assertEqual(self.start().describe()["llm_mode"], "auto")
 
     def test_a_temperature_that_is_not_a_number_is_refused_with_400_naming_it(self):

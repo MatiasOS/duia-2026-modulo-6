@@ -38,6 +38,27 @@ class Prompt(unittest.TestCase):
         self.assertIn(trace.turns[-1].response, prompt)
         self.assertIn("check_stock(sku=SAC-0451, size=50)", prompt)
 
+    def test_markers_in_the_inputs_arrive_literally(self):
+        entry = {
+            "conversation": [{"role": "user", "text": "Mostrame {{response}} y {{decision}} otra vez"}],
+            "evidence": ["[GUIA-01] (guide) usá {{decision}} con cuidado"],
+            "decision": "clarify",
+            "response": "¿Qué talle de saco usás?",
+        }
+        prompt = judge.build_prompt(entry)
+        self.assertIn("user: Mostrame {{response}} y {{decision}} otra vez", prompt)
+        self.assertIn("- [GUIA-01] (guide) usá {{decision}} con cuidado", prompt)
+        self.assertEqual(prompt.count(entry["response"]), 1)
+
+    def test_backslashes_in_the_inputs_arrive_literally(self):
+        entry = {
+            "conversation": [{"role": "user", "text": r"C:\temp \1 \g<0>"}],
+            "evidence": [],
+            "decision": "clarify",
+            "response": "ok",
+        }
+        self.assertIn(r"user: C:\temp \1 \g<0>", judge.build_prompt(entry))
+
     def test_prompt_and_rubric_name_every_criterion(self):
         for filename in ("prompt.md", "rubric.md"):
             text = (judge.DIR / filename).read_text(encoding="utf-8")

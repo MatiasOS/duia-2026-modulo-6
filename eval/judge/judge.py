@@ -67,17 +67,25 @@ def judge_input(trace: CaseTrace) -> dict:
     }
 
 
+MARKER = re.compile(r"\{\{(\w+)\}\}")
+"""A ``{{name}}`` placeholder in prompt.md."""
+
+
 def build_prompt(entry: dict) -> str:
+    """Fill prompt.md's markers in a single pass over the template.
+
+    Inserted text is never scanned again, so a message or an evidence text that
+    contains a marker reaches the judge as written. A marker with no field stays
+    as it is.
+    """
     fields = {
-        "{{conversation}}": "\n".join(f"{m['role']}: {m['text']}" for m in entry["conversation"]),
-        "{{evidence}}": "\n".join(f"- {e}" for e in entry["evidence"]) or "(none)",
-        "{{decision}}": entry["decision"],
-        "{{response}}": entry["response"],
+        "conversation": "\n".join(f"{m['role']}: {m['text']}" for m in entry["conversation"]),
+        "evidence": "\n".join(f"- {e}" for e in entry["evidence"]) or "(none)",
+        "decision": entry["decision"],
+        "response": entry["response"],
     }
-    prompt = (DIR / "prompt.md").read_text(encoding="utf-8")
-    for marker, value in fields.items():
-        prompt = prompt.replace(marker, value)
-    return prompt
+    template = (DIR / "prompt.md").read_text(encoding="utf-8")
+    return MARKER.sub(lambda marker: fields.get(marker.group(1), marker.group(0)), template)
 
 
 def parse(output: str) -> dict:

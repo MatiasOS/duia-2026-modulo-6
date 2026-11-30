@@ -2,7 +2,8 @@
 message the person typed stays on screen to resend.
 
 The page runs in memory with Streamlit's ``AppTest``. ``requests.request`` is replaced by
-``FakeApi``, which answers like the real API (``src/api/server.py``) and fails on purpose.
+``FakeApi``, which answers like the real API (``src/api/server.py``), refuses a message sent
+after a different number of turns than it holds, and fails on purpose.
 """
 import json
 import threading
@@ -25,10 +26,12 @@ MESSAGE = "Casamiento a la noche, talle 50"
 SCENARIO = {"id": "demo", "title": "Demo", "user_id": None, "messages": ["uno", "dos", "tres"]}
 SAVE_THEN_TIME_OUT = "save-then-time-out"
 """A ``message_failures`` entry: the API saves the turn, but the page stops waiting first."""
+DELETE_THEN_409 = "delete-then-409"
+"""A ``message_failures`` entry: the conversation is deleted while its turn runs, and the API answers 409."""
 ERROR_BODIES = {
     500: b"Internal Server Error",
     404: {"detail": "unknown session 's1'"},
-    409: {"detail": "the conversation advanced in another tab; reload it"},
+    409: {"detail": "the conversation was deleted or changed elsewhere while this turn ran; the turn was not saved"},
     422: {"detail": [{"type": "missing", "loc": ["body", "message"], "msg": "Field required"}]},
 }
 """What the API answers for each status: FastAPI's own 500 is plain text, the rest JSON."""
@@ -60,13 +63,16 @@ class FakeApi:
 
     ``message_failures`` is consumed one entry per message received: ``None`` answers normally,
     a status answers with ``ERROR_BODIES[status]``, an exception is raised and
-    ``SAVE_THEN_TIME_OUT`` saves the turn and then raises ``requests.ReadTimeout``.
+    ``SAVE_THEN_TIME_OUT`` saves the turn and then raises ``requests.ReadTimeout``,
+    ``DELETE_THEN_409`` deletes the conversation and answers 409. A message whose ``expected_turns``
+    differs from the turns saved is refused with 409 and saved nowhere, like the real API.
     ``health`` is what ``GET /health`` answers.
     """
 
     def __init__(self):
         self.saved: dict[str, list[dict]] = {}
         self.posted: list[str] = []
+        self.bodies: list[dict] = []
         self.message_failures: list = []
         self.fail_new_session = False
         self.fail_history = False
@@ -96,7 +102,7 @@ class FakeApi:
         if method == "GET" and len(parts) == 2:
             return self.history(parts[1])
         if method == "POST" and len(parts) == 3 and parts[2] == "messages":
-            return self.message(parts[1], body["message"])
+            return self.message(parts[1], body)
         raise AssertionError(f"unexpected request {method} {path}")
 
     def new_session(self, user_id) -> requests.Response:
@@ -109,17 +115,28 @@ class FakeApi:
     def history(self, session_id: str) -> requests.Response:
         if self.fail_history:
             raise requests.ConnectionError("connection refused")
+        if session_id not in self.saved:
+            return response(404, {"detail": f"unknown session {session_id!r}"})
         return response(200, {"session_id": session_id, "user_id": None, "context": {},
                               "own_descriptions": {}, "turns": self.saved[session_id]})
 
-    def message(self, session_id: str, message: str) -> requests.Response:
-        self.posted.append(message)
+    def message(self, session_id: str, body: dict) -> requests.Response:
+        self.bodies.append(body)
+        self.posted.append(body["message"])
         failure = self.message_failures.pop(0) if self.message_failures else None
+        if failure == DELETE_THEN_409:
+            del self.saved[session_id]
+            return response(409, ERROR_BODIES[409])
         if isinstance(failure, int):
             return response(failure, ERROR_BODIES[failure])
         if isinstance(failure, Exception):
             raise failure
-        saved = self.save(session_id, message)
+        stored, expected = len(self.saved[session_id]), body.get("expected_turns")
+        if expected is not None and expected != stored:
+            detail = (f"the conversation has {stored} turns, not the {expected} this message was sent after; "
+                      "reload it and send the message again")
+            return response(409, {"detail": detail})
+        saved = self.save(session_id, body["message"])
         if failure == SAVE_THEN_TIME_OUT:
             raise requests.ReadTimeout("read timed out (read timeout=180)")
         return response(200, saved)
@@ -177,8 +194,11 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.api = FakeApi()
         self.enterContext(mock.patch("requests.request", side_effect=self.api.request))
 
-    def open_page(self) -> AppTest:
-        return AppTest.from_file(str(PAGE), default_timeout=10).run()
+    def open_page(self, chat: str | None = None) -> AppTest:
+        at = AppTest.from_file(str(PAGE), default_timeout=10)
+        if chat is not None:
+            at.query_params["chat"] = chat
+        return at.run()
 
     def test_an_http_error_shows_a_notice_instead_of_a_traceback(self):
         for status, detail in ((500, "Internal Server Error"), (422, "Field required")):
@@ -223,15 +243,50 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(notices(at), "")
         self.assertNotIn(MESSAGE, shown(at))
 
-    def test_a_409_reloads_the_history_and_keeps_the_message(self):
+    def test_every_message_sends_how_many_turns_the_tab_shows(self):
+        at = send(self.open_page(), "uno")
+        send(at, "dos")
+        self.assertEqual([body.get("expected_turns") for body in self.api.bodies], [0, 1])
+
+    def test_two_tabs_on_one_conversation_the_stale_one_reloads_and_keeps_its_message(self):
+        self.api.saved["s1"] = []
+        for message in ("casamiento de noche", "talle 50"):
+            self.api.save("s1", message)
+        tab_a, tab_b = self.open_page("s1"), self.open_page("s1")
+        for message in ("hasta 300 mil", "mejor en azul", "sin camisa"):
+            tab_a = send(tab_a, message)
+        tab_b = send(tab_b, "que sea gris")
+        self.assertFalse(tab_b.exception)
+        self.assertEqual(turns_shown(tab_b), ["casamiento de noche", "talle 50", "hasta 300 mil",
+                                              "mejor en azul", "sin camisa"])
+        self.assertIn("no mostraba", notices(tab_b))
+        self.assertIn("que sea gris", shown(tab_b))
+        self.assertEqual(len(self.api.saved["s1"]), 5)
+        tab_b = tab_b.button(key="resend").click().run()
+        self.assertEqual(turns_shown(tab_b)[-1], "que sea gris")
+        self.assertEqual(len(self.api.saved["s1"]), 6)
+        self.assertEqual(notices(tab_b), "")
+
+    def test_a_conversation_deleted_during_its_turn_is_not_said_to_be_reloaded(self):
         at = send(self.open_page(), "primero")
-        self.api.save("s1", "desde otra pestaña")
-        self.api.message_failures = [409]
+        self.api.message_failures = [DELETE_THEN_409]
         at = send(at, MESSAGE)
         self.assertFalse(at.exception)
-        self.assertEqual(turns_shown(at), ["primero", "desde otra pestaña"])
-        self.assertIn("otra pestaña", notices(at))
+        self.assertNotIn("recargué", notices(at))
+        self.assertIn("deleted", notices(at))
         self.assertIn(MESSAGE, shown(at))
+        self.assertIn("resend", button_keys(at))
+
+    def test_a_turn_saved_after_a_timeout_is_shown_before_the_next_message_goes(self):
+        self.api.message_failures = [SAVE_THEN_TIME_OUT]
+        at = send(self.open_page(), "primero")
+        at = send(at, "segundo")
+        self.assertFalse(at.exception)
+        self.assertEqual(turns_shown(at), ["primero"])
+        self.assertIn("segundo", shown(at))
+        at = at.button(key="resend").click().run()
+        self.assertEqual(turns_shown(at), ["primero", "segundo"])
+        self.assertEqual(self.api.posted, ["primero", "segundo", "segundo"])
 
     def test_a_404_starts_a_new_conversation_and_keeps_the_message(self):
         self.api.message_failures = [404]
@@ -297,14 +352,6 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertIn(MESSAGE, shown(at))
         self.assertIn("refresh", button_keys(at))
-
-    def test_a_turn_id_gap_reloads_the_whole_history(self):
-        self.api.message_failures = [SAVE_THEN_TIME_OUT]
-        at = send(self.open_page(), "primero")
-        at = send(at, "segundo")
-        self.assertFalse(at.exception)
-        self.assertEqual(turns_shown(at), ["primero", "segundo"])
-        self.assertEqual(notices(at), "")
 
     def test_a_conversation_that_cannot_be_stored_keeps_the_message(self):
         self.api.fail_new_session = True

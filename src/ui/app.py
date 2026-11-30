@@ -187,12 +187,14 @@ def send(message: str) -> bool:
     """Send ``message`` and show its turn; True when the turn came back.
 
     On a failure the message and a notice stay in ``failed_send``, tied to this conversation,
-    so the page can offer to resend it: ``st.chat_input`` does not give the text back. A 409
-    means another tab moved the conversation on, so its turns are reloaded; a 404 means it is
-    gone, so a new one starts. After a timeout the API may still save the turn, so nothing is
-    resent on its own. A turn whose id does not follow the last one shown reveals such a turn,
-    and the whole history is reloaded. The first message also stores the conversation; when
-    that fails there is no conversation yet, so «Actualizar» has nothing to show.
+    so the page can offer to resend it: ``st.chat_input`` does not give the text back. The
+    request says how many turns this tab shows. A 409 means the API refused the message without
+    running it, because this tab did not show every turn (another tab, or a turn saved after a
+    timeout): the turns are reloaded and the message waits for «Reenviar»; when the reload
+    fails, the API's own text is shown. A 404 means the conversation is gone, so a new one
+    starts. After a timeout the API may still save the turn, so nothing is resent on its own.
+    The first message also stores the conversation; when that fails there is no conversation
+    yet, so «Actualizar» has nothing to show.
     """
     try:
         session_id = stored_session_id()
@@ -200,13 +202,14 @@ def send(message: str) -> bool:
         remember_failure(message, failure_notice(error), timed_out=False)
         return False
     try:
-        record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
+        record = api("POST", f"/sessions/{session_id}/messages", json={"message": message, "expected_turns": len(st.session_state.history)})
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
         notice = failure_notice(error)
         if status == 409:
-            reload_history(session_id)
-            notice = "La conversación avanzó en otra pestaña y la recargué. Revisala antes de reenviar."
+            if reload_history(session_id):
+                notice = ("La conversación tenía turnos que esta pestaña no mostraba y la recargué. "
+                          "Revisala antes de reenviar tu mensaje.")
         elif status == 404:
             start_session(st.session_state.user_id)
             notice = "Esa conversación ya no existe; empecé una nueva."
@@ -215,10 +218,7 @@ def send(message: str) -> bool:
         remember_failure(message, notice, timed_out(error))
         return False
     st.session_state.pop("failed_send", None)
-    history = st.session_state.history
-    in_order = record["turn"]["turn_id"] == len(history) + 1
-    if in_order or not reload_history(session_id):
-        history.append(record)
+    st.session_state.history.append(record)
     return True
 
 

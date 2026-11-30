@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from eval.contract import RequestContext
 from src.admin import settings as admin_settings
 from src.admin.catalog import Catalog, CatalogError, parse_stock
 from src.admin.settings import SettingsError, SettingsStore
@@ -26,6 +27,139 @@ class SettingsTest(unittest.TestCase):
         """Reapply the code defaults, so the modules are left as the code wrote them."""
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
+
+    def test_a_rules_vocabulary_of_the_wrong_shape_is_refused_and_the_file_kept(self):
+        self.store.update("llm", {"temperature": 0.4})
+        text = self.store.path.read_text(encoding="utf-8")
+        for values, key in (
+            ({"color_words": ["azul"]}, "rules.color_words"),
+            ({"color_words": {"azul": 5}}, "rules.color_words"),
+            ({"color_words": {" ": "azul"}}, "rules.color_words"),
+            ({"size_words": {"enorme": "XXXL"}}, "rules.size_words"),
+            ({"season_months": {"marzo": "autumn"}}, "rules.season_months"),
+            ({"other_event_words": "gala"}, "rules.other_event_words"),
+            ({"other_event_words": ["gala", 5]}, "rules.other_event_words"),
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update("rules", values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.path.read_text(encoding="utf-8"), text)
+
+    def test_a_size_word_in_lowercase_is_still_accepted(self):
+        self.store.update("rules", {"size_words": {"enorme": "xxl"}})
+        admin_settings.apply(self.store.effective())
+        self.assertEqual(rules.SIZE_WORDS, {"enorme": "XXL"})
+
+    def test_a_color_word_with_an_unclosed_parenthesis_is_saved_and_read(self):
+        self.store.update("rules", {"color_words": {"azul (marino": "azul"}})
+        admin_settings.apply(self.store.effective())
+        self.assertEqual(rules.read("un saco en azul (marino").color, "azul")
+        self.assertIsNone(rules.read("hola").color)
+
+    def test_a_change_question_left_out_keeps_the_code_question(self):
+        self.store.update("replies", {"change_questions": {"budget": "¿Subís el tope?"}})
+        admin_settings.apply(self.store.effective())
+        color = admin_settings.defaults()["replies"]["change_questions"]["color"]
+        self.assertTrue(replies.ask_change("color", RequestContext(), [], 3).endswith(f"{color} ¿Qué cambio aceptarías?"))
+        self.assertIn("¿Subís el tope?", replies.ask_change("budget", RequestContext(), [], 3))
+
+    def test_a_slot_question_left_out_keeps_the_code_question(self):
+        self.store.update("replies", {"questions": {"event": "para qué evento es"}})
+        admin_settings.apply(self.store.effective())
+        garment = admin_settings.defaults()["replies"]["questions"]["garment"]
+        self.assertEqual(replies.clarify(["garment"]), f"Para buscarte opciones necesito saber {garment}. ¿Me lo contás?")
+        self.assertIn("para qué evento es", replies.clarify(["event"]))
+
+    def test_a_question_that_is_not_text_or_is_blank_is_refused_naming_it(self):
+        for values, key in (
+            ({"questions": {"budget": 5}}, "replies.questions.budget"),
+            ({"questions": {"budget": "  "}}, "replies.questions.budget"),
+            ({"change_questions": {"color": None}}, "replies.change_questions.color"),
+            ({"questions": ["event"]}, "replies.questions"),
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update("replies", values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_a_question_for_a_slot_the_code_does_not_have_is_accepted(self):
+        """A file saved before a slot was dropped (#47 drops ``sizes``) still saves; the code's slots keep their questions."""
+        effective = self.store.update("replies", {"questions": {"retired_slot": "algo que ya no se pregunta"}})
+        self.assertEqual(set(effective["replies"]["questions"]),
+                         {*admin_settings.defaults()["replies"]["questions"], "retired_slot"})
+
+    def test_a_number_setting_that_is_not_a_number_is_refused_naming_the_key(self):
+        for section, values, key in (
+            ("llm", {"temperature": "abc"}, "llm.temperature"),
+            ("llm", {"temperature": None}, "llm.temperature"),
+            ("llm", {"max_tokens": "many"}, "llm.max_tokens"),
+            ("retrieval", {"evidence_threshold": "x"}, "retrieval.evidence_threshold"),
+            ("retrieval", {"guides_per_query": None}, "retrieval.guides_per_query"),
+            ("ranking", {"weights_new_user": {"context": "x", "profile": 1, "popularity": 1}}, "ranking.weights_new_user"),
+            ("ranking", {"weights_new_user": ["context", "profile", "popularity"]}, "ranking.weights_new_user"),
+            ("ranking", {"negotiability": ["budget", None]}, "ranking.negotiability"),
+            ("recommendations", {"count": "abc"}, "recommendations.count"),
+        ):
+            with self.subTest(key=key, values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update(section, values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_a_whole_number_or_a_numeric_text_is_still_accepted(self):
+        self.store.update("llm", {"temperature": 1, "max_tokens": "512"})
+        self.store.update("retrieval", {"evidence_threshold": 0})
+        llm = admin_settings.llm_settings(self.store.effective())
+        self.assertEqual((llm.temperature, llm.max_tokens), (1.0, 512))
+
+    def test_an_infinite_nan_or_boolean_number_is_refused_naming_the_key(self):
+        for section, values, key in (
+            ("llm", {"max_tokens": float("inf")}, "llm.max_tokens"),
+            ("recommendations", {"count": float("inf")}, "recommendations.count"),
+            ("llm", {"temperature": float("nan")}, "llm.temperature"),
+            ("ranking", {"weights_new_user": {"context": float("nan"), "profile": 1, "popularity": 1}}, "ranking.weights_new_user"),
+            ("llm", {"max_tokens": True}, "llm.max_tokens"),
+        ):
+            with self.subTest(key=key, values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update(section, values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_an_extraction_prompt_with_a_stray_brace_is_refused_with_the_doubled_braces_hint(self):
+        for extraction in ("{colors} {context} {last_reply} {", "{colors.name}", "{colors[a]}", "{colors:d}"):
+            with self.subTest(extraction=extraction):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update("prompts", {"extraction": extraction})
+                self.assertIn("prompts.extraction", str(caught.exception))
+                self.assertIn("doubled", str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_a_text_setting_that_is_not_text_is_refused_naming_the_key(self):
+        for section, values, key in (
+            ("llm", {"model": None}, "llm.model"),
+            ("assistant", {"welcome": 5}, "assistant.welcome"),
+            ("prompts", {"answer_system": None}, "prompts.answer_system"),
+            ("prompts", {"extraction": 5}, "prompts.extraction"),
+            ("replies", {"no_evidence": ["{event}"]}, "replies.no_evidence"),
+            ("replies", {"wedding_time": None}, "replies.wedding_time"),
+        ):
+            with self.subTest(key=key):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update(section, values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_every_setting_set_to_none_is_refused_naming_it(self):
+        for section, values in admin_settings.defaults().items():
+            for key in values:
+                with self.subTest(key=f"{section}.{key}"):
+                    with self.assertRaises(SettingsError) as caught:
+                        self.store.update(section, {key: None})
+                    self.assertIn(f"{section}.{key}", str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
 
     def test_without_changes_the_code_values_apply(self):
         effective = self.store.effective()
@@ -168,6 +302,15 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue((Path(self._tmp.name) / "storage" / "images" / "SAC-0388.png").is_file())
         with self.assertRaises(CatalogError):
             self.catalog.save_image("SAC-0388", "application/pdf", "AAAA")
+
+    def test_an_image_that_is_not_valid_base64_is_refused_and_nothing_written(self):
+        images = Path(self._tmp.name) / "storage" / "images"
+        before = self.catalog.products()
+        for data in ("abc", "%%%", "", "añb="):
+            with self.subTest(data=data), self.assertRaises(CatalogError):
+                self.catalog.save_image("SAC-0388", "image/png", data)
+        self.assertEqual(list(images.glob("SAC-0388.*")), [])
+        self.assertEqual(self.catalog.products(), before)
 
     def test_guides_are_validated(self):
         guides = self.catalog.guides() + [{"id": "GUIA-20", "text": "Gala: smoking negro."}]

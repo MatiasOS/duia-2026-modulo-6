@@ -93,6 +93,12 @@ class AdminSettingsSaveTest(unittest.TestCase):
     def errors(self, response) -> list[str]:
         return response.json()["detail"]["errors"]
 
+    def test_a_temperature_that_is_not_a_number_is_refused_with_400_naming_it(self):
+        response = self.save_llm(temperature="abc")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("llm.temperature" in e for e in self.errors(response)), self.errors(response))
+        self.assertFalse(self.file.exists())
+
     def test_saving_on_without_a_key_is_refused_and_names_the_key(self):
         response = self.save_llm(mode="on")
         self.assertEqual(response.status_code, 400)
@@ -112,6 +118,14 @@ class AdminSettingsSaveTest(unittest.TestCase):
         self.assertEqual(self.file.read_text(encoding="utf-8"), text)
         running = self.assistant.describe()
         self.assertEqual((running["temperature"], running["llm_mode"]), (0.4, mode))
+
+    def test_a_rules_vocabulary_that_is_not_a_dict_is_refused_with_400_and_the_file_kept(self):
+        self.assertEqual(self.save_llm(temperature=0.4).status_code, 200)
+        text = self.file.read_text(encoding="utf-8")
+        response = self.client.put("/admin/settings/rules", json={"color_words": ["azul"]})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("rules.color_words" in e for e in self.errors(response)), self.errors(response))
+        self.assertEqual(self.file.read_text(encoding="utf-8"), text)
 
     def test_saving_on_with_a_model_groq_does_not_serve_is_refused(self):
         with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}), mock.patch("groq.Groq", GroqWithoutModels):
@@ -249,6 +263,15 @@ class AdminCatalogSaveTest(unittest.TestCase):
                                     json={"content_type": "image/png", "data_base64": png})
         self.assertEqual(response.status_code, 200)
         self.assertEqual((response.json()["ok"], response.json()["image"]), (True, "/images/SAC-0388.png"))
+
+    def test_an_image_that_is_not_base64_is_refused_with_400_and_nothing_written(self):
+        before = (self.data / "catalog.json").read_bytes()
+        response = self.client.post("/admin/catalog/products/SAC-0388/image",
+                                    json={"content_type": "image/png", "data_base64": "abc"})
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("base64" in e for e in self.errors(response)), self.errors(response))
+        self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+        self.assertEqual(list((self.assistant.settings.storage_dir / "images").glob("SAC-0388.*")), [])
 
 
 @unittest.skipIf(langgraph is None, "langgraph, chromadb or fastapi's test client is not installed")

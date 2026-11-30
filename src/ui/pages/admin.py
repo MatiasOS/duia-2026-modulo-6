@@ -8,6 +8,7 @@ Labels are Spanish (the reader is the store's staff); identifiers stay English.
 from __future__ import annotations
 
 import base64
+import io
 import os
 from typing import Any
 
@@ -252,12 +253,15 @@ with tabs[3]:
     mode = st.radio("Modo", ["upsert", "replace"], horizontal=True,
                     format_func=lambda m: "Agregar o actualizar por ID" if m == "upsert" else "Reemplazar todo el catálogo")
     if file is not None:
-        preview = pd.read_csv(file)
-        st.dataframe(preview, hide_index=True, width="stretch")
-        if st.button("Importar", type="primary"):
+        try:
             text = file.getvalue().decode("utf-8-sig")
-            run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
-                "Importación aplicada. La base y el índice RAG se reconstruyeron.")
+        except UnicodeDecodeError:
+            st.error("El archivo no está en UTF-8. Guardalo como «CSV UTF-8» y volvé a subirlo.")
+        else:
+            st.dataframe(pd.read_csv(io.StringIO(text)), hide_index=True, width="stretch")
+            if st.button("Importar", type="primary"):
+                run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
+                    "Importación aplicada. La base y el índice RAG se reconstruyeron.")
     st.divider()
     st.subheader("Exportar")
     csv_text = fetch("/admin/catalog/export")

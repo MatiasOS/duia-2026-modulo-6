@@ -214,5 +214,24 @@ class AdminPageTest(unittest.TestCase):
         self.assertFalse(rules_tab_drawn(at))
 
 
+    def upload_csv(self, content: bytes) -> AppTest:
+        at = self.open_page()
+        next(u for u in at.file_uploader if u.label == "Archivo CSV").set_value(("catalogo.csv", content, "text/csv"))
+        return at.run()
+
+    def test_a_csv_that_is_not_utf8_asks_for_csv_utf8(self):
+        at = self.upload_csv("id,name\nSAC-0999,Saco bordó\n".encode("cp1252"))
+        self.assertFalse(at.exception)
+        self.assertIn("CSV UTF-8", notices(at))
+        self.assertNotIn("Importar", [b.label for b in at.button])
+
+    def test_a_utf8_csv_with_a_bom_previews_and_imports_without_it(self):
+        at = self.upload_csv("\ufeffid,name\nSAC-0999,Saco bordó\n".encode("utf-8"))
+        self.assertEqual(list(at.tabs[3].dataframe[0].value.columns), ["id", "name"])
+        at = click(at, "Importar")
+        body = next(json for method, path, json in self.api.sent if path == "/admin/catalog/import")
+        self.assertEqual(body, {"csv": "id,name\nSAC-0999,Saco bordó\n", "mode": "upsert"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,11 +25,17 @@ class EnvFile(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def test_settings_and_the_api_key_come_from_the_same_file(self):
-        """The storage settings (src/infra) and the Groq key (src/rag) both come from ``ENV_FILE``."""
-        self.env_file.write_text("DATA_DIR=data/full\nGROQ_API_KEY=from-file\n")
+    def test_the_storage_settings_come_from_the_file(self):
+        self.env_file.write_text("DATA_DIR=data/full\n")
         self.assertEqual(config.load_settings().data_dir, config.ROOT / "data" / "full")
-        self.assertEqual(rag_config.read_api_key(), "from-file")
+
+    def test_the_api_key_comes_from_the_same_file(self):
+        """src/rag reads ``ENV_FILE`` on its own, not through an earlier ``load_settings()``.
+
+        The message never shows the key: a loader reading another file would put a real one there.
+        """
+        self.env_file.write_text("GROQ_API_KEY=from-file\n")
+        self.assertTrue(rag_config.read_api_key() == "from-file", "GROQ_API_KEY did not come from ENV_FILE")
 
     def test_an_exported_variable_wins_over_the_file(self):
         self.env_file.write_text("DATA_DIR=data/full\n")

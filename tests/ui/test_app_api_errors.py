@@ -271,6 +271,20 @@ class ChatPageApiErrorsTest(unittest.TestCase):
         self.assertEqual(len(self.api.saved["s1"]), 6)
         self.assertEqual(notices(tab_b), "")
 
+    def test_a_stale_tab_keeps_a_message_the_other_tab_also_sent(self):
+        self.api.saved["s1"] = []
+        for message in ("casamiento de noche", "talle 50"):
+            self.api.save("s1", message)
+        tab_a, tab_b = self.open_page("s1"), self.open_page("s1")
+        for message in ("sí", "hasta 300 mil"):
+            tab_a = send(tab_a, message)
+        tab_b = send(tab_b, "sí")
+        self.assertFalse(tab_b.exception)
+        self.assertEqual(turns_shown(tab_b), ["casamiento de noche", "talle 50", "sí", "hasta 300 mil"])
+        self.assertIn("no mostraba", notices(tab_b))
+        self.assertIn("resend", button_keys(tab_b))
+        self.assertEqual(len(self.api.saved["s1"]), 4)
+
     def test_a_conversation_deleted_during_its_turn_is_not_said_to_be_reloaded(self):
         at = send(self.open_page(), "primero")
         self.api.message_failures = [DELETE_THEN_409]

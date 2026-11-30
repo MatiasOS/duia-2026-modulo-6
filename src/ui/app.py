@@ -194,8 +194,9 @@ def send(message: str) -> bool:
     fails, the API's own text is shown. A 404 means the conversation is gone, so a new one
     starts. After a timeout the API may still save the turn, so nothing is resent on its own.
     The first message also stores the conversation; when that fails there is no conversation
-    yet, so «Actualizar» has nothing to show. When the reload after a 409 shows the message
-    already answered, it is not offered again.
+    yet, so «Actualizar» has nothing to show. When the message resends one that timed out and
+    the reload after a 409 shows its turn saved since, it is not offered again; any other
+    message the reload finds is another tab's turn, so this one still waits for «Reenviar».
     """
     try:
         session_id = stored_session_id()
@@ -214,9 +215,11 @@ def send(message: str) -> bool:
         notice = failure_notice(error)
         if status == 409:
             if reload_history(session_id):
-                saved_since = st.session_state.history[turns_shown:]
-                if any(saved["turn"]["user_input"] == message for saved in saved_since):
-                    st.session_state.pop("failed_send", None)
+                failed = st.session_state.get("failed_send")
+                resent = (failed is not None and failed["timed_out"] and failed["session_id"] == session_id
+                          and failed["message"] == message)
+                if resent and answered_since(message, failed["turns_before"]):
+                    st.session_state.pop("failed_send")
                     return False
                 notice = ("La conversación tenía turnos que esta pestaña no mostraba y la recargué. "
                           "Revisala antes de reenviar tu mensaje.")
@@ -241,6 +244,11 @@ def remember_failure(message: str, notice: str, timed_out: bool) -> None:
     st.session_state.failed_send = {"session_id": st.session_state.session_id, "message": message,
                                     "notice": notice, "timed_out": timed_out,
                                     "turns_before": len(st.session_state.history)}
+
+
+def answered_since(message: str, turns_before: int) -> bool:
+    """Whether a turn shown after the first ``turns_before`` answered ``message``."""
+    return any(saved["turn"]["user_input"] == message for saved in st.session_state.history[turns_before:])
 
 
 def keep_typed() -> None:
@@ -297,10 +305,8 @@ def render_failed_send() -> None:
                 send(failed["message"])
             st.rerun()
         if failed["timed_out"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
-            if reload_history(failed["session_id"]):
-                saved_since = st.session_state.history[failed["turns_before"]:]
-                if any(record["turn"]["user_input"] == failed["message"] for record in saved_since):
-                    st.session_state.pop("failed_send")
+            if reload_history(failed["session_id"]) and answered_since(failed["message"], failed["turns_before"]):
+                st.session_state.pop("failed_send")
             st.rerun()
 
 

@@ -56,7 +56,8 @@ def settings() -> dict:
 
 
 def configured_agent_model() -> str:
-    """The agent model the environment configures; a run's traces say which one actually ran."""
+    """The agent model the environment configures, after loading ``.env``; a run's traces say which one actually ran."""
+    _load_dotenv()
     return os.environ.get("AGENT_MODEL") or os.environ.get("GROQ_MODEL") or DEFAULT_AGENT_MODEL
 
 

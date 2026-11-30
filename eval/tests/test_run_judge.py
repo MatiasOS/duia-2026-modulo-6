@@ -42,6 +42,7 @@ def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | Non
 def run_main(argv: list[str], llm, results: Path) -> int:
     """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` as the Groq judge."""
     with mock.patch.object(run_judge, "RESULTS", results), \
+            mock.patch.object(run_judge, "_load_dotenv"), \
             mock.patch.object(run_judge, "settings", return_value=CONFIG), \
             mock.patch.object(run_judge, "groq_llm", return_value=llm), \
             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -225,6 +226,7 @@ class RenderLanguageTest(unittest.TestCase):
         with mock.patch.object(run_judge, "RESULTS", self.results):
             result = run_judge.judge_run("r1", judge_reply, CONFIG)
         result["judged"].append({"case_id": result["judged"][0]["case_id"], "input": {}, "verdicts": None, "error": "the judge returned no JSON"})
+        result["error"] = "RuntimeError: 503 Service Unavailable"
         text = run_judge.render(result)
         self.assertEqual(words(text) & SPANISH, set())
         self.assertEqual([w for w in words(text) if not w.isascii()], [])
@@ -232,6 +234,7 @@ class RenderLanguageTest(unittest.TestCase):
             f"# LLM judge · run `{result['run_id']}`",
             "| Case | " + " | ".join(judge.CRITERIA) + " |",
             "## Reasons",
+            "**Incomplete run:**",
             "Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.",
         ):
             self.assertIn(line, text)

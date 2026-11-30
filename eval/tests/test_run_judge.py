@@ -73,6 +73,11 @@ class ConfigurationTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             run_judge.check_independence(run_judge.settings()["judge_model"], run_judge.configured_agent_model())
 
+    def test_a_configured_conflict_points_at_env(self):
+        with self.assertRaises(SystemExit) as conflict:
+            run_judge.check_independence("openai/gpt-oss-120b", "openai/gpt-oss-20b")
+        self.assertIn("AGENT_MODEL in .env", str(conflict.exception))
+
     def test_check_refuses_a_configured_agent_of_the_judges_family(self):
         os.environ.update({"JUDGE_MODEL": "openai/gpt-oss-120b", "AGENT_MODEL": "openai/gpt-oss-20b"})
         groq = mock.Mock()
@@ -220,6 +225,18 @@ class JudgeRunTest(unittest.TestCase):
         config = {**CONFIG, "judge_model": "qwen/qwen3.8-27b"}
         with self.assertRaises(SystemExit):
             self.judge_traces(config, {"llm": "groq", "agent_model": "qwen/qwen3.8-27b"})
+
+    def test_a_traced_conflict_says_the_model_came_from_the_traces(self):
+        config = {**CONFIG, "judge_model": "openai/gpt-oss-120b"}
+        with self.assertRaises(SystemExit) as conflict:
+            self.judge_traces(config, {"llm": "groq", "agent_model": "openai/gpt-oss-20b"})
+        self.assertIn("traces", str(conflict.exception))
+        self.assertNotIn("AGENT_MODEL", str(conflict.exception))
+        shutil.rmtree(self.results / "r1")
+        with self.assertRaises(SystemExit) as unknown:
+            self.judge_traces(CONFIG, {"llm": "groq", "agent_model": "mystery-model-9b"})
+        self.assertIn("mystery-model-9b", str(unknown.exception))
+        self.assertIn("traces", str(unknown.exception))
 
     def test_a_mixed_run_names_the_model_and_the_offline_cases(self):
         cases = load_cases()[:2]

@@ -92,18 +92,26 @@ def families(model: str) -> frozenset[str]:
     return frozenset(MODEL_FAMILIES[token] for token in tokens if token in MODEL_FAMILIES)
 
 
-def check_independence(judge_model: str, agent_model: str) -> None:
-    """Stop the run when a model has no known family or the judge shares one with the agent."""
+def check_independence(judge_model: str, agent_model: str, traced: bool = False) -> None:
+    """Stop the run when a model has no known family or the judge shares one with the agent.
+
+    ``traced`` says the agent model was read from a run's traces rather than from ``.env``,
+    so the message does not tell the reader to change ``AGENT_MODEL``, which would change nothing.
+    """
+    source = " (the agent model comes from the run's traces)" if traced else ""
     for model in (judge_model, agent_model):
         if not families(model):
+            note = source if model == agent_model and model != judge_model else ""
             raise SystemExit(
-                f"the family of {model} is unknown: add its token to MODEL_FAMILIES in eval/judge/run_judge.py"
+                f"the family of {model} is unknown{note}: add its token to MODEL_FAMILIES in eval/judge/run_judge.py"
             )
     if judge_model == agent_model or families(judge_model) & families(agent_model):
-        raise SystemExit(
-            f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): "
-            "change JUDGE_MODEL or AGENT_MODEL in .env"
+        fix = (
+            "the agent model comes from the run's traces, so change JUDGE_MODEL in .env"
+            if traced
+            else "change JUDGE_MODEL or AGENT_MODEL in .env"
         )
+        raise SystemExit(f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): {fix}")
 
 
 def groq_llm(config: dict, retries: int = 3, wait_seconds: float = 20.0) -> Callable[[str], str]:
@@ -179,7 +187,7 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
     records = [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
     agent = traced_agent(records)
     for model in agent["models"]:
-        check_independence(config["judge_model"], model)
+        check_independence(config["judge_model"], model, traced=True)
     judged, stopped = [], None
     for record in records:
         trace = CaseTrace.from_dict(record["trace"])

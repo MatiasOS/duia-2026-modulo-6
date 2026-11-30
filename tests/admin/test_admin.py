@@ -269,6 +269,21 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(rules.read("un saco bordeaux").color, "bordó")
 
 
+REAL_WRITE_BYTES = Path.write_bytes
+
+
+def cut_mid_write(path: Path, data: bytes) -> int:
+    """``Path.write_bytes`` as a full disk runs it: half the data lands, then ``OSError``."""
+    REAL_WRITE_BYTES(path, data[: len(data) // 2])
+    raise OSError(28, "No space left on device")
+
+
+def write_failures() -> dict:
+    """The two ways writing a file in data/ can fail: midway through the data, or while swapping it in."""
+    return {"writing": mock.patch.object(Path, "write_bytes", cut_mid_write),
+            "swapping": mock.patch("src.admin.catalog.os.replace", side_effect=OSError(28, "No space left on device"))}
+
+
 class CatalogTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -283,6 +298,31 @@ class CatalogTest(unittest.TestCase):
     def on_the_seed(self):
         """Make this test's copy of data/ the protected seed folder."""
         return mock.patch("src.admin.catalog.SEED_DIR", self.data)
+
+    def test_a_save_that_fails_leaves_the_previous_file_and_no_partial(self):
+        before = (self.data / "catalog.json").read_bytes()
+        for step, failure in write_failures().items():
+            with self.subTest(step=step):
+                with failure, self.assertRaises(OSError):
+                    self.catalog.upsert_product(self.new_jacket())
+                self.assertEqual((self.data / "catalog.json").read_bytes(), before)
+                self.assertEqual(list(self.data.glob("*.partial")), [])
+
+    def test_a_restore_that_fails_leaves_the_saved_file_and_no_partial(self):
+        self.catalog.upsert_product(self.new_jacket())
+        saved = (self.data / "catalog.json").read_bytes()
+        for step, failure in write_failures().items():
+            with self.subTest(step=step):
+                with failure, self.assertRaises(OSError):
+                    self.catalog.restore_backup()
+                self.assertEqual((self.data / "catalog.json").read_bytes(), saved)
+                self.assertEqual(list(self.data.glob("*.partial")), [])
+
+    def test_a_partial_left_by_a_crash_is_replaced_by_the_next_save(self):
+        (self.data / "catalog.json.partial").write_text('{"jackets": [', encoding="utf-8")
+        self.catalog.upsert_product(self.new_jacket())
+        self.assertIn("SAC-0999", [p["id"] for p in self.catalog.products()])
+        self.assertEqual(list(self.data.glob("*.partial")), [])
 
     def test_every_save_on_the_seed_is_refused_naming_it_and_nothing_is_written(self):
         before = {p.name: p.read_bytes() for p in self.data.glob("*.json")}

@@ -28,6 +28,7 @@ import base64
 import csv
 import io
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -59,6 +60,22 @@ class CatalogError(ValueError):
     def __init__(self, errors: list[str]) -> None:
         super().__init__("; ".join(errors))
         self.errors = errors
+
+
+def _write_atomically(target: Path, content: bytes) -> None:
+    """Write ``content`` to ``target`` so a reader sees the old file or the new one, never part of one.
+
+    The bytes go to ``<name>.partial`` beside the target and ``os.replace`` swaps it in, as in
+    ``SettingsStore._write`` and ``build_stock_db``. Any failure removes the partial and re-raises;
+    a stale partial from a crash is overwritten.
+    """
+    partial = target.with_name(target.name + ".partial")
+    try:
+        partial.write_bytes(content)
+        os.replace(partial, target)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
 
 
 class Catalog:
@@ -115,29 +132,29 @@ class Catalog:
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("catalog.json", "guides.json", "popularity.json", "profiles.json"):
                 shutil.copy(self.data_dir / name, Path(tmp) / name)
-            for name, content in files.items():
-                (Path(tmp) / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
-                                              encoding="utf-8")
+            texts = {name: json.dumps(content, ensure_ascii=False, indent=2) + "\n"
+                     for name, content in files.items()}
+            for name, text in texts.items():
+                (Path(tmp) / name).write_text(text, encoding="utf-8")
             report = validate(Path(tmp))
         if not report.ok:
             raise CatalogError(report.errors)
         backup = self.storage_dir / "backups" / time.strftime("%Y%m%d-%H%M%S")
         backup.mkdir(parents=True, exist_ok=True)
-        for name, content in files.items():
+        for name, text in texts.items():
             shutil.copy(self.data_dir / name, backup / name)
-            (self.data_dir / name).write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n",
-                                              encoding="utf-8")
+            _write_atomically(self.data_dir / name, text.encode("utf-8"))
         self._last_backup = {name: backup / name for name in files}
         return report.warnings
 
     def restore_backup(self) -> None:
-        """Put back in ``data/`` the files this catalog's last write replaced, from their backup copies.
+        """Put back in ``data/`` the files this catalog's last write replaced, from their backup copies, atomically.
 
         Only those files: two saves in the same second share a backup folder. The API calls it
         when the storage cannot be rebuilt from a saved change.
         """
         for name, copy in self._last_backup.items():
-            shutil.copy(copy, self.data_dir / name)
+            _write_atomically(self.data_dir / name, copy.read_bytes())
 
     def export_csv(self) -> str:
         out = io.StringIO()

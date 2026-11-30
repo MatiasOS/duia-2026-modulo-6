@@ -346,6 +346,9 @@ class TurnGraph:
     def stock(self, state: TurnState) -> dict:
         """The stock tool, once per retrieved product, in the user's size for its garment.
 
+        An ``ask_change`` that offers other sizes adds one call per offered size, from
+        ``change_options``.
+
         A sheet the stock base does not have raises ``StorageMismatchError`` instead of being
         skipped: the sheet comes from the index in this same turn, so a missing row means the
         index and the base were built from different data, which the start refuses and a
@@ -459,7 +462,9 @@ class TurnGraph:
 
         Returns the text to offer and the question left pending, so a short reply
         ("M", "52", "250 mil") is read as its answer in the next turn. Other sizes are offered
-        only for a garment the user's size blocks.
+        only for a garment the user's size blocks. Every product-size pair offered is backed by
+        a ``check_stock`` call in the turn (``sizes_in_stock``), and only the products written
+        (four at most) are checked.
         """
         ranked, items = state["ranked"], state["items"]
         context = state["understanding"].context
@@ -479,14 +484,17 @@ class TurnGraph:
                     continue
                 offers = []
                 for item in sorted(fitting, key=lambda i: i.price):
-                    available = sorted(self.a.stock_db.sizes(item.id), key=lambda s: (len(s), s))
-                    if available:
-                        offers.append(f"{item.id} ({item.facts['name']}, {replies.money(item.price)}) "
-                                      f"en talle {', '.join(available)}")
+                    in_stock = self.sizes_in_stock(state["turn"], item.id)
+                    if in_stock:
+                        price = next(iter(in_stock.values()))["price"]
+                        offers.append(f"{item.id} ({item.facts['name']}, {replies.money(price)}) "
+                                      f"en talle {', '.join(in_stock)}")
+                    if len(offers) == 4:
+                        break
                 name = replies.GARMENT_NAME.get(garment, garment)
                 size = context.sizes.get(garment)
                 if offers:
-                    parts.append(f"De {name} apto no hay talle {size}; sí hay: " + "; ".join(offers[:4]) + ".")
+                    parts.append(f"De {name} apto no hay talle {size}; sí hay: " + "; ".join(offers) + ".")
                 else:
                     parts.append(f"No hay {name} apto en ningún talle.")
                 pending.append(f"{garment}_size")
@@ -510,6 +518,22 @@ class TurnGraph:
             parts.append("¿Podés subir el presupuesto o preferís sacar algo?")
             pending.append("budget")
         return " ".join(parts), pending
+
+    def sizes_in_stock(self, turn: Turn, sku: str) -> dict[str, dict[str, int]]:
+        """The sizes of ``sku`` with units, each confirmed by the stock tool: ``{"48": {"stock": 1, "price": …}}``.
+
+        ``StockDB.sizes`` only finds the sizes. Each one is asked to ``check_stock`` and the call
+        is recorded in ``turn.tool_calls``, so every size the reply offers is in the turn's
+        evidence. A size the tool reports with no units is recorded but left out. The calls run
+        inside ``generate_response``, so their time counts there, not in ``stock``.
+        """
+        confirmed = {}
+        for size in sorted(self.a.stock_db.sizes(sku), key=lambda s: (len(s), s)):
+            result = self.a.stock_db.check_stock(sku, size)
+            turn.tool_calls.append(ToolCall(name=STOCK_TOOL, arguments={"sku": sku, "size": size}, result=result))
+            if result["stock"] > 0:
+                confirmed[size] = result
+        return confirmed
 
     def recommend(self, state: TurnState, usage: dict, details: dict) -> tuple[str, list]:
         """The verifiable reply: products from the base, explanation from the LLM (or a template).

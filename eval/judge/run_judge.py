@@ -168,7 +168,7 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
 def render(result: dict) -> str:
     config = result["config"]
     lines = [
-        f"# Juez LLM · corrida `{result['run_id']}`",
+        f"# LLM judge · run `{result['run_id']}`",
         "",
         f"Judge model `{config['judge_model']}` (temperature {config['judge_temperature']}) · "
         f"{agent_phrase(result['agent'])} · prompt and rubric v{config['version']}",
@@ -181,7 +181,7 @@ def render(result: dict) -> str:
             "",
         ]
     lines += [
-        "| Caso | " + " | ".join(judge.CRITERIA) + " |",
+        "| Case | " + " | ".join(judge.CRITERIA) + " |",
         "| --- |" + " --- |" * len(judge.CRITERIA),
     ]
     for item in result["judged"]:
@@ -189,7 +189,7 @@ def render(result: dict) -> str:
             lines.append(f"| `{item['case_id']}` | error: {item['error']} |" + " |" * (len(judge.CRITERIA) - 1))
             continue
         lines.append(f"| `{item['case_id']}` | " + " | ".join(item["verdicts"][c]["verdict"] for c in judge.CRITERIA) + " |")
-    lines += ["", "## Razones", ""]
+    lines += ["", "## Reasons", ""]
     for item in result["judged"]:
         lines.append(f"### `{item['case_id']}`")
         if item["verdicts"] is None:
@@ -197,7 +197,7 @@ def render(result: dict) -> str:
         else:
             lines += [f"- **{c}** — {item['verdicts'][c]['verdict']}: {item['verdicts'][c]['reason']}" for c in judge.CRITERIA]
         lines.append("")
-    lines.append("Revisión manual: registrar al menos una de estas evaluaciones en `eval/judge/manual_review.md`.")
+    lines.append("Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.")
     return "\n".join(lines) + "\n"
 
 

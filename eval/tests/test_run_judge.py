@@ -14,6 +14,7 @@ from eval.judge import judge, run_judge
 from eval.mock_assistant import assistant as mock_assistant
 from eval.run_benchmark import load_cases
 from eval.tests.doubles import FlakyLLM
+from eval.tests.test_code_language import SPANISH, words
 
 CONFIG = {"judge_model": "j", "judge_temperature": 0, "version": judge.VERSION}
 
@@ -212,6 +213,28 @@ class JudgeRunTest(unittest.TestCase):
         with mock.patch.object(run_judge, "RESULTS", self.results):
             result = run_judge.judge_run("r1", judge_reply, CONFIG, repetition=1)
         self.assertEqual(result["agent"]["models"], ["qwen/a"])
+
+
+class RenderLanguageTest(unittest.TestCase):
+    def setUp(self):
+        self.results = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.results)
+
+    def test_the_report_text_is_english(self):
+        write_traces(self.results, "r1", load_cases()[:1])
+        with mock.patch.object(run_judge, "RESULTS", self.results):
+            result = run_judge.judge_run("r1", judge_reply, CONFIG)
+        result["judged"].append({"case_id": result["judged"][0]["case_id"], "input": {}, "verdicts": None, "error": "the judge returned no JSON"})
+        text = run_judge.render(result)
+        self.assertEqual(words(text) & SPANISH, set())
+        self.assertEqual([w for w in words(text) if not w.isascii()], [])
+        for line in (
+            f"# LLM judge · run `{result['run_id']}`",
+            "| Case | " + " | ".join(judge.CRITERIA) + " |",
+            "## Reasons",
+            "Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.",
+        ):
+            self.assertIn(line, text)
 
 
 if __name__ == "__main__":

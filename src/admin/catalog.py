@@ -1,6 +1,10 @@
 """The catalog and the guides as the admin page edits them.
 
-``data/`` stays the source of truth: the admin writes ``catalog.json`` and
+The admin edits ``data/full/`` (or whatever ``DATA_DIR`` points at). The benchmark seed
+``data/`` is read-only for it (``SEED_DIR``): every save on it is refused with ``CatalogError``,
+while reads and the CSV export keep working.
+
+The data folder stays the source of truth: the admin writes ``catalog.json`` and
 ``guides.json`` there, after validating the result (``src/infra/validate.py``)
 and keeping a copy of the previous files in ``storage/backups/<time>/``. Then the
 stock base and the RAG index are rebuilt, as ``python -m src.infra.build`` does.
@@ -31,6 +35,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from src.infra.config import ROOT
 from src.infra.validate import validate
 
 CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description", "image",
@@ -38,10 +43,18 @@ CSV_COLUMNS = ("id", "type", "name", "color", "color_name", "price", "stock", "s
 GROUP_BY_TYPE = {"jacket": "jackets", "shirt": "shirts", "trousers": "trousers", "shoes": "shoes"}
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+SEED_DIR: Path = ROOT / "data"
+"""The benchmark seed, which the admin reads but never writes. Tests patch this name."""
+SEED_REFUSAL = ("data/ is the benchmark seed: the admin only reads it, because it changes by hand together with "
+                "eval/fixtures/cases.json. To edit a catalog, start python run.py without --seed "
+                "(it uses data/full/) or point DATA_DIR at another directory.")
 
 
 class CatalogError(ValueError):
-    """The change would leave data/ invalid; nothing was written. ``errors`` lists why."""
+    """A change the admin refuses: it would leave the data invalid, or the data is the benchmark seed.
+
+    Nothing was written; ``errors`` lists why.
+    """
 
     def __init__(self, errors: list[str]) -> None:
         super().__init__("; ".join(errors))
@@ -55,6 +68,15 @@ class Catalog:
         self.images_dir = self.storage_dir / "images"
         self._last_backup: dict[str, Path] = {}
         """The files the last write replaced: name in ``data/`` -> its copy in ``storage/backups/``."""
+
+    @property
+    def is_seed(self) -> bool:
+        """Whether this catalog's data folder is the benchmark seed itself (not a folder inside it)."""
+        return self.data_dir.resolve() == SEED_DIR.resolve()
+
+    def _refuse_seed(self) -> None:
+        if self.is_seed:
+            raise CatalogError([SEED_REFUSAL])
 
     def _read(self, name: str) -> dict:
         return json.loads((self.data_dir / name).read_text(encoding="utf-8"))
@@ -89,6 +111,7 @@ class Catalog:
 
     def _write(self, files: dict[str, dict]) -> list[str]:
         """Validate the data with ``files`` replaced, back up the current ones, then write."""
+        self._refuse_seed()
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("catalog.json", "guides.json", "popularity.json", "profiles.json"):
                 shutil.copy(self.data_dir / name, Path(tmp) / name)
@@ -146,6 +169,7 @@ class Catalog:
 
     def save_image(self, sku: str, content_type: str, data_base64: str) -> str:
         """Store an uploaded image for ``sku`` and point the product at it. Returns the image path."""
+        self._refuse_seed()
         extension = IMAGE_TYPES.get(content_type)
         if extension is None:
             raise CatalogError([f"image type {content_type!r} not allowed; use {sorted(IMAGE_TYPES)}"])

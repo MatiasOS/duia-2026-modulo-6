@@ -274,10 +274,62 @@ class CatalogTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.data = Path(self._tmp.name) / "data"
         shutil.copytree(ROOT / "data", self.data)
-        self.catalog = Catalog(self.data, Path(self._tmp.name) / "storage")
+        self.storage = Path(self._tmp.name) / "storage"
+        self.catalog = Catalog(self.data, self.storage)
 
     def tearDown(self):
         self._tmp.cleanup()
+
+    def on_the_seed(self):
+        """Make this test's copy of data/ the protected seed folder."""
+        return mock.patch("src.admin.catalog.SEED_DIR", self.data)
+
+    def test_every_save_on_the_seed_is_refused_naming_it_and_nothing_is_written(self):
+        before = {p.name: p.read_bytes() for p in self.data.glob("*.json")}
+        saves = {
+            "products": lambda: self.catalog.save_products(self.catalog.products()),
+            "guides": lambda: self.catalog.save_guides(self.catalog.guides()),
+            "upsert": lambda: self.catalog.upsert_product(self.new_jacket()),
+            "delete": lambda: self.catalog.delete_product("SAC-0388"),
+            "csv": lambda: self.catalog.import_csv(self.catalog.export_csv(), mode="replace"),
+            "image": lambda: self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"png").decode()),
+        }
+        with self.on_the_seed():
+            for name, save in saves.items():
+                with self.subTest(save=name):
+                    with self.assertRaises(CatalogError) as raised:
+                        save()
+                    message = "; ".join(raised.exception.errors)
+                    for term in ("seed", "--seed", "DATA_DIR"):
+                        self.assertIn(term, message)
+        self.assertEqual({p.name: p.read_bytes() for p in self.data.glob("*.json")}, before)
+        self.assertFalse((self.storage / "images").exists())
+        self.assertFalse((self.storage / "backups").exists())
+
+    def test_reads_and_the_export_keep_working_on_the_seed(self):
+        with self.on_the_seed():
+            self.assertEqual(len(self.catalog.products()), 17)
+            self.assertEqual(len(self.catalog.guides()), 8)
+            self.assertEqual(len(self.catalog.export_csv().splitlines()), 18)
+
+    def test_only_the_seed_folder_itself_is_the_seed(self):
+        with self.on_the_seed():
+            self.assertTrue(Catalog(self.data, self.storage).is_seed)
+            self.assertTrue(Catalog(self.data / "full" / "..", self.storage).is_seed)
+            self.assertFalse(Catalog(self.data / "full", self.storage).is_seed)
+            self.assertFalse(Catalog(self.data.parent / "other", self.storage).is_seed)
+
+    def test_a_catalog_inside_the_seed_folder_saves_as_before(self):
+        full = Catalog(self.data / "full", self.storage)
+        guide = {"id": "GUIA-99", "text": "Gala: smoking negro."}
+        with self.on_the_seed():
+            full.save_guides(full.guides() + [guide])
+        self.assertIn(guide, full.guides())
+
+    def test_the_repository_data_folder_is_the_seed(self):
+        """Read only: nothing here saves, so the real data/ is never at risk."""
+        self.assertTrue(Catalog(ROOT / "data", self.storage).is_seed)
+        self.assertFalse(Catalog(ROOT / "data" / "full", self.storage).is_seed)
 
     def new_jacket(self, **changes):
         jacket = {"id": "SAC-0999", "type": "jacket", "name": "Saco lino negro", "color": "#111111",

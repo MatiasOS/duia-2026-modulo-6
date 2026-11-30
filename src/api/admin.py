@@ -10,6 +10,7 @@ A settings change the assistant cannot run with (the LLM mode ``on`` without
 running assistant stay as they were. So is a catalog change the storage cannot be
 rebuilt from: ``data/`` gets back the files it replaced, the storage is rebuilt
 from them, and the 400 names the error.
+Every catalog save on the benchmark seed ``data/`` answers 400 as well: the admin only reads it.
 """
 from __future__ import annotations
 

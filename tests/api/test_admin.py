@@ -214,6 +214,31 @@ class AdminCatalogSaveTest(unittest.TestCase):
         jacket.update(changes)
         return jacket
 
+    def test_every_admin_save_on_the_seed_answers_400_naming_it_and_data_is_kept(self):
+        before = {p.name: p.read_bytes() for p in self.data.glob("*.json")}
+        products, guides = self.products(), self.client.get("/admin/catalog").json()["guides"]
+        with_url = [dict(products[0], image="https://example.com/saco.jpg")] + products[1:]
+        png = base64.b64encode(b"png").decode()
+        saves = {
+            "products": ("PUT", "/admin/catalog/products", {"products": products}),
+            "image url": ("PUT", "/admin/catalog/products", {"products": with_url}),
+            "guides": ("PUT", "/admin/catalog/guides", {"guides": guides}),
+            "csv": ("POST", "/admin/catalog/import",
+                    {"csv": self.client.get("/admin/catalog/export").text, "mode": "replace"}),
+            "image": ("POST", "/admin/catalog/products/SAC-0388/image",
+                      {"content_type": "image/png", "data_base64": png}),
+        }
+        with mock.patch("src.admin.catalog.SEED_DIR", self.data):
+            for name, (method, path, body) in saves.items():
+                with self.subTest(save=name):
+                    response = self.client.request(method, path, json=body)
+                    self.assertEqual(response.status_code, 400)
+                    self.assertTrue(any("seed" in e for e in self.errors(response)), self.errors(response))
+            self.assertEqual(self.client.get("/admin/catalog/export").status_code, 200)
+            self.assertEqual(len(self.products()), 17)
+        self.assertEqual({p.name: p.read_bytes() for p in self.data.glob("*.json")}, before)
+        self.assertEqual(list((self.assistant.settings.storage_dir / "images").glob("SAC-0388.*")), [])
+
     def test_a_catalog_that_breaks_the_stock_base_is_refused_and_data_is_kept(self):
         before = (self.data / "catalog.json").read_bytes()
         products = self.products()

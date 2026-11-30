@@ -41,6 +41,7 @@ from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError
 from src.infra.manifest import StorageMismatchError
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
+from src.rag.prompt import money
 from src.rag.retriever import SHEETS_PER_GARMENT
 from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
@@ -356,6 +357,48 @@ class AssistantTest(unittest.TestCase):
         self.assertIn("GUIA-12", final.citations)
         self.assertGreater(final.usage["llm_calls"], 0)
         self.assertEqual(final.decision, "recommend")
+
+    def test_reasoning_cut_off_by_the_token_cap_falls_back_to_the_template(self):
+        text = "<think>The customer wants a jacket for a night wedding. I should mention the guide and"
+        state, turns = self.converse(self.make(FakeLLM(text=text)), SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertNotIn("<think>", final.response)
+        self.assertEqual(final.response, offline[-1].response)
+        self.assertEqual(final.usage["llm_errors"], 1)
+        self.assertIn("GROQ_MAX_TOKENS", state["details"]["llm_error"])
+
+    def test_an_explanation_naming_an_unverified_amount_or_id_is_replaced_by_the_template(self):
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        for text, claim in (("Hoy está en oferta a $99.000, ideal para la noche (GUIA-12).", "$99.000"),
+                            ("También podés llevar el SAC-9999 (GUIA-12).", "SAC-9999")):
+            with self.subTest(claim=claim):
+                state, turns = self.converse(self.make(FakeLLM(text=text)), SCENARIOS[0])
+                final = turns[-1]
+                self.assertNotIn(claim, final.response)
+                self.assertEqual(final.response, offline[-1].response)
+                self.assertEqual(final.usage["explanations_rejected"], 1)
+                self.assertEqual(state["details"]["unsupported_claims"], [claim])
+
+    def test_an_explanation_the_check_cannot_read_is_replaced_by_the_template(self):
+        """An amount too long for ``int()`` (Python caps it at 4300 digits) makes the check raise: the text is not kept."""
+        amount = "$" + "9" * 5000
+        _, turns = self.converse(self.make(FakeLLM(text=f"Cuesta {amount} (GUIA-12).")), SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertNotIn(amount, final.response)
+        self.assertEqual(final.response, offline[-1].response)
+        self.assertEqual(final.usage["llm_errors"], 1)
+
+    def test_an_explanation_naming_only_verified_amounts_and_retrieved_ids_is_kept(self):
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        verified = offline[-1]
+        product = verified.recommendation.products[0]
+        text = (f"El {product.id} a {money(product.price)} deja el total en {money(verified.recommendation.total)}, "
+                f"dentro de tus {money(verified.context.budget)} (GUIA-12).")
+        _, turns = self.converse(self.make(FakeLLM(text=text)), SCENARIOS[0])
+        self.assertIn(f"**Por qué combina:** {text}", turns[-1].response)
+        self.assertNotIn("explanations_rejected", turns[-1].usage)
 
     def test_the_llm_fills_what_the_rules_miss(self):
         extraction = {"event": "night_wedding", "season": "summer", "jacket_size": 50, "budget": 250000}

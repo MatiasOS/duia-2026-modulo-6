@@ -7,12 +7,12 @@ Two readers look at every message:
   fills a typed schema. It understands paraphrase ("doscientos mil", "boda por
   la noche") but can infer what the user never said ("playa" -> summer).
 
-``merge`` combines them slot by slot and **validates** the result before it
-reaches the context: values outside the closed vocabularies are dropped, every
-slot must be said in the message (``validate`` lists how), sizes must look like
-sizes, and a pattern match wins over the model on the formats patterns read
-exactly. What the user said in an earlier turn stays unless a new message
-changes it (the context is accumulated, as the contract asks).
+``validate`` checks each reading before it reaches the context: values outside
+the closed vocabularies are dropped, every slot must be said in the message,
+and sizes must look like sizes. ``combine`` then merges both slot by slot, and a
+pattern match wins over the model on the formats patterns read exactly. What the
+user said in an earlier turn stays unless a new message changes it (the context
+is accumulated, as the contract asks).
 """
 from __future__ import annotations
 

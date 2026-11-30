@@ -2,8 +2,9 @@
 
 This is one of the two readers of ``understand_request`` (the other is the LLM in
 ``understanding.py``). It is precise on formats ("talle 50", "$280.000",
-"enero") and blind to paraphrase; the LLM is the opposite. The agent merges both
-and validates the result (``understanding.merge``).
+"enero") and blind to paraphrase; the LLM is the opposite.
+The agent checks each reading against the message (``understanding.validate``) and then
+combines both (``understanding.combine``).
 
 The users write in Spanish, so the patterns are Spanish. They are values, not
 names: every identifier stays in English (AGENTS.md, rule 9).

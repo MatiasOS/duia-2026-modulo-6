@@ -61,6 +61,7 @@ class FakeApi:
     ``message_failures`` is consumed one entry per message received: ``None`` answers normally,
     a status answers with ``ERROR_BODIES[status]``, an exception is raised and
     ``SAVE_THEN_TIME_OUT`` saves the turn and then raises ``requests.ReadTimeout``.
+    ``health`` is what ``GET /health`` answers.
     """
 
     def __init__(self):
@@ -70,6 +71,7 @@ class FakeApi:
         self.fail_new_session = False
         self.fail_history = False
         self.fail_health = False
+        self.health = {"status": "ok", "llm": None, "embedding_model": "fake", "assistant": {"name": "Asistente"}}
 
     def save(self, session_id: str, message: str) -> dict:
         """Add a turn on the server side, as another tab would."""
@@ -84,8 +86,7 @@ class FakeApi:
         if method == "GET" and path == "/health":
             if self.fail_health:
                 raise requests.ConnectionError("connection refused")
-            return response(200, {"status": "ok", "llm": None, "embedding_model": "fake",
-                                  "assistant": {"name": "Asistente"}})
+            return response(200, self.health)
         if method == "GET" and path in ("/users", "/sessions"):
             return response(200, [])
         if method == "GET" and path == "/scenarios":

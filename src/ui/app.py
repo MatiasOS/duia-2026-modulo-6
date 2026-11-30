@@ -18,6 +18,7 @@ import requests
 import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
+API_MESSAGE_MAX_CHARS = 2000
 DECISION_LABEL = {
     "recommend": ("✅ Recomendación", "green"),
     "ask_change": ("⚠️ Pide un cambio", "orange"),
@@ -367,7 +368,9 @@ def render_turn(record: dict) -> None:
             if turn.get("retrieval_query"):
                 st.write("Consulta:", f"`{turn['retrieval_query']}`")
             if details.get("event_score") is not None:
-                st.write(f"Similitud del evento con su guía más cercana: **{details['event_score']:.2f}** (umbral 0,55)")
+                threshold = details.get("evidence_threshold")
+                threshold_note = "" if threshold is None else f" (umbral {threshold:.2f})".replace(".", ",")
+                st.write(f"Similitud del evento con su guía más cercana: **{details['event_score']:.2f}**{threshold_note}")
             if details.get("facet_guides"):
                 st.write("Guía por faceta:", details["facet_guides"])
             cited = set(turn.get("citations", []))
@@ -394,7 +397,7 @@ def render_turn(record: dict) -> None:
         with tabs[3]:
             rankings = turn.get("rankings")
             if rankings:
-                st.write("Tres órdenes del mismo conjunto de sacos:")
+                st.write("Tres órdenes del mismo conjunto de candidatos:")
                 st.dataframe(
                     table(["#", "Semántico", "Contexto", "Híbrido"], [
                         (i + 1, s, c, h)
@@ -436,6 +439,8 @@ st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
 st.caption(texts.get("description", ""))
 
 info = server_info()
+if info.get("rebuilding"):
+    st.info("El catálogo se está actualizando: la próxima respuesta puede tardar hasta que termine.")
 profiles = {u["id"]: u for u in users()}
 
 options = [NEW_USER] + list(profiles)
@@ -548,7 +553,7 @@ if not st.session_state.history:
     st.info(texts.get("welcome") or "Escribí tu pedido o probá una entrada preparada del panel izquierdo.")
 
 st.chat_input("Ej.: Tengo un casamiento a la noche en enero, talle 50, hasta $280.000…",
-              key="prompt", on_submit=keep_typed)
+              key="prompt", on_submit=keep_typed, max_chars=API_MESSAGE_MAX_CHARS)
 typed = st.session_state.pop("typed", None)
 if typed:
     with st.spinner("Pensando…"):

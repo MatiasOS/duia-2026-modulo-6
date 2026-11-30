@@ -13,6 +13,7 @@ from unittest import mock
 from urllib.parse import urlsplit
 
 import requests
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from src.admin import settings as admin_settings
@@ -118,6 +119,12 @@ class AdminPageTest(unittest.TestCase):
         if editor_state is not None:
             at.session_state["products_editor"] = editor_state
         return at.run()
+
+    def test_the_export_downloads_as_catalog_csv(self):
+        with mock.patch.object(st, "download_button", wraps=st.download_button) as button:
+            at = self.open_page()
+        self.assertFalse(at.exception)
+        self.assertEqual(button.call_args.kwargs["file_name"], "catalog.csv")
 
     def test_values_validate_accepts_render_unchanged_in_their_widgets(self):
         self.api.effective = admin_settings.merge(admin_settings.defaults(), {

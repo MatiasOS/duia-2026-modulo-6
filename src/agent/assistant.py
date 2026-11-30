@@ -75,6 +75,7 @@ class OutfitAssistant:
         self._llm_given = llm
         self._mode_given = mode
         self._lock = threading.Lock()
+        self.rebuilding = False
         self.retriever = Retriever(CorpusIndex(self.settings.chroma_dir, self.settings.embedding_model))
         self.llm = None
         self._llm_key = None
@@ -120,14 +121,14 @@ class OutfitAssistant:
         self.effective = effective
         if getattr(self, "stock_db", None) is not None:
             self.stock_db.close()
-        self.stock_db = StockDB(self.settings.stock_db_path)
+        self._open_stock_db()
         rules.configure(effective["rules"], catalog_colors=self.stock_db.colors())
         r = effective["retrieval"]
         self.retriever.evidence_threshold = float(r["evidence_threshold"])
         self.retriever.facet_threshold = float(r["facet_threshold"])
         self.retriever.sheets_per_garment = int(r["sheets_per_garment"])
         if "sheets_per_garment" not in self.admin.overrides().get("retrieval", {}):
-            products = self.stock_db.describe()["products"]
+            products = self.stock_counts["products"]
             self.retriever.sheets_per_garment = max(self.retriever.sheets_per_garment, -(-products // 5))
         self.retriever.guides_per_query = int(r["guides_per_query"])
         self.profiles = {u["id"]: u for u in _read_json(self.settings.data_dir / "profiles.json")["users"]}
@@ -139,6 +140,12 @@ class OutfitAssistant:
         self._llm_key = (mode, llm_settings)
         self.llm_reader = LLMReader(self.llm) if self.llm is not None else None
         self.generator = Generator(llm=self.llm, settings=self.llm_settings) if self.llm is not None else None
+
+    def _open_stock_db(self) -> None:
+        """Open the stock base and keep its counts: ``/health`` serves those without touching the
+        connection, which a catalog rebuild closes while it runs."""
+        self.stock_db = StockDB(self.settings.stock_db_path)
+        self.stock_counts = self.stock_db.describe()
 
     def _resolve_llm(self, mode: str, llm_settings: Any, strict_llm: bool,
                      mode_from_page: bool) -> tuple[Any, Optional[str]]:
@@ -173,15 +180,20 @@ class OutfitAssistant:
 
         Each part is recorded in the storage manifest once it is built, so the next start accepts
         a rebuild that finished and names the part that did not.
+
+        During a rebuild ``rebuilding`` is true and ``stock_counts`` keeps the last counts, which
+        ``/health`` reads without the lock.
         """
         with self._lock:
             if rebuild:
+                self.rebuilding = True
                 self.stock_db.close()
                 try:
                     build.build_stock(self.settings)
                     build.build_index(self.settings, self.retriever.index)
                 finally:
-                    self.stock_db = StockDB(self.settings.stock_db_path)
+                    self.rebuilding = False
+                    self._open_stock_db()
             self.load(strict_llm=strict_llm)
 
     def describe(self) -> dict:

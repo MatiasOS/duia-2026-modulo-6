@@ -12,6 +12,7 @@ import contextlib
 import io
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -22,6 +23,16 @@ from src.infra import config
 
 LAUNCH_VARIABLES = ("ADMIN_PASSWORD", "API_PORT", "UI_PORT", "DATA_DIR", "STORAGE_DIR")
 """Variables each test sets itself: the shell's values would move the ports, the password check or the dataset."""
+
+
+class InterruptingClock:
+    """Stands in for ``run.time`` only: ``sleep`` is Ctrl+C and everything else is the real ``time`` module."""
+
+    def sleep(self, seconds):
+        raise KeyboardInterrupt
+
+    def __getattr__(self, name):
+        return getattr(time, name)
 
 
 class Launch(NamedTuple):
@@ -45,10 +56,14 @@ def option(command: list[str], name: str) -> str:
 
 
 class RunMainTest(unittest.TestCase):
-    def launch(self, *argv: str, environ: Optional[dict] = None, dotenv: str = "") -> Launch:
+    def launch(self, *argv: str, environ: Optional[dict] = None, dotenv: str = "",
+               page_ready: bool = True, running: bool = False) -> Launch:
         """Run ``run.main(argv)`` with the shell's environment minus ``LAUNCH_VARIABLES``, plus ``environ``.
 
         The repository's ``.env`` (``config.ENV_FILE``) is replaced by a file holding ``dotenv``.
+        ``page_ready=False`` makes the page miss its readiness wait. ``running=True`` keeps both
+        processes alive until the watch loop's first sleep, which stands for Ctrl+C; otherwise they
+        report they stopped and ``main`` returns 1.
         """
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -61,9 +76,13 @@ class RunMainTest(unittest.TestCase):
                 mock.patch.object(run, "storage_ready", return_value=True), \
                 mock.patch.object(run.subprocess, "run") as build, \
                 mock.patch.object(run.subprocess, "Popen") as popen, \
-                mock.patch.object(run, "wait_until_ready", return_value=True) as wait, \
+                mock.patch.object(run, "wait_until_ready",
+                                  side_effect=lambda url, *_, **__: page_ready or "/_stcore/" not in url) as wait, \
+                mock.patch.object(run, "time", InterruptingClock()), \
                 mock.patch.object(run.signal, "signal"), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            if running:
+                popen.return_value.poll.return_value = None
             code = run.main(list(argv))
         started = {call.args[0][2]: (call.args[0], call.kwargs["env"]) for call in popen.call_args_list}
         return Launch(code, started.get("uvicorn"), started.get("streamlit"), wait, build, stderr.getvalue())
@@ -168,6 +187,19 @@ class RunMainTest(unittest.TestCase):
             with self.subTest(host=host):
                 launch = self.launch("--host", host)
                 self.assertEqual(option(launch.api[0], "--host"), host)
+
+    def test_a_page_slower_than_60_seconds_is_reported_and_run_keeps_going(self):
+        launch = self.launch(page_ready=False, running=True)
+        self.assertIn("did not answer within 60 seconds", launch.stderr)
+        self.assertIn("http://localhost:8501", launch.stderr)
+        self.assertEqual(launch.code, 0)
+        self.assertNotIn("did not answer", self.launch(running=True).stderr)
+
+    def test_a_page_process_that_stopped_is_not_reported_as_slow(self):
+        launch = self.launch(page_ready=False)
+        self.assertNotIn("did not answer", launch.stderr)
+        self.assertIn("A process stopped", launch.stderr)
+        self.assertEqual(launch.code, 1)
 
 
 if __name__ == "__main__":

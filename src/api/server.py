@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from typing import Optional
+from typing import Annotated, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,9 @@ from src.infra.config import load_settings
 
 from src.api.scenarios import SCENARIOS
 from src.api.sessions import ConcurrentTurn, SessionStore, UnknownSession
+
+MESSAGE_MAX_CHARS = 2000
+"""The longest message a turn takes; the chat page's input stops at the same length."""
 
 _assistant = None
 _store: Optional[SessionStore] = None
@@ -55,12 +58,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Asistente de vestuario · TP Módulo 6",
+    title="Outfit assistant · Module 6 project",
     description=(
-        "Asistente conversacional que arma un conjunto para una fiesta combinando las prendas del usuario "
-        "con el catálogo (RAG sobre fichas y guías + verificación de talle, stock y precio en SQLite). "
-        "Flujo: `POST /sessions` → `POST /sessions/{id}/messages` (una vez por mensaje). "
-        "`GET /scenarios` tiene entradas preparadas."
+        "Conversational assistant that puts together a party outfit from the user's own clothes "
+        "and the store catalog (RAG over product sheets and guides, plus size, stock and price checks in SQLite). "
+        "Flow: `POST /sessions` → `POST /sessions/{id}/messages` (once per message). "
+        "`GET /scenarios` lists prepared conversations."
     ),
     version="1.0.0",
     lifespan=lifespan,
@@ -77,19 +80,23 @@ app.mount("/images", StaticFiles(directory=_images), name="images")
 
 
 class NewSession(BaseModel):
-    user_id: Optional[str] = Field(None, description="U-2041, U-3187 o null para un usuario nuevo")
+    user_id: Optional[str] = Field(None, description="U-2041, U-3187 or null for a new user")
 
 
 class Message(BaseModel):
-    message: str = Field(..., min_length=1, examples=["Tengo un casamiento a la noche en enero."])
+    message: str = Field(..., min_length=1, max_length=MESSAGE_MAX_CHARS, examples=["Tengo un casamiento a la noche en enero."])
 
 
 @app.get("/health")
 def health() -> dict:
-    """Ready when the stock base, the index and (if configured) the LLM are loaded."""
+    """Report the status, how the assistant runs, the stock counts kept at the last open and whether a rebuild runs.
+
+    It never reads the stock base itself, because a catalog rebuild closes it for its whole run:
+    the counts are the ones kept when it was opened, and ``rebuilding`` says a rebuild is running.
+    """
     assistant = get_assistant()
-    return {"status": "ok", **assistant.describe(), "stock": assistant.stock_db.describe(),
-            "assistant": assistant.effective["assistant"]}
+    return {"status": "ok", **assistant.describe(), "stock": assistant.stock_counts,
+            "rebuilding": assistant.rebuilding, "assistant": assistant.effective["assistant"]}
 
 
 @app.get("/users")
@@ -114,7 +121,7 @@ def create_session(body: NewSession) -> dict:
 
 
 @app.get("/sessions")
-def list_sessions(limit: int = 50) -> list[dict]:
+def list_sessions(limit: Annotated[int, Query(ge=1, le=200)] = 50) -> list[dict]:
     """Saved conversations, newest first: id, profile, first message, turns and last activity."""
     return get_store().list(limit)
 

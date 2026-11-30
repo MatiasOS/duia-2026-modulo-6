@@ -279,7 +279,13 @@ class SettingsStore:
         return merge(defaults(), self.overrides())
 
     def update(self, section: str, values: dict) -> dict:
-        """Replace one section's overrides with ``values`` (validated against the merged result)."""
+        """Replace one section's overrides with the part of ``values`` that differs from the code's.
+
+        The merged result is validated first. A value equal to the code's default is not stored, so
+        it keeps following the code (and ``.env``); the section key stays even when nothing differs,
+        so ``changed_sections`` still lists a section saved from the page. A nested value is kept
+        whole when any part of it differs.
+        """
         if section not in SECTIONS:
             raise SettingsError(f"unknown section {section!r}; one of {SECTIONS}")
         with self._lock:
@@ -287,6 +293,11 @@ class SettingsStore:
             overrides[section] = values
             candidate = merge(defaults(), overrides)
             validate(candidate)
+            missing = object()
+            section_defaults = defaults()[section]
+            overrides[section] = {
+                key: value for key, value in values.items()
+                if candidate[section][key] != section_defaults.get(key, missing)}
             self._write(overrides)
             return candidate
 

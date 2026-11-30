@@ -110,40 +110,65 @@ class SettingsError(ValueError):
     """A value the assistant cannot use (a negative threshold, an unknown mode...)."""
 
 
+def _number(value: object, key: str, kind: type = float) -> float | int:
+    """``value`` as a ``kind`` (float or int), or a ``SettingsError`` naming ``key`` when it is not a number."""
+    try:
+        return kind(value)
+    except (ValueError, TypeError):
+        raise SettingsError(f"{key} must be a number") from None
+
+
+def _text(value: object, key: str, empty_ok: bool = False) -> str:
+    """``value`` when it is text (and not blank unless ``empty_ok``), or a ``SettingsError`` naming ``key``."""
+    if not isinstance(value, str):
+        raise SettingsError(f"{key} must be text")
+    if not empty_ok and not value.strip():
+        raise SettingsError(f"{key} cannot be empty")
+    return value
+
+
 def validate(settings: dict) -> None:
+    """Raise ``SettingsError`` naming the key when a value in ``settings`` cannot run; the page answers it with a 400."""
     llm = settings["llm"]
     if llm["mode"] not in ("auto", "on", "off"):
         raise SettingsError("llm.mode must be auto, on or off")
-    if not 0 <= float(llm["temperature"]) <= 2:
+    _text(llm["model"], "llm.model")
+    if not 0 <= _number(llm["temperature"], "llm.temperature") <= 2:
         raise SettingsError("llm.temperature must be between 0 and 2")
-    if int(llm["max_tokens"]) < 64:
+    if _number(llm["max_tokens"], "llm.max_tokens", int) < 64:
         raise SettingsError("llm.max_tokens must be at least 64")
+    for key in ("name", "description", "welcome"):
+        _text(settings["assistant"][key], f"assistant.{key}", empty_ok=True)
     r = settings["retrieval"]
     for key in ("evidence_threshold", "facet_threshold"):
-        if not -1 <= float(r[key]) <= 1:
+        if not -1 <= _number(r[key], f"retrieval.{key}") <= 1:
             raise SettingsError(f"retrieval.{key} must be a cosine similarity between -1 and 1")
     for key in ("sheets_per_garment", "guides_per_query"):
-        if int(r[key]) < 1:
+        if _number(r[key], f"retrieval.{key}", int) < 1:
             raise SettingsError(f"retrieval.{key} must be at least 1")
     rk = settings["ranking"]
     for key in ("weights_with_history", "weights_new_user"):
         weights = rk[key]
-        if set(weights) != {"context", "profile", "popularity"} or any(float(v) < 0 for v in weights.values()):
+        if not isinstance(weights, dict) or set(weights) != {"context", "profile", "popularity"}:
             raise SettingsError(f"ranking.{key} needs non-negative context, profile and popularity")
-    if sorted(rk["negotiability"]) != sorted(ranking.NEGOTIABILITY_DEFAULT):
-        raise SettingsError(f"ranking.negotiability must order exactly {sorted(ranking.NEGOTIABILITY_DEFAULT)}")
+        if any(_number(v, f"ranking.{key}.{name}") < 0 for name, v in weights.items()):
+            raise SettingsError(f"ranking.{key} needs non-negative context, profile and popularity")
+    order = rk["negotiability"]
+    expected = sorted(ranking.NEGOTIABILITY_DEFAULT)
+    if not isinstance(order, list) or not all(isinstance(name, str) for name in order) or sorted(order) != expected:
+        raise SettingsError(f"ranking.negotiability must order exactly {expected}")
     for key in ("answer_system", "extraction"):
-        if not str(settings["prompts"][key]).strip():
-            raise SettingsError(f"prompts.{key} cannot be empty")
+        _text(settings["prompts"][key], f"prompts.{key}")
     try:
         settings["prompts"]["extraction"].format(colors="x", context="x", last_reply="x")
-    except (KeyError, IndexError) as e:
+    except (KeyError, IndexError, ValueError, AttributeError, TypeError) as e:
         raise SettingsError("prompts.extraction may only use {colors}, {context} and {last_reply}; "
                             f"write other braces doubled ({e})") from None
-    if not 1 <= int(settings["recommendations"]["count"]) <= 6:
+    if not 1 <= _number(settings["recommendations"]["count"], "recommendations.count", int) <= 6:
         raise SettingsError("recommendations.count must be between 1 and 6")
-    if "{event}" not in settings["replies"]["no_evidence"]:
+    if "{event}" not in _text(settings["replies"]["no_evidence"], "replies.no_evidence"):
         raise SettingsError("replies.no_evidence must keep the {event} placeholder")
+    _text(settings["replies"]["wedding_time"], "replies.wedding_time")
 
 
 def apply(settings: dict) -> None:

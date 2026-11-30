@@ -93,6 +93,12 @@ class AdminSettingsSaveTest(unittest.TestCase):
     def errors(self, response) -> list[str]:
         return response.json()["detail"]["errors"]
 
+    def test_a_temperature_that_is_not_a_number_is_refused_with_400_naming_it(self):
+        response = self.save_llm(temperature="abc")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(any("llm.temperature" in e for e in self.errors(response)), self.errors(response))
+        self.assertFalse(self.file.exists())
+
     def test_saving_on_without_a_key_is_refused_and_names_the_key(self):
         response = self.save_llm(mode="on")
         self.assertEqual(response.status_code, 400)

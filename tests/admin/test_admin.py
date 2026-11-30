@@ -27,6 +27,54 @@ class SettingsTest(unittest.TestCase):
         admin_settings.apply(admin_settings.defaults())
         self._tmp.cleanup()
 
+    def test_a_number_setting_that_is_not_a_number_is_refused_naming_the_key(self):
+        for section, values, key in (
+            ("llm", {"temperature": "abc"}, "llm.temperature"),
+            ("llm", {"temperature": None}, "llm.temperature"),
+            ("llm", {"max_tokens": "many"}, "llm.max_tokens"),
+            ("retrieval", {"evidence_threshold": "x"}, "retrieval.evidence_threshold"),
+            ("retrieval", {"guides_per_query": None}, "retrieval.guides_per_query"),
+            ("ranking", {"weights_new_user": {"context": "x", "profile": 1, "popularity": 1}}, "ranking.weights_new_user"),
+            ("ranking", {"weights_new_user": ["context", "profile", "popularity"]}, "ranking.weights_new_user"),
+            ("ranking", {"negotiability": ["budget", None]}, "ranking.negotiability"),
+            ("recommendations", {"count": "abc"}, "recommendations.count"),
+        ):
+            with self.subTest(key=key, values=values):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update(section, values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_a_whole_number_or_a_numeric_text_is_still_accepted(self):
+        self.store.update("llm", {"temperature": 1, "max_tokens": "512"})
+        self.store.update("retrieval", {"evidence_threshold": 0})
+        llm = admin_settings.llm_settings(self.store.effective())
+        self.assertEqual((llm.temperature, llm.max_tokens), (1.0, 512))
+
+    def test_an_extraction_prompt_with_a_stray_brace_is_refused_with_the_doubled_braces_hint(self):
+        for extraction in ("{colors} {context} {last_reply} {", "{colors.name}", "{colors[a]}", "{colors:d}"):
+            with self.subTest(extraction=extraction):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update("prompts", {"extraction": extraction})
+                self.assertIn("prompts.extraction", str(caught.exception))
+                self.assertIn("doubled", str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
+    def test_a_text_setting_that_is_not_text_is_refused_naming_the_key(self):
+        for section, values, key in (
+            ("llm", {"model": None}, "llm.model"),
+            ("assistant", {"welcome": 5}, "assistant.welcome"),
+            ("prompts", {"answer_system": None}, "prompts.answer_system"),
+            ("prompts", {"extraction": 5}, "prompts.extraction"),
+            ("replies", {"no_evidence": ["{event}"]}, "replies.no_evidence"),
+            ("replies", {"wedding_time": None}, "replies.wedding_time"),
+        ):
+            with self.subTest(key=key):
+                with self.assertRaises(SettingsError) as caught:
+                    self.store.update(section, values)
+                self.assertIn(key, str(caught.exception))
+        self.assertEqual(self.store.overrides(), {})
+
     def test_without_changes_the_code_values_apply(self):
         effective = self.store.effective()
         self.assertEqual(effective["prompts"]["answer_system"], prompt.SYSTEM_PROMPT)

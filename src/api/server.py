@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from typing import Optional
+from typing import Annotated, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,9 @@ from src.infra.config import load_settings
 
 from src.api.scenarios import SCENARIOS
 from src.api.sessions import ConcurrentTurn, SessionStore, UnknownSession
+
+MESSAGE_MAX_CHARS = 2000
+"""The longest message a turn takes; the chat page's input stops at the same length."""
 
 _assistant = None
 _store: Optional[SessionStore] = None
@@ -81,7 +84,7 @@ class NewSession(BaseModel):
 
 
 class Message(BaseModel):
-    message: str = Field(..., min_length=1, examples=["Tengo un casamiento a la noche en enero."])
+    message: str = Field(..., min_length=1, max_length=MESSAGE_MAX_CHARS, examples=["Tengo un casamiento a la noche en enero."])
 
 
 @app.get("/health")
@@ -118,7 +121,7 @@ def create_session(body: NewSession) -> dict:
 
 
 @app.get("/sessions")
-def list_sessions(limit: int = 50) -> list[dict]:
+def list_sessions(limit: Annotated[int, Query(ge=1, le=200)] = 50) -> list[dict]:
     """Saved conversations, newest first: id, profile, first message, turns and last activity."""
     return get_store().list(limit)
 

@@ -74,3 +74,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(reply.status_code, 200)
         self.assertEqual((reply.json()["stock"], reply.json()["rebuilding"]),
                          ({"products": 17, "stock_rows": 53}, True))
+
+    def test_a_message_over_2000_characters_is_refused_with_422_before_any_turn(self):
+        reply = self.client.post("/sessions/s1/messages", json={"message": "x" * 2001})
+        self.assertEqual(reply.status_code, 422)
+        self.assertEqual(self.store.turns, [])
+        self.assertEqual(self.client.post("/sessions/s1/messages", json={"message": "x" * 2000}).status_code, 200)
+        self.assertEqual(self.store.turns, ["s1"])
+
+    def test_a_sessions_limit_outside_1_to_200_is_refused_with_422(self):
+        for limit in (-1, 0, 201, 100000):
+            with self.subTest(limit=limit):
+                self.assertEqual(self.client.get("/sessions", params={"limit": limit}).status_code, 422)
+        self.assertEqual(self.store.limits, [])
+        for params in ({"limit": 1}, {"limit": 200}, {}):
+            self.assertEqual(self.client.get("/sessions", params=params).status_code, 200)
+        self.assertEqual(self.store.limits, [1, 200, 50])

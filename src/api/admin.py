@@ -136,7 +136,7 @@ def build_router(get_assistant: Callable[[], Any]) -> APIRouter:
     @router.get("/catalog/export")
     def export_csv() -> Response:
         return Response(catalog().export_csv(), media_type="text/csv",
-                        headers={"Content-Disposition": "attachment; filename=catalogo.csv"})
+                        headers={"Content-Disposition": "attachment; filename=catalog.csv"})
 
     @router.post("/catalog/products/{sku}/image")
     def upload_image(sku: str, body: Image) -> dict:

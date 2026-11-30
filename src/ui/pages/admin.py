@@ -294,7 +294,7 @@ with tabs[3]:
     csv_text = fetch("/admin/catalog/export")
     if csv_text is not None:
         st.download_button("⬇️ Descargar catálogo actual (CSV)", csv_text,
-                           file_name="catalogo.csv", mime="text/csv")
+                           file_name="catalog.csv", mime="text/csv")
 
 effective, default_values, changed = info["effective"], info["defaults"], set(info["changed"])
 

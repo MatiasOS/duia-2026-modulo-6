@@ -263,6 +263,10 @@ class AdminCatalogSaveTest(unittest.TestCase):
         self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
         self.assertEqual(next(p["image"] for p in self.products() if p["id"] == "SAC-0388"), "/images/SAC-0388.png")
 
+    def test_the_export_downloads_as_catalog_csv(self):
+        reply = self.client.get("/admin/catalog/export")
+        self.assertEqual(reply.headers["content-disposition"], "attachment; filename=catalog.csv")
+
     def test_a_catalog_that_breaks_the_stock_base_is_refused_and_data_is_kept(self):
         before = (self.data / "catalog.json").read_bytes()
         products = self.products()

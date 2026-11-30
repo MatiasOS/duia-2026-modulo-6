@@ -75,6 +75,13 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((reply.json()["stock"], reply.json()["rebuilding"]),
                          ({"products": 17, "stock_rows": 53}, True))
 
+    def test_the_api_metadata_is_in_english(self):
+        schema = self.client.get("/openapi.json").json()
+        self.assertEqual(schema["info"]["title"], "Outfit assistant · Module 6 project")
+        self.assertIn("Flow: `POST /sessions`", schema["info"]["description"])
+        self.assertEqual(schema["components"]["schemas"]["NewSession"]["properties"]["user_id"]["description"],
+                         "U-2041, U-3187 or null for a new user")
+
     def test_a_message_over_2000_characters_is_refused_with_422_before_any_turn(self):
         reply = self.client.post("/sessions/s1/messages", json={"message": "x" * 2001})
         self.assertEqual(reply.status_code, 422)

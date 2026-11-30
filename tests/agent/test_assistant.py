@@ -941,6 +941,12 @@ class RebuiltStorageTest(unittest.TestCase):
     def tearDown(self):
         admin_settings.apply(admin_settings.defaults())
 
+    def test_a_turn_records_the_evidence_threshold_it_was_judged_by(self):
+        self.assistant.admin.update("retrieval", {"evidence_threshold": 0.3})
+        self.assistant.reload()
+        state, _ = self.assistant.run_turn(self.assistant.new_state("U-2041"), MESSAGE)
+        self.assertEqual(state["details"]["evidence_threshold"], 0.3)
+
     def test_a_catalog_save_leaves_a_storage_the_next_start_accepts(self):
         """The admin's catalog save writes data/ and calls reload(rebuild=True)."""
         from src.agent import OutfitAssistant

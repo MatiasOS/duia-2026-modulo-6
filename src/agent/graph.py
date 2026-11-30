@@ -312,6 +312,7 @@ class TurnGraph:
             **state["details"],
             "occasion": rules.occasion_of(understanding.event_text) if context.event == "other" else context.event,
             "event_score": retrieval.event_score,
+            "evidence_threshold": self.a.retriever.evidence_threshold,
             "facet_guides": {facet: g.id for facet, g in retrieval.facet_guides.items()},
         }
         update: dict = {"retrieval": retrieval, "details": details}

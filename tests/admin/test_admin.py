@@ -1,5 +1,6 @@
 """The admin backend: settings with code defaults, and catalog edits that keep data/ valid."""
 import base64
+import contextlib
 import json
 import os
 import shutil
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -284,6 +286,14 @@ def write_failures() -> dict:
             "swapping": mock.patch("src.admin.catalog.os.replace", side_effect=OSError(28, "No space left on device"))}
 
 
+@contextlib.contextmanager
+def frozen_clock():
+    """Every backup made inside reads the same time, as two saves within one clock tick do."""
+    with mock.patch("src.admin.catalog.datetime") as clock:
+        clock.now.return_value = datetime(2026, 11, 30, 12, 0, 0)
+        yield
+
+
 class CatalogTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -391,15 +401,34 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual((self.data / "catalog.json").read_bytes(), before)
 
     def test_restore_backup_leaves_files_the_last_save_did_not_replace(self):
-        """Two saves in the same second share a backup folder; undoing the second keeps the first."""
+        """Two saves on one clock reading; undoing the second puts back only the file it replaced."""
         guides = (self.data / "guides.json").read_bytes()
-        with mock.patch("src.admin.catalog.time.strftime", return_value="20261128-120000"):
+        with frozen_clock():
             self.catalog.upsert_product(self.new_jacket())
             saved = (self.data / "catalog.json").read_bytes()
             self.catalog.save_guides(self.catalog.guides() + [{"id": "GUIA-20", "text": "Gala: smoking negro."}])
         self.catalog.restore_backup()
         self.assertEqual((self.data / "catalog.json").read_bytes(), saved)
         self.assertEqual((self.data / "guides.json").read_bytes(), guides)
+
+    def test_two_saves_leave_two_backup_folders_the_first_with_the_original(self):
+        original = (self.data / "guides.json").read_bytes()
+        guides = self.catalog.guides()
+        self.catalog.save_guides(guides[:-1])
+        self.catalog.save_guides(guides[:-2])
+        backups = sorted((self.storage / "backups").iterdir())
+        self.assertEqual(len(backups), 2)
+        self.assertEqual((backups[0] / "guides.json").read_bytes(), original)
+
+    def test_two_saves_on_one_clock_reading_still_get_two_backup_folders(self):
+        original = (self.data / "guides.json").read_bytes()
+        guides = self.catalog.guides()
+        with frozen_clock():
+            self.catalog.save_guides(guides[:-1])
+            between = (self.data / "guides.json").read_bytes()
+            self.catalog.save_guides(guides[:-2])
+        backups = sorted((self.storage / "backups").iterdir())
+        self.assertEqual([(b / "guides.json").read_bytes() for b in backups], [original, between])
 
     def test_an_invalid_change_writes_nothing(self):
         before = (self.data / "catalog.json").read_text(encoding="utf-8")

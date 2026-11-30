@@ -6,7 +6,7 @@ while reads and the CSV export keep working.
 
 The data folder stays the source of truth: the admin writes ``catalog.json`` and
 ``guides.json`` there, after validating the result (``src/infra/validate.py``)
-and keeping a copy of the previous files in ``storage/backups/<time>/``. Then the
+and keeping a copy of the previous files in ``storage/backups/<time to the microsecond>/``. Then the
 stock base and the RAG index are rebuilt, as ``python -m src.infra.build`` does.
 If that rebuild fails, the API puts the replaced files back from that copy
 (``Catalog.restore_backup``).
@@ -32,7 +32,7 @@ import os
 import re
 import shutil
 import tempfile
-import time
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -60,6 +60,24 @@ class CatalogError(ValueError):
     def __init__(self, errors: list[str]) -> None:
         super().__init__("; ".join(errors))
         self.errors = errors
+
+
+def _new_backup_dir(backups: Path) -> Path:
+    """Create and return a new empty folder in ``backups`` for one save, named by the time to the microsecond.
+
+    If the name is taken (two saves on one clock reading) ``-1``, ``-2``, ... is appended, so no
+    save overwrites the backup of an earlier one.
+    """
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    name, attempt = stamp, 0
+    while True:
+        try:
+            (backups / name).mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            attempt += 1
+            name = f"{stamp}-{attempt}"
+        else:
+            return backups / name
 
 
 def _write_atomically(target: Path, content: bytes) -> None:
@@ -139,8 +157,7 @@ class Catalog:
             report = validate(Path(tmp))
         if not report.ok:
             raise CatalogError(report.errors)
-        backup = self.storage_dir / "backups" / time.strftime("%Y%m%d-%H%M%S")
-        backup.mkdir(parents=True, exist_ok=True)
+        backup = _new_backup_dir(self.storage_dir / "backups")
         for name, text in texts.items():
             shutil.copy(self.data_dir / name, backup / name)
             _write_atomically(self.data_dir / name, text.encode("utf-8"))
@@ -150,7 +167,7 @@ class Catalog:
     def restore_backup(self) -> None:
         """Put back in ``data/`` the files this catalog's last write replaced, from their backup copies, atomically.
 
-        Only those files: two saves in the same second share a backup folder. The API calls it
+        Only those files. The API calls it
         when the storage cannot be rebuilt from a saved change.
         """
         for name, copy in self._last_backup.items():

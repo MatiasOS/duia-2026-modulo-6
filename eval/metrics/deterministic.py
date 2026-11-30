@@ -54,8 +54,11 @@ def precision_at_k(ranked: list[str], relevant: set[str], k: int) -> Optional[fl
 
 
 def reciprocal_rank(ranked: list[str], relevant: set[str]) -> float:
-    """MRR for a single query: 1 / position of the first relevant item."""
-    for i, x in enumerate(ranked):
+    """MRR for a single query: 1 / position of the first relevant item.
+
+    The position is counted among distinct ids, as in ``recall_at_k``.
+    """
+    for i, x in enumerate(_unique(ranked)):
         if x in relevant:
             return 1.0 / (i + 1)
     return 0.0

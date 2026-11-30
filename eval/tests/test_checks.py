@@ -132,6 +132,20 @@ class Conformance(unittest.TestCase):
             tr.turns[0].decision = "greet"
         self.assertEqual(self.breaking("missing_data", mutate), {"decision", "shape"})
 
+    def test_event_and_season_outside_the_vocabulary(self):
+        for index in (0, -1):
+            for field, value in (("event", "boda"), ("season", "otoño")):
+                def mutate(tr):
+                    setattr(tr.turns[index].context, field, value)
+                with self.subTest(turn=index, field=field):
+                    self.assertEqual(self.breaking("typical_case", mutate), {"context"})
+
+    def test_unknown_event_and_season_are_valid(self):
+        def mutate(tr):
+            tr.turns[0].context.event = None
+            tr.turns[0].context.season = None
+        self.assertEqual(self.breaking("typical_case", mutate), set())
+
     def test_non_canonical_stage(self):
         def mutate(tr):
             tr.turns[-1].stages.append(Stage("think", 0.0))

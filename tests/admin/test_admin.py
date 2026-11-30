@@ -550,20 +550,26 @@ class CatalogTest(unittest.TestCase):
             self.assertIsNone(self.image_of("SAC-0417"))
 
     def test_a_failed_image_swap_rolls_back_the_catalog_and_the_previous_image(self):
+        """The step after the catalog save fails: retiring the old image (new name) or swapping in the new one (same name)."""
         images = self.storage / "images"
         self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"first").decode())
         real_replace = os.replace
 
-        def failing(src, dst):
-            if Path(dst) == images / "SAC-0388.jpg":
+        def failing_swap(src, dst):
+            if Path(dst) == images / "SAC-0388.png" and str(src).endswith(".partial"):
                 raise OSError("disk full")
             return real_replace(src, dst)
 
-        with mock.patch("src.admin.catalog.os.replace", failing), self.assertRaises(OSError):
-            self.catalog.save_image("SAC-0388", "image/jpeg", base64.b64encode(b"second").decode())
-        self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
-        self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
-        self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
+        for content_type, failure in (
+            ("image/jpeg", mock.patch("src.admin.catalog.shutil.move", side_effect=OSError("disk full"))),
+            ("image/png", mock.patch("src.admin.catalog.os.replace", failing_swap)),
+        ):
+            with self.subTest(content_type=content_type):
+                with failure, self.assertRaises(OSError):
+                    self.catalog.save_image("SAC-0388", content_type, base64.b64encode(b"second").decode())
+                self.assertEqual(sorted(p.name for p in images.iterdir()), ["SAC-0388.png"])
+                self.assertEqual((images / "SAC-0388.png").read_bytes(), b"first")
+                self.assertEqual(self.image_of("SAC-0388"), "/images/SAC-0388.png")
 
     def test_a_same_name_upload_never_leaves_the_image_missing(self):
         images = self.storage / "images"

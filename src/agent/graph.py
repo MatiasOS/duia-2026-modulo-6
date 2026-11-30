@@ -35,8 +35,6 @@ from src.rag.generator import extract_citations
 from src.rag.prompt import describe_product
 
 
-THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
-"""A reasoning model (Qwen3) may return its reasoning between these tags: it is not the answer."""
 SKU = r"\b[A-Z]{2,}-\d+\b"
 """A product id as users type it ("SAC-0451"), matched against upper-cased text."""
 
@@ -558,7 +556,7 @@ class TurnGraph:
             question = replies.explanation_request(state["message"], chosen, context, understanding.own_descriptions)
             try:
                 answer = self.a.generator.answer_with_context(question, guides + sheets, facts)
-                explanation = THINKING.sub("", answer.text).strip()
+                explanation = answer.text
                 usage["llm_calls"] = usage.get("llm_calls", 0) + 1
                 for key in ("input_tokens", "output_tokens", "retries"):
                     usage[key] = usage.get(key, 0) + answer.usage.get(key, 0)

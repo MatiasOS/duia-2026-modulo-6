@@ -127,6 +127,19 @@ class AnswerTest(unittest.TestCase):
         with self.assertRaisesRegex(EmptyAnswerError, "GROQ_MAX_TOKENS"):
             generator_.answer_with_context("q", [GUIDE])
 
+    def test_reasoning_is_removed_and_the_answer_after_it_kept(self):
+        answer = self.generator(response("<think>Maybe SAC-0417 fits.</think>\nSaco oscuro (GUIA-07).")).answer_with_context(
+            "q", [GUIDE, SHEET])
+        self.assertEqual(answer.text, "Saco oscuro (GUIA-07).")
+        self.assertEqual(answer.citations, ["GUIA-07"])
+
+    def test_an_answer_that_is_only_reasoning_names_the_cap_to_raise(self):
+        for text in ("<think>The customer wants a jacket for a night wedding. I should mention the guide and",
+                     "<think>All reasoning, no answer.</think>"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(EmptyAnswerError, "GROQ_MAX_TOKENS"):
+                    self.generator(response(text)).answer_with_context("q", [GUIDE])
+
     def test_usage_is_zero_when_the_model_reports_none(self):
         answer = self.generator(SimpleNamespace(content="ok", usage_metadata=None)).answer_with_context("q", [GUIDE])
         self.assertEqual((answer.usage["input_tokens"], answer.usage["output_tokens"]), (0, 0))

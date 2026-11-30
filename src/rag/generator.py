@@ -15,6 +15,9 @@ What this module adds to the notebook pattern:
   templates. The number of retries goes into the usage.
 * the citations are the ids the answer mentions *and* that were retrieved: the
   contract (invariant 8) rejects a citation that was not retrieved.
+* reasoning a model writes in the text (``<think>…</think>``, or a block that
+  ``max_tokens`` cut off before it closed) is removed before anything else reads the
+  answer. An answer that was only reasoning is an ``EmptyAnswerError``.
 """
 from __future__ import annotations
 
@@ -29,6 +32,9 @@ from src.rag.prompt import NO_EVIDENCE_REPLY, PROMPT_VERSION, build_messages
 
 SOURCE_ID = re.compile(r"\b[A-Z]{2,}-\d+\b")
 """Source ids look like SAC-0388, CAM-1102 and GUIA-07."""
+
+THINKING = re.compile(r"<think>.*?(?:</think>|\Z)", re.DOTALL)
+"""A reasoning block (Qwen3 writes one): it is not the answer. One cut off by ``max_tokens`` runs to the end."""
 
 RETRY_WAIT_BUDGET = 30.0
 """Seconds one LLM call may sleep on 429s, across all its retries.
@@ -230,7 +236,7 @@ class Generator:
             return Answer(NO_EVIDENCE_REPLY, [], self.settings.model, self.settings.temperature, usage=usage)
 
         response, retries = self.invoke(build_messages(question, contexts, facts))
-        text = (response.content or "").strip()
+        text = THINKING.sub("", response.content or "").strip()
         if not text:
             raise EmptyAnswerError(
                 f"{self.settings.model} returned no text; raise GROQ_MAX_TOKENS (now {self.settings.max_tokens})"

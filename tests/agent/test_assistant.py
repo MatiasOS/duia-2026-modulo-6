@@ -357,6 +357,16 @@ class AssistantTest(unittest.TestCase):
         self.assertGreater(final.usage["llm_calls"], 0)
         self.assertEqual(final.decision, "recommend")
 
+    def test_reasoning_cut_off_by_the_token_cap_falls_back_to_the_template(self):
+        text = "<think>The customer wants a jacket for a night wedding. I should mention the guide and"
+        state, turns = self.converse(self.make(FakeLLM(text=text)), SCENARIOS[0])
+        _, offline = self.converse(self.offline, SCENARIOS[0])
+        final = turns[-1]
+        self.assertNotIn("<think>", final.response)
+        self.assertEqual(final.response, offline[-1].response)
+        self.assertEqual(final.usage["llm_errors"], 1)
+        self.assertIn("GROQ_MAX_TOKENS", state["details"]["llm_error"])
+
     def test_the_llm_fills_what_the_rules_miss(self):
         extraction = {"event": "night_wedding", "season": "summer", "jacket_size": 50, "budget": 250000}
         assistant = self.make(FakeLLM(extraction=extraction))

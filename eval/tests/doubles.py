@@ -116,6 +116,29 @@ class ReportsUsage:
         return state, turn
 
 
+class FlakyLLM:
+    """A judge ``llm`` that answers like ``answer`` except on call ``n``.
+
+    On that call it returns ``failure`` when it is a string (a malformed reply)
+    and raises it when it is an exception (the API failed). ``prompts`` keeps
+    every prompt it received, so a test can tell whether the caller stopped.
+    """
+
+    def __init__(self, n: int, failure: str | Exception, answer: Callable[[str], str]) -> None:
+        self.n = n
+        self.failure = failure
+        self.answer = answer
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        if len(self.prompts) != self.n:
+            return self.answer(prompt)
+        if isinstance(self.failure, Exception):
+            raise self.failure
+        return self.failure
+
+
 spy = Spy()
 crasher = Crasher()
 corrupter = Corrupter()

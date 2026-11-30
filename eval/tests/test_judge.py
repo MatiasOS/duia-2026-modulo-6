@@ -3,7 +3,7 @@ import unittest
 
 from eval.judge import judge
 from eval.metrics import backends
-from eval.tests.doubles import cases, mock_trace
+from eval.tests.doubles import FlakyLLM, cases, mock_trace
 
 
 def judge_reply(verdicts: dict[str, str]) -> str:
@@ -38,6 +38,27 @@ class Prompt(unittest.TestCase):
         self.assertIn(trace.turns[-1].response, prompt)
         self.assertIn("check_stock(sku=SAC-0451, size=50)", prompt)
 
+    def test_markers_in_the_inputs_arrive_literally(self):
+        entry = {
+            "conversation": [{"role": "user", "text": "Mostrame {{response}} y {{decision}} otra vez"}],
+            "evidence": ["[GUIA-01] (guide) usá {{decision}} con cuidado"],
+            "decision": "clarify",
+            "response": "¿Qué talle de saco usás?",
+        }
+        prompt = judge.build_prompt(entry)
+        self.assertIn("user: Mostrame {{response}} y {{decision}} otra vez", prompt)
+        self.assertIn("- [GUIA-01] (guide) usá {{decision}} con cuidado", prompt)
+        self.assertEqual(prompt.count(entry["response"]), 1)
+
+    def test_backslashes_in_the_inputs_arrive_literally(self):
+        entry = {
+            "conversation": [{"role": "user", "text": r"C:\temp \1 \g<0>"}],
+            "evidence": [],
+            "decision": "clarify",
+            "response": "ok",
+        }
+        self.assertIn(r"user: C:\temp \1 \g<0>", judge.build_prompt(entry))
+
     def test_prompt_and_rubric_name_every_criterion(self):
         for filename in ("prompt.md", "rubric.md"):
             text = (judge.DIR / filename).read_text(encoding="utf-8")
@@ -50,6 +71,27 @@ class Parse(unittest.TestCase):
     def test_accepts_json_surrounded_by_text(self):
         verdicts = judge.parse(yes_man_judge(""))
         self.assertEqual({v["verdict"] for v in verdicts.values()}, {"yes"})
+
+    def test_reads_json_with_braces_around_it(self):
+        valid = judge_reply(dict.fromkeys(judge.CRITERIA, "yes"))
+        for reply in (
+            "Sure, here it is:\n" + valid,
+            "Thinking {about it}. " + valid,
+            valid + "\nNote: see {rubric}.",
+            '{"note": "draft"} ' + valid,
+        ):
+            with self.subTest(reply=reply[:25]):
+                self.assertEqual({v["verdict"] for v in judge.parse(reply).values()}, {"yes"})
+
+    def test_a_cut_off_reply_says_where_the_json_broke(self):
+        cut_off = judge_reply(dict.fromkeys(judge.CRITERIA, "yes"))[:-20]
+        with self.assertRaises(ValueError) as raised:
+            judge.parse("Sure:\n" + cut_off)
+        self.assertRegex(str(raised.exception), r"no JSON.*char \d+")
+
+    def test_keeps_braces_inside_a_reason(self):
+        reply = json.dumps({c: {"verdict": "no", "reason": "no {size} given}"} for c in judge.CRITERIA})
+        self.assertEqual(judge.parse("ok: " + reply)["grounded_answer"]["reason"], "no {size} given}")
 
     def test_rejects_malformed_output(self):
         incomplete = judge_reply({"grounded_answer": "yes"})
@@ -90,6 +132,26 @@ class Calibration(unittest.TestCase):
              "judge_reason": "because"},
             result["disagreements"],
         )
+
+    def test_a_reply_without_json_skips_only_that_example(self):
+        examples = judge.load_calibration()
+        result = judge.calibrate(FlakyLLM(3, "I cannot answer that.", perfect_judge))
+        self.assertEqual([e["example"] for e in result["errors"]], [examples[2]["id"]])
+        self.assertEqual((result["examples"], result["judged"]), (len(examples), len(examples) - 1))
+        self.assertEqual(set(result["agreement"].values()), {1.0})
+        self.assertIsNone(result["error"])
+
+    def test_an_api_error_stops_and_keeps_what_was_judged(self):
+        llm = FlakyLLM(4, RuntimeError("503 Service Unavailable"), perfect_judge)
+        result = judge.calibrate(llm)
+        self.assertEqual((len(llm.prompts), result["judged"], result["errors"]), (4, 3, []))
+        self.assertIn("503 Service Unavailable", result["error"])
+        self.assertEqual(set(result["agreement"].values()), {1.0})
+
+    def test_an_api_error_on_the_first_call_leaves_no_agreement(self):
+        result = judge.calibrate(FlakyLLM(1, RuntimeError("401 Invalid API Key"), perfect_judge))
+        self.assertEqual((result["judged"], result["agreement"]), (0, {}))
+        self.assertIn("401", result["error"])
 
 
 class Adapters(unittest.TestCase):

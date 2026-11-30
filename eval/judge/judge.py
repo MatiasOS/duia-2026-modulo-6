@@ -67,28 +67,55 @@ def judge_input(trace: CaseTrace) -> dict:
     }
 
 
+MARKER = re.compile(r"\{\{(\w+)\}\}")
+"""A ``{{name}}`` placeholder in prompt.md."""
+
+
 def build_prompt(entry: dict) -> str:
+    """Fill prompt.md's markers in a single pass over the template.
+
+    Inserted text is never scanned again, so a message or an evidence text that
+    contains a marker reaches the judge as written. A marker with no field stays
+    as it is.
+    """
     fields = {
-        "{{conversation}}": "\n".join(f"{m['role']}: {m['text']}" for m in entry["conversation"]),
-        "{{evidence}}": "\n".join(f"- {e}" for e in entry["evidence"]) or "(none)",
-        "{{decision}}": entry["decision"],
-        "{{response}}": entry["response"],
+        "conversation": "\n".join(f"{m['role']}: {m['text']}" for m in entry["conversation"]),
+        "evidence": "\n".join(f"- {e}" for e in entry["evidence"]) or "(none)",
+        "decision": entry["decision"],
+        "response": entry["response"],
     }
-    prompt = (DIR / "prompt.md").read_text(encoding="utf-8")
-    for marker, value in fields.items():
-        prompt = prompt.replace(marker, value)
-    return prompt
+    template = (DIR / "prompt.md").read_text(encoding="utf-8")
+    return MARKER.sub(lambda marker: fields.get(marker.group(1), marker.group(0)), template)
+
+
+def find_verdicts_object(output: str) -> dict:
+    """The first JSON object in the reply that names a criterion, wherever it starts and ends.
+
+    Decoding starts at each ``{`` and stops where the object closes, so braces in
+    the text before or after it, or another object without criteria, do not hide it.
+    Raises ValueError when there is none, with the first decoding error if any
+    (where a reply cut off at the token limit broke), since the reply is not kept.
+    """
+    decoder = json.JSONDecoder()
+    first_error = None
+    for start in (i for i, char in enumerate(output) if char == "{"):
+        try:
+            data, _ = decoder.raw_decode(output, start)
+        except json.JSONDecodeError as e:
+            first_error = first_error or e
+            continue
+        if isinstance(data, dict) and any(criterion in data for criterion in CRITERIA):
+            return data
+    detail = f": {first_error}" if first_error else ""
+    raise ValueError(f"the judge returned no JSON{detail}")
 
 
 def parse(output: str) -> dict:
-    """Parse the judge's JSON into {criterion: {verdict, reason}}. Raises ValueError if malformed."""
-    found = re.search(r"\{.*\}", output, re.DOTALL)
-    if not found:
-        raise ValueError("the judge returned no JSON")
-    try:
-        data = json.loads(found.group(0))
-    except json.JSONDecodeError as e:
-        raise ValueError(f"the judge returned invalid JSON: {e}") from e
+    """Parse the judge's JSON into {criterion: {verdict, reason}}. Raises ValueError if malformed.
+
+    Text around the JSON object is ignored, braces included.
+    """
+    data = find_verdicts_object(output)
     verdicts = {}
     for criterion in CRITERIA:
         item = data.get(criterion)
@@ -109,24 +136,42 @@ def load_calibration() -> list[dict]:
 
 
 def calibrate(llm: LLM, examples: list[dict] | None = None) -> dict:
-    """Agreement of the judge with the hand labels, per criterion, plus every disagreement."""
+    """Agreement of the judge with the hand labels, per criterion, plus every disagreement.
+
+    Agreement is measured over the ``judged`` examples, reported next to the
+    ``examples`` asked for so a partial calibration does not pass for a full one.
+    A malformed reply skips that example and is listed in ``errors``. Any other
+    failure of ``llm`` (the API) stops the calibration: what was judged is kept and
+    the failure goes to ``error``, which is ``None`` when every example was asked.
+    """
     examples = load_calibration() if examples is None else examples
     hits = dict.fromkeys(CRITERIA, 0)
-    disagreements = []
+    disagreements, errors, error, judged = [], [], None, 0
     for example in examples:
-        verdicts = judge(example["input"], llm)
+        try:
+            verdicts = judge(example["input"], llm)
+        except ValueError as e:
+            errors.append({"example": example["id"], "error": str(e)})
+            continue
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"
+            break
+        judged += 1
         for criterion in CRITERIA:
-            judged, human = verdicts[criterion]["verdict"], example["labels"][criterion]
-            if judged == human:
+            verdict, human = verdicts[criterion]["verdict"], example["labels"][criterion]
+            if verdict == human:
                 hits[criterion] += 1
             else:
                 disagreements.append({
-                    "example": example["id"], "criterion": criterion, "human": human, "judge": judged,
+                    "example": example["id"], "criterion": criterion, "human": human, "judge": verdict,
                     "judge_reason": verdicts[criterion]["reason"],
                 })
     return {
         "version": VERSION,
         "examples": len(examples),
-        "agreement": {c: hits[c] / len(examples) for c in CRITERIA} if examples else {},
+        "judged": judged,
+        "agreement": {c: hits[c] / judged for c in CRITERIA} if judged else {},
         "disagreements": disagreements,
+        "errors": errors,
+        "error": error,
     }

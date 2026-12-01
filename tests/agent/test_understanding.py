@@ -480,6 +480,16 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertEqual(second.own_descriptions, {"shirt": "camisa blanca"})
                 self.assertEqual(requested_types(second.context), ["jacket"])
 
+    def test_the_owned_shirt_named_beside_a_jacket_request_or_refused_stays_theirs(self):
+        """A purchase verb asks only for its own phrase; "(ya) la tengo" after the noun owns it; "camisa no" buys nothing."""
+        for message in ("Busco un saco, la camisa ya la tengo", "Prefiero un saco azul porque la camisa es blanca",
+                        "Quiero un saco oscuro, la camisa es blanca", "Camisa ya tengo",
+                        "Busco un saco azul, camisa blanca tengo", "Camisa no", "No, camisa no"):
+            with self.subTest(message=message):
+                second = follow(self.owns_a_shirt, message)
+                self.assertEqual(second.context.own_garments, ["shirt"])
+                self.assertNotEqual(second.wants_shirt, True)
+
     def test_rejecting_one_of_a_garment_not_asked_for_or_owned_changes_nothing(self):
         asks_for_a_jacket = understand("Casamiento de noche en enero, saco talle 50, hasta $300.000",
                                        RequestContext(), {}, "", False)

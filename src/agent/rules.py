@@ -322,6 +322,28 @@ def _asks_to_buy(before: str) -> bool:
     return False
 
 
+OWNED_AFTER = r"\s+(?:(?!no\b|que\b)\w+\s+){0,2}?(?:ya\s+)?(?:(?:la|las|lo|los)\s+)?tengo\b"
+"""Right after a garment noun: the user says they have it ("camisa ya tengo", "la camisa ya la tengo", "camisa blanca tengo").
+
+"que tengo" is ``OWNERSHIP_CLAUSE``'s: "una camisa que tengo un casamiento" asks for one.
+"""
+REFUSED_AFTER = r"\s+no\s*(?:,|$)"
+"""Right after a garment noun, closing its phrase: the user does without it ("camisa no", "no, camisa no")."""
+
+
+def _verb_scope(before: str) -> str:
+    """The words before a garment noun that a purchase verb earlier in its clause still reaches.
+
+    A comma, "porque", "pero" or "que" followed only by a definite article, or by nothing, opens
+    a new statement about the garment ("busco un saco, la camisa ya la tengo"); followed by
+    anything else it continues the list ("quiero un saco, una camisa").
+    """
+    parts = re.split(r",|\bporque\b|\bpero\b|\bque\b", before)
+    if len(parts) > 1 and re.fullmatch(r"\s*(?:(?:el|la|los|las)\s+)?", parts[-1]):
+        return parts[-1]
+    return before
+
+
 def _asks_for_another(rest: str) -> bool:
     """Whether ``rest``, the clause after a dropped garment, asks for another one: a stand-alone "otra" ("mostrame otra").
 
@@ -345,8 +367,10 @@ class Wish(Enum):
 def _wish(text: str, garment: str) -> Optional[Wish]:
     """What the plain ``text`` says about a garment: asked for, dropped, one rejected, or None (only named or absent).
 
-    Each time the noun appears, the words before it in its clause decide. A purchase verb that is
-    not negated, a ``POLITE_REQUEST`` right before it, "y" / "por ahora" / "por el momento" with an
+    Each time the noun appears, the words around it in its clause decide. "(ya) (la) tengo" right
+    after it names it as the user's ("camisa ya tengo"), and "no" closing its phrase drops it
+    ("camisa no"). A purchase verb that is not negated and still reaches the noun (``_verb_scope``),
+    a ``POLITE_REQUEST`` right before it, "y" / "por ahora" / "por el momento" with an
     indefinite article, or the noun opening the clause ask for it. For the garments the store sells
     a list item asks too, with or without the article: the clause start, a comma, or "y" ("una
     camisa también", "saco 50, camisa", "saco 50 y camisa"), and so does a stock question ("¿tenés
@@ -376,11 +400,15 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
                     dropped = True
                 else:
                     return Wish.DROP
+            elif re.match(OWNED_AFTER, rest):
+                continue
+            elif re.match(REFUSED_AFTER, rest):
+                return Wish.DROP
             elif sold and question and re.search(STOCK_QUESTION, before):
                 requested = True
             elif re.search(NAMED, before):
                 continue
-            elif _asks_to_buy(before) or not before.strip() or re.search(item, before):
+            elif _asks_to_buy(_verb_scope(before)) or not before.strip() or re.search(item, before):
                 requested = True
     if requested:
         return Wish.REQUEST

@@ -30,7 +30,7 @@ class RealEmbeddingsTest(unittest.TestCase):
         try:
             cls.dimensions = len(cls.embedder(["probe"])[0])
         except Exception as error:
-            raise unittest.SkipTest(f"embedding model not available: {error}")
+            raise unittest.SkipTest(f"embedding model not available: {error}") from error
         cls._tmp = tempfile.TemporaryDirectory()
         data_dir = ROOT / "data"
         documents = documents_from_seed(seed_data.load_products(data_dir), seed_data.load_guides(data_dir))

@@ -41,18 +41,11 @@ from src.infra import build, manifest
 from src.infra.config import Settings, load_settings
 from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import StockDB
-from src.rag.config import load_llm_settings, read_api_key
+from src.rag.config import read_api_key
 from src.rag.generator import Generator, build_llm
 from src.rag.retriever import Retriever
 
 LLM_MODES = ("auto", "on", "off")
-
-
-def llm_mode() -> str:
-    mode = (os.environ.get("AGENT_LLM") or "auto").strip().lower()
-    if mode not in LLM_MODES:
-        raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
-    return mode
 
 
 def _read_json(path) -> dict:
@@ -111,7 +104,7 @@ class OutfitAssistant:
 
         effective = self.admin.effective()
         mode_from_page = not (self._mode_given or os.environ.get("AGENT_LLM"))
-        mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
+        mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).strip().lower()
         if mode not in LLM_MODES:
             raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
         llm_settings = admin_settings.llm_settings(effective)

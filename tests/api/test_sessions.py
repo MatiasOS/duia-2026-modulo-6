@@ -38,7 +38,7 @@ class SessionStoreTest(unittest.TestCase):
         history = restarted.history(session)
         self.assertEqual(history["user_id"], "U-2041")
         self.assertEqual([t["turn"]["user_input"] for t in history["turns"]], ["hola", "talle 50"])
-        self.assertEqual(restarted.state(session)["context"].sizes, {"jacket": 50})
+        self.assertEqual(history["context"]["sizes"], {"jacket": 50})
 
     def test_sessions_are_independent(self):
         a, b = self.store.create(None, new_state()), self.store.create(None, new_state())
@@ -120,7 +120,7 @@ class SessionStoreTest(unittest.TestCase):
             self.store.run_turn(session, tab_b_turn, expected_turns=0)
         self.assertEqual(ran, [])
         self.assertEqual([t["turn"]["turn_id"] for t in self.store.history(session)["turns"]], [1, 2, 3, 4, 5])
-        self.assertEqual(self.store.state(session)["turn"], 5)
+        self.assertEqual(self.store.run_turn(session, step("que sea gris"), expected_turns=5)["turn"]["turn_id"], 6)
 
     def test_a_request_that_waited_for_a_turn_sent_after_the_same_turns_is_refused(self):
         """Two requests sent after the same turns, the second arriving while the first one's turn runs (the page's timed-out request and its «Reenviar»): the count is checked under the lock, so only the first is saved and the second's turn never runs."""

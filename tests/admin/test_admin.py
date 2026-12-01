@@ -375,7 +375,6 @@ class CatalogTest(unittest.TestCase):
             "products": lambda: self.catalog.save_products(self.catalog.products()),
             "guides": lambda: self.catalog.save_guides(self.catalog.guides()),
             "upsert": lambda: self.catalog.upsert_product(self.new_jacket()),
-            "delete": lambda: self.catalog.delete_product("SAC-0388"),
             "csv": lambda: self.catalog.import_csv(self.catalog.export_csv(), mode="replace"),
             "image": lambda: self.catalog.save_image("SAC-0388", "image/png", base64.b64encode(b"png").decode()),
         }

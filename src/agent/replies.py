@@ -41,7 +41,6 @@ CHANGE_QUESTION = {
 }
 QUESTION_BY_SLOT = {
     "event": "para qué evento es (y si es de día o de noche)",
-    "sizes": "qué talle de saco usás",
     "garment": "qué prenda querés buscar (saco, camisa, pantalón o calzado)",
     "jacket_size": "qué talle de saco usás (por ejemplo, 50)",
     "shirt_size": "qué talle de camisa usás (XS, S, M, L, XL o XXL)",

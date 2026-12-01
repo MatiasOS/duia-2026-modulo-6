@@ -146,12 +146,6 @@ class Catalog:
         products = [p for p in self.products() if p["id"] != product.get("id")]
         return self.save_products(products + [product])
 
-    def delete_product(self, sku: str) -> list[str]:
-        products = self.products()
-        if not any(p["id"] == sku for p in products):
-            raise CatalogError([f"{sku}: not in the catalog"])
-        return self.save_products([p for p in products if p["id"] != sku])
-
     def _write(self, files: dict[str, dict]) -> list[str]:
         """Validate the data with ``files`` replaced, back up the current ones, then write."""
         self._refuse_seed()
@@ -331,8 +325,3 @@ def ignored_columns(text: str) -> list[str]:
     """Header columns that are not in ``CSV_COLUMNS``: the import drops their values."""
     header = next(csv.reader(io.StringIO(text.lstrip("﻿"))), [])
     return [column for column in header if column.strip() and column not in CSV_COLUMNS]
-
-
-def find_image(images_dir: Path, name: str) -> Optional[Path]:
-    path = (images_dir / name).resolve()
-    return path if path.parent == images_dir.resolve() and path.is_file() else None

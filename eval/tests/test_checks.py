@@ -133,10 +133,11 @@ class Conformance(unittest.TestCase):
         self.assertEqual(self.breaking("missing_data", mutate), {"decision", "shape"})
 
     def test_event_and_season_outside_the_vocabulary(self):
+        """A context value outside the closed vocabulary breaks ``context``. The mutator runs inside the iteration that defines it, so the late binding ``B023`` warns about cannot happen (hence its ``noqa``)."""
         for index in (0, -1):
             for field, value in (("event", "boda"), ("season", "otoño")):
                 def mutate(tr):
-                    setattr(tr.turns[index].context, field, value)
+                    setattr(tr.turns[index].context, field, value)  # noqa: B023
                 with self.subTest(turn=index, field=field):
                     self.assertEqual(self.breaking("typical_case", mutate), {"context"})
 

@@ -45,7 +45,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | Validar al menos cinco casos | `eval/fixtures/cases.json` | Matías | listo |
 | Registrar por caso entrada, esperado, salida observada y resultado | `eval/results/delivery/report.md` y `results.json` (agente real, 3 repeticiones) | Matías + Agustín | listo (offline): 5/5 |
 | Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | determinista listo; juez pendiente |
-| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`); juez `grounded_answer` | Matías | determinista listo; juez pendiente |
+| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`) | Matías | determinista listo; juez pendiente |
 | Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez pendiente |
 | Verificar talle, stock y presupuesto | `conformance.real_products`, `checks.viable_combination` | Matías | listo |
 | LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=gpt-4.1-mini` (ADR-0011), `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
@@ -78,7 +78,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 ## Decisiones abiertas
 
 - **Acuerdo del equipo** sobre el contrato (revisión 2) y los ADR 0005–0009.
-- **Corrida con LLM:** con `GROQ_API_KEY`, `python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id delivery-llm`, y después el juez. El modelo del agente está en *preview* (ADR-0008).
+- **Corrida con LLM:** con `GROQ_API_KEY`, `python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id delivery-llm`, y después el juez, que necesita `JUDGE_API_KEY`. El modelo del agente está en *preview* (ADR-0008).
 - **Etiquetas sin revisión humana:** las relevancias de estilo de `cases.json` y `eval/judge/calibration.json`.
 - **Fecha de entrega e hitos:** no figuran en el repo.
 

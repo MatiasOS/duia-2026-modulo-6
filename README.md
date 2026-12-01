@@ -23,14 +23,13 @@ Requisitos: **Python 3.11** y conexión a internet la primera vez (se descargan 
 ```bash
 git clone https://github.com/MatiasOS/duia-2026-modulo-6.git
 cd duia-2026-modulo-6
-git switch feature/chatbot
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python run.py
 ```
 
-Si ya tenés el repositorio original, entrá a `duia-2026-modulo-6` y empezá en `git switch feature/chatbot`. Si ya instalaste las dependencias, activá el entorno con `source .venv/bin/activate` y ejecutá `python run.py`. En PowerShell, creá el entorno con `py -3.11 -m venv .venv` y activalo con `.venv\Scripts\Activate.ps1`.
+Si ya tenés el repositorio original, entrá a `duia-2026-modulo-6` y actualizá `main` con `git switch main` y `git pull`. Si ya instalaste las dependencias, activá el entorno con `source .venv/bin/activate` y ejecutá `python run.py`. En PowerShell, creá el entorno con `py -3.11 -m venv .venv` y activalo con `.venv\Scripts\Activate.ps1`.
 
 Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 

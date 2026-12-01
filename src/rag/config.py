@@ -63,7 +63,7 @@ def load_llm_settings() -> LLMSettings:
 
     ``AGENT_MODEL`` names the agent model; ``GROQ_MODEL`` is still read when it is
     not set (it was the first name of the variable). The judge of the evaluation
-    has its own variable, ``JUDGE_MODEL`` (``eval/judge/groq_judge.py``), so the
+    has its own variable, ``JUDGE_MODEL`` (``eval/judge/run_judge.py``), so the
     two models are configured apart and can be checked to differ.
 
     ``GROQ_TIMEOUT`` bounds every call to Groq. Unlike the model, the temperature

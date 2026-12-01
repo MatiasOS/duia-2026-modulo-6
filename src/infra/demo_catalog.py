@@ -2,7 +2,7 @@
 
 ``data/`` keeps the 17-product seed the benchmark's ground truth is written for
 (``eval/fixtures/cases.json`` lists every viable combination and grades every
-jacket of it). ``data/full/`` is the demo catalog ``run.py`` starts with: 150
+jacket of it). ``data/full/`` is the demo catalog ``run.py`` starts with: 200
 products, many colors, day and night garments, black jackets and tuxedos, and a
 photo for each one.
 

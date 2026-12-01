@@ -69,23 +69,24 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(any("invalid JSON at line" in e for e in validate(self.data).errors))
 
     def test_null_or_non_string_product_texts_are_errors_naming_id_and_field(self):
-        """A null, a number, a list or a blank text is not a name, a description or a color name."""
+        """A null, a number, a list or a blank text is not a name, a description or a color name. The mutator runs inside the iteration that defines it, so the late binding ``B023`` warns about cannot happen (hence its ``noqa``)."""
         for field in ("name", "description", "color_name"):
             for value in (None, 42, ["Saco"], "", "   "):
                 with self.subTest(field=field, value=value):
                     self.restore_seed()
                     pid = json.loads((self.data / "catalog.json").read_text(encoding="utf-8"))["jackets"][0]["id"]
-                    self.edit("catalog.json", lambda c: c["jackets"][0].update({field: value}))
+                    self.edit("catalog.json", lambda c: c["jackets"][0].update({field: value}))  # noqa: B023
                     report = validate(self.data)
                     self.assertFalse(report.ok)
                     self.assertTrue(any(e.startswith(f"{pid}:") and field in e for e in report.errors), report.errors)
 
     def test_any_required_product_field_null_or_a_list_is_an_error_not_an_exception(self):
+        """A required field that is null or a list is reported, not raised. The mutator runs inside the iteration that defines it, so the late binding ``B023`` warns about cannot happen (hence its ``noqa``)."""
         for field in ("id", "type", "name", "color", "color_name", "price", "stock", "season", "description"):
             for value in (None, []):
                 with self.subTest(field=field, value=value):
                     self.restore_seed()
-                    self.edit("catalog.json", lambda c: c["jackets"][0].update({field: value}))
+                    self.edit("catalog.json", lambda c: c["jackets"][0].update({field: value}))  # noqa: B023
                     report = validate(self.data)
                     self.assertFalse(report.ok)
                     self.assertTrue(any(field in e for e in report.errors), report.errors)
@@ -137,10 +138,11 @@ class ValidateTest(unittest.TestCase):
                 self.assertTrue(any(e.startswith("guides.json:") for e in validate(self.data).errors))
 
     def test_a_null_or_non_string_guide_text_or_entry_is_an_error(self):
+        """A guide text that is not a string, or an entry that is not an object, is an error. The mutator runs inside the iteration that defines it, so the late binding ``B023`` warns about cannot happen (hence its ``noqa``)."""
         for value in (None, 7, ["x"]):
             with self.subTest(value=value):
                 self.restore_seed()
-                self.edit("guides.json", lambda g: g["guides"][0].update(text=value))
+                self.edit("guides.json", lambda g: g["guides"][0].update(text=value))  # noqa: B023
                 self.assertTrue(any(e.startswith("GUIA-07:") and "text" in e for e in validate(self.data).errors))
         self.restore_seed()
         self.edit("guides.json", lambda g: g["guides"].append("GUIA-20"))

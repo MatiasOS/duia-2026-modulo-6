@@ -121,7 +121,7 @@ class AssistantTest(unittest.TestCase):
         try:
             build_index(settings, index)
         except Exception as error:
-            raise unittest.SkipTest(f"embedding model not available: {error}")
+            raise unittest.SkipTest(f"embedding model not available: {error}") from error
         finally:
             index.close()
         cls.settings = settings

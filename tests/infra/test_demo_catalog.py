@@ -1,5 +1,4 @@
 """The 200-product installation catalog (data/full) is generated valid, varied and with photos."""
-import json
 import tempfile
 import unittest
 from collections import Counter

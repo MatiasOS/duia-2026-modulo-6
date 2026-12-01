@@ -41,7 +41,7 @@ from src.infra import build, manifest
 from src.infra.config import Settings, load_settings
 from src.infra.corpus_index import CorpusIndex
 from src.infra.stock_db import StockDB
-from src.rag.config import load_llm_settings, read_api_key
+from src.rag.config import read_api_key
 from src.rag.generator import Generator, build_llm
 from src.rag.retriever import Retriever
 

@@ -15,11 +15,10 @@ Restore afterwards: git checkout data/ && rm -rf storage/admin_settings.json sto
 """
 import json
 import sys
-import time
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import sync_playwright
 
 UI = "http://localhost:8501"
 API = "http://localhost:8000"

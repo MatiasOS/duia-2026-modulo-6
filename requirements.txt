@@ -21,6 +21,8 @@ langchain-groq==1.2.1
 # Storage: SQLite stock base (stdlib) + Chroma RAG index with sentence-transformers. src/infra/
 chromadb==1.5.9
 sentence-transformers==5.7.0
+# deepeval 4.3.4 caps click below 8.4, which caps huggingface-hub below 1.31, which newer transformers need.
+transformers<5.18
 python-dotenv==1.2.4
 
 # Access for the course staff: API (FastAPI + uvicorn) and page (Streamlit). src/api/, src/ui/, run.py

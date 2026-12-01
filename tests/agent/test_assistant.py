@@ -597,6 +597,15 @@ class AdminLLMModeTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"AGENT_LLM": "on"}), self.assertRaises(LLMConfigurationError):
             self.start()
 
+    def test_agent_llm_with_surrounding_spaces_is_read_without_them(self):
+        """A launcher that leaves spaces around ``AGENT_LLM`` still picks the mode, and ``on`` still needs a key."""
+        for case, raw in enumerate((" off", "off ", "\tOFF\n")):
+            with self.subTest(case=case), mock.patch.dict(os.environ, {"AGENT_LLM": raw}):
+                running = self.start().describe()
+                self.assertEqual((running["llm"], running["llm_mode"]), ("offline", "off"))
+        with mock.patch.dict(os.environ, {"AGENT_LLM": " on "}), self.assertRaises(LLMConfigurationError):
+            self.start()
+
     def test_a_strict_reload_refuses_an_admin_on_and_applies_nothing(self):
         assistant = self.start()
         before, question = assistant.describe(), replies.clarify(["event"], wedding_pending=True)

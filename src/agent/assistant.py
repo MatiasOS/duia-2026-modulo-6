@@ -48,13 +48,6 @@ from src.rag.retriever import Retriever
 LLM_MODES = ("auto", "on", "off")
 
 
-def llm_mode() -> str:
-    mode = (os.environ.get("AGENT_LLM") or "auto").strip().lower()
-    if mode not in LLM_MODES:
-        raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
-    return mode
-
-
 def _read_json(path) -> dict:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -111,7 +104,7 @@ class OutfitAssistant:
 
         effective = self.admin.effective()
         mode_from_page = not (self._mode_given or os.environ.get("AGENT_LLM"))
-        mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).lower()
+        mode = self._mode_given or (os.environ.get("AGENT_LLM") or effective["llm"]["mode"]).strip().lower()
         if mode not in LLM_MODES:
             raise ValueError(f"AGENT_LLM must be one of {LLM_MODES}, got {mode!r}")
         llm_settings = admin_settings.llm_settings(effective)

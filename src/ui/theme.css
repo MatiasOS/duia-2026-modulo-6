@@ -20,11 +20,18 @@ h1, h2, h3, h4 {
   color: inherit;
 }
 
-.st-key-conversation-list button:disabled {
+.st-key-conversation-list button > div,
+.st-key-scenario-list button > div {
+  justify-content: flex-start;
+}
+
+.st-key-conversation-list button:disabled,
+.st-key-conversation-list button:disabled:hover {
   border-color: transparent;
   background: rgba(128, 128, 128, 0.16);
   color: inherit;
   opacity: 1;
+  cursor: default;
 }
 
 .st-key-conversation-list button p,

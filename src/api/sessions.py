@@ -103,10 +103,6 @@ class SessionStore:
             raise UnknownSession(session_id)
         return row[0]
 
-    def state(self, session_id: str) -> dict:
-        with closing(self._connect()) as db:
-            return decode_state(self._state_row(db, session_id))
-
     def history(self, session_id: str) -> dict:
         with closing(self._connect()) as db:
             state = decode_state(self._state_row(db, session_id))

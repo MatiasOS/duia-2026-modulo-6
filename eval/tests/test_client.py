@@ -28,6 +28,20 @@ class JudgeClientTest(unittest.TestCase):
         self.assertNotIn("max_tokens", fake.requests[0])
         self.assertNotIn("max_completion_tokens", fake.requests[0])
 
+    def test_a_reasoning_effort_is_sent_only_when_set(self):
+        fake = FakeOpenAI(lambda request: "{}", models=("gpt-6-luna",))
+        JudgeClient(fake, "gpt-6-luna", 0, None, "none").complete("hi", "custom")
+        self.assertEqual(fake.requests[0]["reasoning_effort"], "none")
+        client, fake = client_on()
+        client.complete("hi", "custom")
+        self.assertNotIn("reasoning_effort", fake.requests[0])
+
+    def test_gpt_6_luna_has_a_price(self):
+        fake = FakeOpenAI(lambda request: "{}", models=("gpt-6-luna",))
+        client = JudgeClient(fake, "gpt-6-luna", 0)
+        client.complete("hi", "custom")
+        self.assertAlmostEqual(client.usage()["custom"]["cost_usd"], 10 * 0.10 / 1e6 + 5 * 0.50 / 1e6)
+
     def test_a_configured_cap_is_sent_as_max_tokens(self):
         client, fake = client_on()
         client.complete("hi", "custom")

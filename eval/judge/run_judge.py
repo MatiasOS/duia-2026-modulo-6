@@ -6,7 +6,8 @@
 
 The provider comes from ``.env``: ``JUDGE_BASE_URL`` (empty means OpenAI; Groq is
 ``https://api.groq.com/openai/v1``, DeepSeek ``https://api.deepseek.com``), ``JUDGE_API_KEY``
-and ``JUDGE_MODEL`` (default ``gpt-4.1-mini``). To switch provider, change those three.
+and ``JUDGE_MODEL`` (default ``gpt-6-luna``, sent with ``reasoning_effort`` ``none``). To switch
+provider, change those three; ``JUDGE_REASONING_EFFORT`` and ``JUDGE_MAX_TOKENS`` are sent only when set.
 The agent model is read from the run's traces, which
 record the model that ran; ``AGENT_MODEL`` is only checked at start-up and by
 ``--check``.
@@ -47,7 +48,9 @@ from eval.metrics import backends  # noqa: E402
 from eval.run_benchmark import load_cases  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
-DEFAULT_JUDGE_MODEL = "gpt-4.1-mini"
+DEFAULT_JUDGE_MODEL = "gpt-6-luna"
+DEFAULT_JUDGE_REASONING_EFFORT = "none"
+"""Sent with the default model only: at any other effort gpt-6-luna rejects temperature 0 (ADR-0011)."""
 DEFAULT_AGENT_MODEL = "qwen/qwen3.8-27b"
 """Keep in sync with src/rag/config.py."""
 
@@ -62,11 +65,14 @@ def _load_dotenv() -> None:
 
 def settings() -> dict:
     _load_dotenv()
+    model = os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
     return {
         "judge_base_url": os.environ.get("JUDGE_BASE_URL") or None,
-        "judge_model": os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
+        "judge_model": model,
         "judge_temperature": float(os.environ.get("JUDGE_TEMPERATURE") or 0),
         "judge_max_tokens": int(os.environ["JUDGE_MAX_TOKENS"]) if os.environ.get("JUDGE_MAX_TOKENS") else None,
+        "judge_reasoning_effort": os.environ.get("JUDGE_REASONING_EFFORT")
+        or (DEFAULT_JUDGE_REASONING_EFFORT if model == DEFAULT_JUDGE_MODEL else None),
         "version": judge.VERSION,
     }
 
@@ -144,7 +150,10 @@ def judge_client(config: dict) -> JudgeClient:
     served = sorted(m.id for m in client.models.list().data)
     if config["judge_model"] not in served:
         raise SystemExit(f"judge model {config['judge_model']!r} is not served by the provider; served: {served}")
-    return JudgeClient(client, config["judge_model"], config["judge_temperature"], config["judge_max_tokens"])
+    return JudgeClient(
+        client, config["judge_model"], config["judge_temperature"], config["judge_max_tokens"],
+        config.get("judge_reasoning_effort"),
+    )
 
 
 def traced_agent(records: list) -> dict:
@@ -324,12 +333,18 @@ def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
     return lines
 
 
+def _effort(config: dict) -> str:
+    """``, reasoning effort <value>`` when the run sent one; older runs do not record it."""
+    effort = config.get("judge_reasoning_effort")
+    return f", reasoning effort {effort}" if effort else ""
+
+
 def render(result: dict) -> str:
     config = result["config"]
     lines = [
         f"# LLM judge · run `{result['run_id']}`",
         "",
-        f"Judge model `{config['judge_model']}` (temperature {config['judge_temperature']}) · "
+        f"Judge model `{config['judge_model']}` (temperature {config['judge_temperature']}{_effort(config)}) · "
         f"{agent_phrase(result['agent'])} · prompt and rubric v{config['version']}",
         "",
     ]

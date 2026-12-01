@@ -24,6 +24,7 @@ CONFIG = {
     "judge_model": "gpt-4.1-mini",
     "judge_temperature": 0,
     "judge_max_tokens": 4096,
+    "judge_reasoning_effort": None,
     "version": judge.VERSION,
 }
 
@@ -169,7 +170,25 @@ class ConfigurationTest(unittest.TestCase):
         os.environ["JUDGE_BASE_URL"] = ""
         config = run_judge.settings()
         self.assertIsNone(config["judge_base_url"])
-        self.assertEqual(config["judge_model"], "gpt-4.1-mini")
+        self.assertEqual(config["judge_model"], "gpt-6-luna")
+
+    def test_the_default_judge_runs_gpt_6_luna_without_reasoning(self):
+        config = run_judge.settings()
+        self.assertEqual((config["judge_model"], config["judge_reasoning_effort"]), ("gpt-6-luna", "none"))
+
+    def test_another_model_sends_no_reasoning_effort_unless_configured(self):
+        os.environ["JUDGE_MODEL"] = "gpt-4.1-mini"
+        self.assertIsNone(run_judge.settings()["judge_reasoning_effort"])
+        os.environ["JUDGE_REASONING_EFFORT"] = "low"
+        self.assertEqual(run_judge.settings()["judge_reasoning_effort"], "low")
+
+    def test_the_client_sends_the_configured_reasoning_effort(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        fake = FakeOpenAI(lambda request: "{}", models=("gpt-6-luna",))
+        config = {**CONFIG, "judge_model": "gpt-6-luna", "judge_reasoning_effort": "none"}
+        with mock.patch("openai.OpenAI", return_value=fake):
+            run_judge.judge_client(config).complete("hi", "custom")
+        self.assertEqual(fake.requests[0]["reasoning_effort"], "none")
 
     def test_the_token_cap_is_unset_unless_configured(self):
         self.assertIsNone(run_judge.settings()["judge_max_tokens"])
@@ -283,6 +302,12 @@ class JudgeRunTest(unittest.TestCase):
         data = json.loads(saved.read_text(encoding="utf-8"))
         self.assertEqual((status, data["judged"]), (1, 3))
         self.assertIn("503 Service Unavailable", data["error"])
+
+    def test_the_report_names_the_reasoning_effort_when_one_is_sent(self):
+        result = self.judge_traces(CONFIG, {})
+        effort = run_judge.render({**result, "config": {**CONFIG, "judge_reasoning_effort": "none"}})
+        self.assertIn("(temperature 0, reasoning effort none)", effort)
+        self.assertNotIn("reasoning effort", run_judge.render(result))
 
     def test_the_report_names_the_traced_model_not_the_environments(self):
         write_traces(self.results, "r1", load_cases()[:1], {"llm": "groq", "agent_model": "qwen/qwen3.8-27b"})

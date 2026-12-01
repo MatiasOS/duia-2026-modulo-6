@@ -11,23 +11,32 @@ from typing import Any, Callable, Optional
 
 from pydantic import BaseModel
 
-PRICES_PER_MILLION: dict[str, tuple[float, float]] = {"gpt-4.1-mini": (0.40, 1.60)}
+PRICES_PER_MILLION: dict[str, tuple[float, float]] = {"gpt-6-luna": (0.10, 0.50), "gpt-4.1-mini": (0.40, 1.60)}
 """Model id -> (input, output) USD per 1M tokens.
 
-gpt-4.1-mini: the OpenAI price, verified on 2026-12-01 at
-https://developers.openai.com/api/docs/models/gpt-4.1-mini. A model absent here is metered in tokens only.
+OpenAI prices, verified on 2026-12-01 at https://developers.openai.com/api/docs/models/<model id>.
+A model absent here is metered in tokens only.
 """
 
 
 class JudgeClient:
     """Sends single-message prompts through an OpenAI-compatible client and counts the tokens per backend."""
 
-    def __init__(self, openai_client: Any, model: str, temperature: float, max_tokens: Optional[int] = None) -> None:
+    def __init__(
+        self,
+        openai_client: Any,
+        model: str,
+        temperature: float,
+        max_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
+    ) -> None:
         self._client = openai_client
         self.model = model
         self._temperature = temperature
         self._max_tokens = max_tokens
         """Sent as ``max_tokens`` only when set: OpenAI's reasoning models reject that parameter."""
+        self._reasoning_effort = reasoning_effort
+        """Sent as ``reasoning_effort`` only when set: only reasoning models take it."""
         self._usage: dict[str, dict] = {}
 
     def complete(self, prompt: str, backend: str, schema: Optional[type[BaseModel]] = None) -> str:
@@ -43,6 +52,8 @@ class JudgeClient:
         }
         if self._max_tokens is not None:
             request["max_tokens"] = self._max_tokens
+        if self._reasoning_effort is not None:
+            request["reasoning_effort"] = self._reasoning_effort
         if schema is not None:
             request["response_format"] = {
                 "type": "json_schema",

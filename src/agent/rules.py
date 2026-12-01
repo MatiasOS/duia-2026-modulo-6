@@ -203,7 +203,7 @@ GARMENT_NOUNS = (
 )
 """Garment nouns, to tell which garment a numeric size belongs to ("pantalón talle 44")."""
 PURCHASE = (
-    r"\b(?:busco|buscando|necesito|quiero|comprar|sumar|agregar|agregame|tambien|ademas"
+    r"\b(?:busco|buscando|necesito|quiero|comprar|sumar|suma(?:me|le)?|agregar|agrega(?:me|le)?|tambien|ademas"
     r"|me\s+faltan?|elijo|prefiero|vamos\s+con|me\s+quedo\s+con)\b"
 )
 
@@ -260,42 +260,78 @@ SIZE_WORDS = dict([
 """Words users say for the six shirt sizes: XS, S, M, L, XL, XXL."""
 
 
+ARTICLE = r"(?:el|la|los|las|un|una|unos|unas)\s+"
+"""An article the user may put before a garment noun."""
+DROPPED = rf"\b(?:sin|no\s+(?:quiero|necesito|hace\s+falta))\s+(?:{ARTICLE})?$"
+"""Right before a garment noun: the user does without it ("sin camisa", "no quiero el pantalón")."""
+NAMED = (r"\b(?:mi|mis|tengo|tenes|con|para|estos\s+son|estas\s+son|los\s+tengo|ya\s+tengo)\s+"
+         rf"(?:{ARTICLE})?$")
+"""Right before a garment noun: the user only names it, as theirs or as the match for another one."""
+
+
+def _asks_to_buy(before: str) -> bool:
+    """Whether ``before`` holds a purchase verb that "no" does not negate ("no quiero cambiar" asks for nothing)."""
+    for verb in re.finditer(PURCHASE, before):
+        if not re.search(r"\bno\s+(?:\w+\s+)?$", before[:verb.start()]):
+            return True
+    return False
+
+
+def _wish(text: str, garment: str) -> Optional[bool]:
+    """What the plain ``text`` says about a garment: True asked for, False dropped, None only named or absent.
+
+    Each time the noun appears, the words before it in its clause decide. A purchase verb that is
+    not negated, "y" / "por ahora" / "por el momento" with an article, or the noun opening the
+    clause ask for it; a bare "y" does so only for the garments the store sells ("saco 50 y
+    camisa"). "mi", "tengo", "con", "para" and the like right before it only name it. "sin" or
+    "no quiero" right before it drop it, unless a color follows ("no quiero la camisa celeste"):
+    that rejects one and still asks for the garment. A drop anywhere in the text wins.
+    """
+    noun = dict(GARMENT_NOUNS)[garment]
+    colors = "|".join(re.escape(word) for word in sorted(COLOR_WORDS, key=len, reverse=True))
+    article = r"(?:(?:un|unos|una)\s+)" + ("?" if garment in OWNED_SOLD_GARMENT_PATTERNS else "")
+    wish = None
+    for clause in re.split(r"[.;!?\n]", text):
+        for found in re.finditer(noun, clause):
+            before = clause[:found.start()]
+            if re.search(DROPPED, before):
+                if not re.match(rf"\s+(?:{colors})", clause[found.end():]):
+                    return False
+                wish = True
+            elif re.search(NAMED, before):
+                continue
+            elif (_asks_to_buy(before) or not before.strip()
+                  or re.search(rf"\b(?:y|por ahora|por el momento)\s+{article}$", before)):
+                wish = True
+    return wish
+
+
 def _shirt_wish(message: str, reading: Reading) -> None:
-    """Whether the user wants to buy a shirt ("y una camisa") or drops it ("sin camisa")."""
+    """Whether the user asks for a shirt ("sumame una camisa", "y camisa M"), drops it ("sin camisa",
+    "solo el saco") or only mentions it ("el saco para la camisa blanca", "no quiero cambiar la camisa")."""
     text = plain(message)
-    if re.search(r"\b(?:sin|no\s+(?:quiero|necesito|hace\s+falta))\s+(?:la\s+|una\s+)?camisa|\bsolo\s+(?:el\s+)?saco\b", text):
+    if re.search(r"\bsolo\s+(?:el\s+)?saco\b", text):
         reading.wants_shirt = False
         return
-    for clause in re.split(r"[.;!?\n]", text):
-        if re.search(r"\bcamisas?\b", clause) and not re.search(OWNED_SOLD_GARMENT_PATTERNS["shirt"], clause):
-            reading.wants_shirt = True
+    wish = _wish(text, "shirt")
+    if wish is None and reading.optional_shirt:
+        wish = True
+    reading.wants_shirt = wish
 
 
 def _wishes(message: str, reading: Reading) -> None:
-    """Trousers and shoes the user wants to buy ("busco un saco y un pantalón", "pantalón talle 44").
+    """The jacket, trousers and shoes the user asks for ("busco un saco y un pantalón", "pantalón talle 44").
 
-    Without a possessive ("mi pantalón", "tengo zapatos", "con pantalón negro") and with a
-    purchase verb or a size, the garment is a purchase; otherwise it is the user's own.
+    A size makes the garment a purchase unless the user drops it ("sin zapatos, calzo 42"): a drop
+    beats a size. A garment only named ("mi pantalón", "tengo zapatos") is the user's own.
     """
     text = plain(message)
-    for garment, pattern in GARMENT_NOUNS[:3]:
-        noun = pattern
-        if re.search(rf"\b(?:sin|no\s+(?:quiero|necesito|hace\s+falta))\s+(?:el\s+|los\s+|un\s+|unos\s+)?{noun}", text):
-            reading.wants[garment] = False
-            continue
-        if garment in reading.sizes:
-            reading.wants[garment] = True
-            continue
-        for clause in re.split(r"[.;!?\n]", text):
-            for found in re.finditer(noun, clause):
-                before = clause[:found.start()]
-                if re.search(r"\b(?:mi|mis|tengo|tenes|con|estos\s+son|estas\s+son|los\s+tengo|ya\s+tengo)\s+"
-                             r"(?:(?:un|unos|una|el|los|las)\s+)?$", before):
-                    continue
-                if (re.search(PURCHASE, before)
-                        or re.search(r"\b(?:y|por ahora|por el momento)\s+(?:un|unos|una)\s+$", before)
-                        or not before.strip()):
-                    reading.wants[garment] = True
+    for garment, _ in GARMENT_NOUNS[:3]:
+        wish = _wish(text, garment)
+        if wish is None and garment in reading.sizes:
+            wish = True
+        if wish is not None:
+            reading.wants[garment] = wish
 
 
 AMOUNT = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?")
@@ -470,7 +506,8 @@ def declining_clauses(message: str) -> list[str]:
 
 
 def option_focus(message: str) -> Optional[str]:
-    text = plain(message)
+    """The garment the user asks another option of; "no quiero cambiar la camisa" asks for none."""
+    text = re.sub(r"\bno\s+(?:\w+\s+)?cambi\w+", " ", plain(message))
     for garment, noun in GARMENT_NOUNS:
         if re.search(rf"\b(?:opciones?\s+de\s+|alternativas?\s+de\s+"
                      rf"|(?:otr[oa]s?|distint[oa]s?)\s+color(?:es)?\s+(?:de|para)\s+(?:(?:el|la|los|las)\s+)?"

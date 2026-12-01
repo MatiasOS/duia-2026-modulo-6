@@ -24,12 +24,17 @@ OWNS_A_SHIRT = "Casamiento de noche en enero, saco talle 50, ya tengo una camisa
 OWNS_TROUSERS_AND_SHOES = "Casamiento de noche, saco 50 para mi pantalón negro y mis zapatos marrones"
 
 
-def follow(previous: Understanding, message: str) -> Understanding:
+ASKS_FOR_A_SHIRT = "Casamiento de noche en enero, saco talle 50 y camisa M, hasta $300.000"
+ASKS_FOR_TROUSERS = "Casamiento de noche en enero, busco saco talle 50 y pantalón talle 44, hasta $400.000"
+ASKS_FOR_SHOES = "Casamiento de noche en enero, busco saco talle 50 y zapatos, calzo 42, hasta $400.000"
+
+
+def follow(previous: Understanding, message: str, llm_reader=None) -> Understanding:
     """The next turn, carrying everything ``understand`` returned for the last one."""
     return understand(message, previous.context, previous.own_descriptions, previous.event_text,
                       previous.wedding_pending, excluded_colors=previous.excluded_colors,
                       optional_shirt=previous.optional_shirt, wants_shirt=previous.wants_shirt,
-                      wanted=previous.wanted)
+                      wanted=previous.wanted, llm_reader=llm_reader)
 
 
 class FixedReader:
@@ -52,6 +57,22 @@ class RulesTest(unittest.TestCase):
         reading = rules.read("Talle 50. Hasta $280.000, y si alcanza una camisa M.")
         self.assertEqual(reading.sizes, {"jacket": 50, "shirt": "M"})
         self.assertEqual(reading.budget, 280000)
+
+    def test_a_request_asks_for_the_shirt_and_a_mention_only_names_it(self):
+        for message in ("Mejor sumame una camisa", "Sumá una camisa", "Agregame una camisa", "busco saco y camisa",
+                        "saco talle 50 y camisa", "Quiero también una camisa", "y si alcanza una camisa"):
+            with self.subTest(message=message):
+                self.assertIs(rules.read(message).wants_shirt, True)
+        for message in ("¿Qué saco va con la camisa blanca?", "La camisa que tengo es blanca",
+                        "La camisa blanca que tengo es talle M", "Busco un saco para la camisa blanca",
+                        "tengo una camisa blanca", "No quiero cambiar la camisa blanca"):
+            with self.subTest(message=message):
+                self.assertIsNone(rules.read(message).wants_shirt)
+
+    def test_a_negated_purchase_verb_asks_for_nothing(self):
+        for message, garment in (("No necesito comprar zapatos", "shoes"), ("No compro un pantalón", "trousers")):
+            with self.subTest(message=message):
+                self.assertNotIn(garment, rules.read(message).wants)
 
     def test_money_in_words(self):
         self.assertEqual(rules.read("puedo subir hasta 140 mil").budget, 140000)
@@ -242,6 +263,12 @@ class GarmentsTest(unittest.TestCase):
         self.assertEqual((reading.sizes["trousers"], reading.sizes["shoes"]), (44, 42))
         self.assertEqual(reading.own_garments, {})
 
+    def test_sumame_asks_for_trousers_and_shoes(self):
+        for message, garment in (("Mejor sumame un pantalón", "trousers"), ("Mejor sumame unos zapatos", "shoes")):
+            with self.subTest(message=message):
+                reading = rules.read(message)
+                self.assertEqual((reading.wants, reading.own_garments), ({garment: True}, {}))
+
     def test_a_size_goes_to_the_garment_named_before_it(self):
         self.assertEqual(rules.read("saco talle 50 y pantalón talle 46").sizes, {"jacket": 50, "trousers": 46})
         self.assertEqual(rules.read("Uso talle 56").sizes, {"jacket": 56})
@@ -361,7 +388,7 @@ class OwnedOrBoughtTest(unittest.TestCase):
 
     def test_mentioning_the_owned_shirt_keeps_it_theirs(self):
         for message in ("¿Qué saco va con la camisa blanca?", "La camisa que tengo es blanca",
-                        "Subo el presupuesto a $300.000"):
+                        "Subo el presupuesto a $300.000", "No quiero cambiar la camisa blanca"):
             with self.subTest(message=message):
                 second = follow(self.owns_a_shirt, message)
                 self.assertEqual(second.context.own_garments, ["shirt"])
@@ -390,6 +417,36 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertEqual(second.context.own_garments, still_owned)
                 self.assertNotIn(bought, second.own_descriptions)
                 self.assertEqual(requested_types(second.context), searched)
+
+    def test_asking_for_trousers_or_shoes_the_user_had_without_a_size_buys_them(self):
+        first = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
+        for message, bought, still_owned in (("Mejor sumame un pantalón", "trousers", ["shoes"]),
+                                             ("Mejor sumame unos zapatos", "shoes", ["trousers"])):
+            with self.subTest(message=message):
+                second = follow(first, message)
+                self.assertEqual(second.context.own_garments, still_owned)
+                self.assertNotIn(bought, second.own_descriptions)
+                self.assertIs(second.wanted[bought], True)
+                self.assertEqual(second.context.sizes, {"jacket": 50})
+
+    def test_rejecting_one_garment_keeps_searching_that_garment(self):
+        for opening, message, searched in (
+                (ASKS_FOR_A_SHIRT, "No quiero la camisa celeste, mostrame otra", ["jacket", "shirt"]),
+                (ASKS_FOR_TROUSERS, "No quiero el pantalón gris, mostrame otro", ["jacket", "trousers"]),
+                (ASKS_FOR_TROUSERS, "No quiero el pantalón gris, mostrame un pantalón 44 negro", ["jacket", "trousers"]),
+                (ASKS_FOR_SHOES, "No quiero los zapatos marrones, mostrame otros", ["jacket", "shoes"]),
+                (ASKS_FOR_A_SHIRT, "No quiero el saco azul, mostrame otro", ["jacket", "shirt"])):
+            with self.subTest(message=message):
+                first = understand(opening, RequestContext(), {}, "", False)
+                self.assertEqual(requested_types(follow(first, message).context), searched)
+
+    def test_dropping_a_garment_stops_searching_it(self):
+        for opening, message in ((ASKS_FOR_A_SHIRT, "Mejor sin camisa"), (ASKS_FOR_A_SHIRT, "No quiero camisa"),
+                                 (ASKS_FOR_A_SHIRT, "Solo el saco"), (ASKS_FOR_TROUSERS, "Mejor sin pantalón"),
+                                 (ASKS_FOR_SHOES, "Sin zapatos")):
+            with self.subTest(message=message):
+                first = understand(opening, RequestContext(), {}, "", False)
+                self.assertEqual(requested_types(follow(first, message).context), ["jacket"])
 
     def test_asking_for_a_sized_shirt_the_user_had_searches_it(self):
         for message in ("Mejor sumame una camisa M", "talle M"):
@@ -519,6 +576,11 @@ class LLMEchoTest(unittest.TestCase):
         reader = FixedReader(sizes={"shirt": "M"}, wants_shirt=False)
         u = understand("mejor sin camisa", previous, {}, "", False, wants_shirt=True, llm_reader=reader)
         self.assertEqual((u.context.sizes, u.wants_shirt), ({"jacket": 50}, False))
+
+    def test_a_drop_the_model_reads_in_a_rejection_does_not_drop_the_shirt(self):
+        first = understand(ASKS_FOR_A_SHIRT, RequestContext(), {}, "", False)
+        second = follow(first, "No quiero la camisa celeste, mostrame otra", llm_reader=FixedReader(wants_shirt=False))
+        self.assertEqual((second.wants_shirt, requested_types(second.context)), (True, ["jacket", "shirt"]))
 
     def test_an_invented_event_is_not_understood(self):
         reader = FixedReader(event="other", event_text="saludo")

@@ -41,3 +41,16 @@ h1, h2, h3, h4 {
   aspect-ratio: 3 / 4;
   object-fit: cover;
 }
+
+[data-testid="stSidebarHeader"] {
+  height: 2.25rem;
+  margin-bottom: 0.25rem;
+}
+
+@media (min-width: 768px) {
+  [data-testid="stMainBlockContainer"],
+  [data-testid="stBottomBlockContainer"] {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}

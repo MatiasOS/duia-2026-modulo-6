@@ -44,11 +44,11 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | --- | --- | --- | --- |
 | Validar al menos cinco casos | `eval/fixtures/cases.json` | Matías | listo |
 | Registrar por caso entrada, esperado, salida observada y resultado | `eval/results/delivery/report.md` y `results.json` (agente real, 3 repeticiones) | Matías + Agustín | listo (offline): 5/5 |
-| Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | determinista listo; juez corrido en el piloto con `gpt-4.1-mini` (calibración sin firmar, #48) |
-| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`) | Matías | determinista listo; juez corrido en el piloto con `gpt-4.1-mini` (calibración sin firmar, #48) |
-| Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez corrido en el piloto con `gpt-4.1-mini` (calibración sin firmar, #48) |
+| Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
+| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`) | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
+| Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
 | Verificar talle, stock y presupuesto | `conformance.real_products`, `checks.viable_combination` | Matías | listo |
-| LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=gpt-4.1-mini` (ADR-0011), `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
+| LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=gpt-6-luna`, con `reasoning_effort` `none` (ADR-0011), `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
 | LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | **pendiente** (requiere `JUDGE_API_KEY`) |
 | Indicar qué función cumple cada framework (evaluación) | ADR-0011; sección «Semantic metrics» de `judge.md` | Matías | listo: piloto `main-groq-pilot-20261201` (5 casos, 1 repetición) |
 | Informar al menos un hallazgo concreto | `docs/INFORME.md` §6 | en conjunto | listo: 4 hallazgos |
@@ -87,5 +87,5 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 - Cinco casos y un corpus de 25 documentos: las métricas de retrieval y de ranking son indicativas, no estadísticas.
 - El oráculo modela un evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos.
 - La fairness mide lo que ofrece el catálogo por talle, no cómo trata el agente a cada grupo.
-- El juez LLM y las métricas de RAGAS y DeepEval corrieron sobre una sola repetición del piloto `main-groq-pilot-20261201` (5 casos), con `gpt-4.1-mini`. Las etiquetas de calibración del juez siguen sin firmar (#48), así que sus veredictos son indicativos.
+- El juez LLM y las métricas de RAGAS y DeepEval corrieron sobre una sola repetición del piloto `main-groq-pilot-20261201` (5 casos), con `gpt-6-luna`. Las etiquetas de calibración del juez siguen sin firmar (#48), así que sus veredictos son indicativos.
 - El seed no tiene datos de co-compra: "usuarios similares" no se puede implementar ni evaluar sin ampliarlo.

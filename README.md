@@ -50,7 +50,7 @@ Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 | SQLite (stock) y Chroma (índice RAG) | sí, son locales | `STORAGE_DIR`, `EMBEDDING_MODEL` |
 | Hugging Face (descarga del modelo de embeddings) | solo la primera vez | queda en la caché local |
 | Groq (LLM del agente) | no: sin clave corre offline | `GROQ_API_KEY`, `AGENT_MODEL` (por defecto `qwen/qwen3.8-27b`), `AGENT_LLM=auto\|on\|off` |
-| Juez LLM de la evaluación (compatible con OpenAI) | solo para correr el juez | `JUDGE_API_KEY`, `JUDGE_MODEL` (por defecto `gpt-4.1-mini`), `JUDGE_BASE_URL` (vacío es OpenAI) |
+| Juez LLM de la evaluación (compatible con OpenAI) | solo para correr el juez | `JUDGE_API_KEY`, `JUDGE_MODEL` (por defecto `gpt-6-luna`), `JUDGE_BASE_URL` (vacío es OpenAI) |
 
 Para usar Groq, copiá el ejemplo con `cp .env.example .env` y completá `GROQ_API_KEY` en ese archivo. Luego ejecutá `python run.py`. Git ignora `.env`.
 

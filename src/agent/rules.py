@@ -224,7 +224,8 @@ GARMENT_NOUNS = (
 """Garment nouns, to tell which garment a numeric size belongs to ("pantalón talle 44")."""
 PURCHASE = (
     r"\b(?:busco|buscando|necesito|necesitaria|quiero|comprar|sumar|suma(?:me|le|s)?|agregar|agrega(?:me|le|s)?"
-    r"|pone(?:me|le|s)?|inclui(?:me|le|s)?|tambien|ademas|me\s+faltan?|me\s+hacen?\s+falta|elijo|prefiero"
+    r"|pone(?:me|le)|pone(?=\s+(?:un|una|unos|unas)\b)|inclui(?:me|le|s)?|tambien|ademas|me\s+faltan?"
+    r"|me\s+hacen?\s+falta|elijo|prefiero"
     r"|vamos\s+con|me\s+quedo\s+con)\b"
 )
 POLITE_REQUEST = (r"\b(?:mostrame|dame|quisiera|me\s+gustaria)\s+(?:(?:ver|probar|llevar|sumar|agregar)\s+)?"
@@ -329,30 +330,33 @@ def _asks_to_buy(before: str) -> bool:
     return False
 
 
-OWNED_AFTER = r"\s+(?:(?!no\b|que\b)\w+\s+){0,2}?(?:ya\s+)?(?:(?:la|las|lo|los)\s+)?tengo\b"
-"""Right after a garment noun: the user says they have it ("camisa ya tengo", "la camisa ya la tengo", "camisa blanca tengo").
+REFUSED_AFTER = r"\s+no\s*(?:,|$)|\s+no\s+(?:me\s+)?(?:hace\s+falta|necesito|quiero)\b"
+"""Right after a garment noun: the user does without it ("camisa no", "no, camisa no", "camisa no hace falta")."""
 
-"que tengo" is ``OWNERSHIP_CLAUSE``'s: "una camisa que tengo un casamiento" asks for one.
-"""
-REFUSED_AFTER = r"\s+no\s*(?:,|$)"
-"""Right after a garment noun, closing its phrase: the user does without it ("camisa no", "no, camisa no")."""
+
+def _owned_after(colors: str) -> str:
+    """Right after a garment noun: the user says they have it ("camisa ya tengo", "la camisa ya la tengo").
+
+    Only words that describe the garment ("blanca", "ya", "también") may come between, and
+    "tengo" closes the phrase or names one ("pantalón tengo uno negro"): "zapatos y tengo hasta
+    400 mil", "camisa porque tengo un casamiento" and "camisa tengo que comprar" own nothing.
+    """
+    return (rf"\s+(?:(?:{colors}|ya|tambien|todavia)\s+){{0,2}}(?:(?:la|las|lo|los)\s+)?tengo\b(?!\s+que\b)"
+            r"(?=\s*(?:[,.;!?]|$)|\s+(?:uno|una|unos|unas)\b)")
+
+
+def _stated_after(colors: str) -> str:
+    """Right after a garment noun: a statement about it ("la camisa es blanca"), not a request."""
+    return rf"\s+(?:(?:{colors})\s+)?(?:es|son)\b"
+
+
+def _owns_earlier(before: str) -> bool:
+    """Whether the words before a garment noun say the user has something ("ya tengo los zapatos y …")."""
+    return re.search(r"\btengo\b", before) is not None and re.search(r"\bno\s+tengo\b", before) is None
 ASKED_AFTER = r"\s+(?:tambien\b|(?:me\s+)?(?:recomendas|recomendarias|sugeris|sugeririas)\b)"
 """Right after a garment noun: the user asks for it ("la camisa también", "¿qué camisa me recomendás?")."""
 FOLLOW_UP = r"(?:^|,)[\s¿¡]*y\s+(?:el|la|los|las)\s+$"
 """Right before a garment noun the store sells, opening the clause: a follow-up asking about it ("¿y la camisa?")."""
-
-
-def _verb_scope(before: str) -> str:
-    """The words before a garment noun that a purchase verb earlier in its clause still reaches.
-
-    A comma, "porque", "pero" or "que" followed only by a definite article, or by nothing, opens
-    a new statement about the garment ("busco un saco, la camisa ya la tengo"); followed by
-    anything else it continues the list ("quiero un saco, una camisa").
-    """
-    parts = re.split(r",|\bporque\b|\bpero\b|\bque\b", before)
-    if len(parts) > 1 and re.fullmatch(r"\s*(?:(?:el|la|los|las)\s+)?", parts[-1]):
-        return parts[-1]
-    return before
 
 
 def _asks_for_another(rest: str) -> bool:
@@ -377,15 +381,17 @@ class Wish(Enum):
 
 
 def _wish(text: str, garment: str) -> Optional[Wish]:
-    """What the plain ``text`` says about a garment: asked for, dropped, one rejected, or None (only named or absent).
+    """What the plain ``text`` says about a garment: asked for (``REQUEST``, ``ASKS_BACK``), dropped, one rejected, or None.
 
-    Each time the noun appears, the words around it in its clause decide. "(ya) (la) tengo" right
-    after it names it as the user's ("camisa ya tengo"), and "no" closing its phrase drops it
-    ("camisa no"). "también" or "me recomendás" right after it ask for it (``ASKED_AFTER``), and so
-    does, for the garments the store sells, a clause that opens "¿y la …?" (``FOLLOW_UP``); with a
-    definite article ("la camisa también", "¿y la camisa?") that is ``Wish.ASKS_BACK``, which may
-    point at the user's own garment instead.
-    A purchase verb that is not negated and still reaches the noun (``_verb_scope``),
+    None means only named or absent. Each time the noun appears, the words around it in its
+    clause decide. Right after it, "(ya) (la) tengo" says it is the user's ("camisa ya tengo",
+    ``_owned_after``) and a copula describes it ("la camisa es blanca", ``_stated_after``): both
+    only name it; "no" or "no hace falta" drops it (``REFUSED_AFTER``). "también" or "me recomendás"
+    right after it ask for it (``ASKED_AFTER``), and so does, for the garments the store sells, a
+    clause that opens "¿y la …?" (``FOLLOW_UP``); with a definite article ("la camisa también",
+    "¿y la camisa?") that is ``Wish.ASKS_BACK``, which may point at the user's own garment instead.
+    "también" after the user said they have something ("ya tengo los zapatos y el pantalón también")
+    only names it. A purchase verb that is not negated,
     a ``POLITE_REQUEST`` right before it, "y" / "por ahora" / "por el momento" with an
     indefinite article, or the noun opening the clause ask for it. For the garments the store sells
     a list item asks too, with or without the article: the clause start, a comma, or "y" ("una
@@ -402,6 +408,7 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
     colors = "|".join(re.escape(word) for word in sorted(COLOR_WORDS, key=len, reverse=True))
     sold = garment in OWNED_SOLD_GARMENT_PATTERNS
     item = rf"{LIST_ITEM}(?:(?:un|unos|una)\s+)?$" if sold else rf"{ADDED}(?:un|unos|una)\s+$"
+    owned_after, stated_after = _owned_after(colors), _stated_after(colors)
     requested, asked_back, rejected, dropped = False, False, False, False
     for clause in re.finditer(r"[^.;!?\n]+", text):
         question = "¿" in clause[0] or text.startswith("?", clause.end())
@@ -416,7 +423,7 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
                     dropped = True
                 else:
                     return Wish.DROP
-            elif re.match(OWNED_AFTER, rest):
+            elif re.match(owned_after, rest) or re.match(stated_after, rest):
                 continue
             elif re.match(REFUSED_AFTER, rest):
                 return Wish.DROP
@@ -424,9 +431,11 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
                 requested = True
             elif re.search(NAMED, before):
                 continue
-            elif _asks_to_buy(_verb_scope(before)) or not before.strip() or re.search(item, before):
+            elif _asks_to_buy(before) or not before.strip() or re.search(item, before):
                 requested = True
             elif re.match(ASKED_AFTER, rest) or (sold and re.search(FOLLOW_UP, before)):
+                if re.match(r"\s+tambien\b", rest) and _owns_earlier(before):
+                    continue
                 if re.search(r"\b(?:el|la|los|las)\s+$", before):
                     asked_back = True
                 else:

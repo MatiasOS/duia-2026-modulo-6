@@ -484,7 +484,8 @@ class OwnedOrBoughtTest(unittest.TestCase):
         """A purchase verb asks only for its own phrase; "(ya) la tengo" after the noun owns it; "camisa no" buys nothing."""
         for message in ("Busco un saco, la camisa ya la tengo", "Prefiero un saco azul porque la camisa es blanca",
                         "Quiero un saco oscuro, la camisa es blanca", "Camisa ya tengo",
-                        "Busco un saco azul, camisa blanca tengo", "Camisa no", "No, camisa no"):
+                        "Busco un saco azul, camisa blanca tengo", "Camisa no", "No, camisa no",
+                        "Camisa no hace falta", "Camisa no necesito"):
             with self.subTest(message=message):
                 second = follow(self.owns_a_shirt, message)
                 self.assertEqual(second.context.own_garments, ["shirt"])
@@ -497,6 +498,58 @@ class OwnedOrBoughtTest(unittest.TestCase):
                         "Y la camisa?", "Ok, ¿y la camisa?", "¿Qué camisa me recomendás?"):
             with self.subTest(message=message):
                 self.assertIs(follow(first, message).wants_shirt, True)
+
+    def test_a_purchase_list_buys_every_garment_it_names(self):
+        for message, bought in (
+                ("Casamiento de noche en enero, busco saco talle 50, pantalón y zapatos, hasta $400.000",
+                 {"trousers", "shoes"}),
+                ("Quiero saco, pantalón y zapatos", {"trousers", "shoes"}),
+                ("Busco saco, pantalón, zapatos", {"trousers", "shoes"}),
+                ("Necesito saco, pantalón y camisa para un casamiento", {"trousers", "shirt"}),
+                ("Quiero el saco, el pantalón y la camisa", {"trousers", "shirt"}),
+                ("Necesito el saco, la camisa y los zapatos", {"shirt", "shoes"}),
+                ("Busco un saco, la camisa y los zapatos para un casamiento de noche", {"shirt", "shoes"}),
+                ("Quiero que la camisa sea celeste", {"shirt"})):
+            with self.subTest(message=message):
+                result = understand(message, RequestContext(), {}, "", False)
+                self.assertEqual(result.context.own_garments, [])
+                for garment in bought:
+                    self.assertIs(result.wants_shirt if garment == "shirt" else result.wanted.get(garment), True)
+
+    def test_tengo_about_something_else_does_not_make_the_garment_theirs(self):
+        asks_for_a_jacket = understand("Casamiento de noche en enero, saco talle 50, hasta $300.000",
+                                       RequestContext(), {}, "", False)
+        asks_for_trousers = understand(ASKS_FOR_TROUSERS, RequestContext(), {}, "", False)
+        for previous, message, garment in (
+                (asks_for_a_jacket, "Necesito zapatos y tengo hasta 400 mil", "shoes"),
+                (asks_for_a_jacket, "Necesito unos zapatos porque tengo un casamiento", "shoes"),
+                (asks_for_a_jacket, "Zapatos tengo que comprar", "shoes"),
+                (asks_for_a_jacket, "Necesito una camisa porque tengo un casamiento", "shirt"),
+                (asks_for_a_jacket, "Busco una camisa y tengo hasta 80 mil", "shirt"),
+                (asks_for_a_jacket, "camisa tengo que comprar", "shirt"),
+                (asks_for_trousers, "Busco un pantalón porque tengo poco tiempo", "trousers")):
+            with self.subTest(message=message):
+                second = follow(previous, message)
+                self.assertEqual(second.context.own_garments, [])
+                self.assertIs(second.wants_shirt if garment == "shirt" else second.wanted.get(garment), True)
+
+    def test_tambien_after_owning_one_garment_owns_the_next(self):
+        for message, garment in (("Ya tengo los zapatos y el pantalón también", "trousers"),
+                                 ("Tengo camisa y el pantalón también", "trousers"),
+                                 ("La camisa la tengo, el pantalón también", "trousers"),
+                                 ("Tengo camisa, los zapatos también", "shoes")):
+            with self.subTest(message=message):
+                result = understand(message, RequestContext(), {}, "", False)
+                self.assertIn(garment, result.context.own_garments)
+                self.assertNotEqual(result.wanted.get(garment), True)
+
+    def test_asking_how_to_wear_a_garment_buys_nothing(self):
+        first = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
+        for message in ("¿La camisa se pone por dentro del pantalón?", "¿Ponés la camisa adentro del pantalón?"):
+            with self.subTest(message=message):
+                second = follow(first, message)
+                self.assertEqual(second.context.own_garments, ["trousers", "shoes"])
+                self.assertEqual(requested_types(second.context), ["jacket"])
 
     def test_a_follow_up_with_a_definite_article_on_an_owned_garment_keeps_it_theirs(self):
         """«la camisa también» and «¿y la camisa?» ask for a shirt, unless the user has one: then they point at it."""

@@ -150,6 +150,13 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(schema["components"]["schemas"]["NewSession"]["properties"]["user_id"]["description"],
                          "U-2041, U-3187 or null for a new user")
 
+    def test_the_interactive_docs_page_is_served_at_docs(self):
+        reply = self.client.get("/docs")
+        self.assertEqual(reply.status_code, 200)
+        self.assertIn("text/html", reply.headers["content-type"])
+        self.assertIn("Outfit assistant · Module 6 project", reply.text)
+        self.assertIn("/openapi.json", reply.text)
+
     def test_a_message_over_2000_characters_is_refused_with_422_before_any_turn(self):
         reply = self.client.post("/sessions/s1/messages", json={"message": "x" * 2001})
         self.assertEqual(reply.status_code, 422)

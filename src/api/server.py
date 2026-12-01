@@ -67,7 +67,6 @@ app = FastAPI(
     ),
     version="1.0.0",
     lifespan=lifespan,
-    docs_url=None,
     redoc_url=None,
 )
 

@@ -1,6 +1,6 @@
 # Cómo cargar productos, guías y perfiles nuevos
 
-Hay dos juegos de datos. `data/` es el set chico que usa el benchmark: no lo cambies sin actualizar `eval/fixtures/cases.json`. `data/full/` es el catálogo de instalación de 150 prendas que levanta `run.py`, y es el que se edita desde el admin. Para regenerarlo desde cero: `python -m src.infra.demo_catalog`.
+Hay dos juegos de datos. `data/` es el set chico que usa el benchmark: no lo cambies sin actualizar `eval/fixtures/cases.json`. `data/full/` es el catálogo de instalación de 200 prendas que levanta `run.py`, y es el que se edita desde el admin. Para regenerarlo desde cero: `python -m src.infra.demo_catalog`.
 
 Cada producto declara en `occasions` los eventos para los que sirve: una lista con `night_wedding`, `day_wedding`, `cocktail`, `office`, `outdoor`, `casual` o `formal`. Es la única fuente (ADR-0010): un producto sin `occasions` no sirve para ningún evento. Para un casamiento de noche, el asistente se queda con los productos que declaran `night_wedding`. Para otro evento, reconoce la ocasión en las palabras del usuario («casamiento de día», «cóctel», «entrevista») y se queda con los productos que la declaran.
 

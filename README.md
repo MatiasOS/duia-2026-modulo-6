@@ -23,14 +23,13 @@ Requisitos: **Python 3.11** y conexión a internet la primera vez (se descargan 
 ```bash
 git clone https://github.com/MatiasOS/duia-2026-modulo-6.git
 cd duia-2026-modulo-6
-git switch feature/chatbot
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python run.py
 ```
 
-Si ya tenés el repositorio original, entrá a `duia-2026-modulo-6` y empezá en `git switch feature/chatbot`. Si ya instalaste las dependencias, activá el entorno con `source .venv/bin/activate` y ejecutá `python run.py`. En PowerShell, creá el entorno con `py -3.11 -m venv .venv` y activalo con `.venv\Scripts\Activate.ps1`.
+Si ya tenés el repositorio original, entrá a `duia-2026-modulo-6` y actualizá `main` con `git switch main` y `git pull`. Si ya instalaste las dependencias, activá el entorno con `source .venv/bin/activate` y ejecutá `python run.py`. En PowerShell, creá el entorno con `py -3.11 -m venv .venv` y activalo con `.venv\Scripts\Activate.ps1`.
 
 Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 
@@ -85,7 +84,7 @@ Hay más entradas en la página: cambio de preferencia (color verde y $230.000),
 
 Otras formas de acceso:
 
-- **API**: en <http://localhost:8000>, `POST /sessions` crea la conversación y `POST /sessions/{id}/messages` envía cada mensaje. Con `expected_turns` (cuántos turnos tenía a la vista quien escribe), la API responde 409 sin correr el turno si la conversación ya tiene otra cantidad; sin ese campo, el mensaje se agrega al final. `GET /scenarios` devuelve las entradas preparadas.
+- **API**: en <http://localhost:8000>, `POST /sessions` crea la conversación y `POST /sessions/{id}/messages` envía cada mensaje. Con `expected_turns` (cuántos turnos tenía a la vista quien escribe), la API responde 409 sin correr el turno si la conversación ya tiene otra cantidad; sin ese campo, el mensaje se agrega al final. `GET /scenarios` devuelve las entradas preparadas. La documentación interactiva (Swagger UI) está en <http://localhost:8000/docs>; Swagger UI carga sus archivos desde un CDN, así que sin conexión a internet se ve en blanco.
 - **Terminal, sin servidor**: `python -m src.demo` corre todas las entradas preparadas, `python -m src.demo success problem` corre algunas y `python -m src.demo --chat` abre un chat interactivo.
 
 Para repetir la prueba de selección en Chrome, con la app abierta y Playwright instalado en el entorno de pruebas:

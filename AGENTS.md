@@ -77,7 +77,7 @@ tienda, usando RAG y verificando talle/stock/precio contra una base estructurada
 ## Cómo ejecutar las acciones (pipeline)
 
 Un turno corre las etapas que necesita, en este orden, y cada una emite un
-`Etapa` con su duración (usá `time.perf_counter()` alrededor de cada una).
+`Stage` con su duración (usá `time.perf_counter()` alrededor de cada una).
 `understand_request` y `generate_response` corren siempre.
 
 1. `understand_request` (LLM) — extraé evento, estación, talle, presupuesto,

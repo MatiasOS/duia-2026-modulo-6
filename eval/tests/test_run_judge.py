@@ -33,13 +33,15 @@ def judge_reply(_prompt: str) -> str:
     return json.dumps({c: {"verdict": "yes", "reason": "ok"} for c in judge.CRITERIA})
 
 
-def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | None = None) -> None:
-    """Write ``<results>/<run_id>/traces.json`` with the mock's trace of each case, at repetition 1.
+def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | None = None, repetitions: int = 1) -> None:
+    """Write ``<results>/<run_id>/traces.json`` with the mock's trace of each case, once per repetition.
 
-    ``meta``, when given, becomes the ``meta`` of every trace.
+    The records go repetition by repetition, as the benchmark writes them. ``meta``, when given,
+    becomes the ``meta`` of every trace.
     """
     runs = [
-        {"case_id": c["id"], "repetition": 1, "trace": harness.run_case(mock_assistant, c).to_dict(), "error": None}
+        {"case_id": c["id"], "repetition": repetition, "trace": harness.run_case(mock_assistant, c).to_dict(), "error": None}
+        for repetition in range(1, repetitions + 1)
         for c in cases
     ]
     if meta is not None:
@@ -47,6 +49,21 @@ def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | Non
             run["trace"]["meta"] = meta
     (results / run_id).mkdir(parents=True)
     (results / run_id / "traces.json").write_text(json.dumps(runs), encoding="utf-8")
+
+
+class DoubtsLater:
+    """A judge ``llm`` that says yes to every criterion on its first ``n`` calls and no to ``grounded_answer`` after."""
+
+    def __init__(self, n: int) -> None:
+        self.n = n
+        self.calls = 0
+
+    def __call__(self, _prompt: str) -> str:
+        self.calls += 1
+        verdicts = {c: {"verdict": "yes", "reason": "ok"} for c in judge.CRITERIA}
+        if self.calls > self.n:
+            verdicts["grounded_answer"] = {"verdict": "no", "reason": "the total is not in the evidence"}
+        return json.dumps(verdicts)
 
 
 def stub_scorer(_backend: str, _client: JudgeClient):
@@ -403,9 +420,9 @@ class MetricsRunTest(unittest.TestCase):
     def test_every_case_is_scored_by_every_backend(self):
         status = run_main(["--run-id", "r1"], judge_reply, self.results)
         metrics = self.saved()["metrics"]
-        faithfulness = metrics["scores"]["typical_case"]["faithfulness"]
+        faithfulness = metrics["scores"]["1"]["typical_case"]["faithfulness"]
         self.assertEqual({b: s["value"] for b, s in faithfulness.items()}, {"ragas": 0.75, "deepeval": 0.75, "custom": 1.0})
-        self.assertNotIn("custom", metrics["scores"]["typical_case"]["answer_relevancy"])
+        self.assertNotIn("custom", metrics["scores"]["1"]["typical_case"]["answer_relevancy"])
         self.assertEqual(len(metrics["comparison"]["faithfulness"]), 3)
         self.assertEqual(metrics["usage"]["custom"]["calls"], len(self.cases))
         self.assertEqual(status, 0)
@@ -419,7 +436,7 @@ class MetricsRunTest(unittest.TestCase):
             return score
 
         status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=ragas_fails)
-        scores = self.saved()["metrics"]["scores"]["typical_case"]["context_recall"]
+        scores = self.saved()["metrics"]["scores"]["1"]["typical_case"]["context_recall"]
         self.assertIsNone(scores["ragas"]["value"])
         self.assertTrue(scores["ragas"]["error"])
         self.assertIn("429", scores["ragas"]["reason"])
@@ -437,7 +454,7 @@ class MetricsRunTest(unittest.TestCase):
             status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=None, openai=FakeOpenAI(reply))
         saved = self.saved()
         self.assertTrue(all(item["verdicts"] for item in saved["judged"]))
-        for case_id, by_metric in saved["metrics"]["scores"].items():
+        for case_id, by_metric in saved["metrics"]["scores"]["1"].items():
             for metric, by_backend in by_metric.items():
                 for backend, score in by_backend.items():
                     label = (case_id, metric, backend)
@@ -452,7 +469,7 @@ class MetricsRunTest(unittest.TestCase):
                     else:
                         self.assertIsNone(score["value"], label)
                         self.assertIn("response_format json_schema is not supported", score["reason"], label)
-        typical = saved["metrics"]["scores"]["typical_case"]
+        typical = saved["metrics"]["scores"]["1"]["typical_case"]
         self.assertIsNotNone(typical["faithfulness"]["custom"]["value"])
         self.assertIsNotNone(typical["tool_correctness"]["deepeval"]["value"])
         self.assertIsNone(typical["answer_relevancy"]["ragas"]["value"])
@@ -465,7 +482,7 @@ class MetricsRunTest(unittest.TestCase):
             return lambda _metric, _inputs: 0.75
 
         status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=deepeval_missing)
-        scores = self.saved()["metrics"]["scores"]["typical_case"]
+        scores = self.saved()["metrics"]["scores"]["1"]["typical_case"]
         for metric in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "tool_correctness"):
             if "deepeval" in scores[metric]:
                 cell = scores[metric]["deepeval"]
@@ -486,7 +503,7 @@ class MetricsRunTest(unittest.TestCase):
     def test_a_backend_that_never_ran_reads_not_run(self):
         run_main(["--run-id", "r1"], judge_reply, self.results)
         saved = self.saved()
-        for by_metric in saved["metrics"]["scores"].values():
+        for by_metric in saved["metrics"]["scores"]["1"].values():
             for by_b in by_metric.values():
                 by_b.pop("deepeval", None)
         lines = run_judge.semantic_section(saved["metrics"], CONFIG)
@@ -512,9 +529,9 @@ class MetricsRunTest(unittest.TestCase):
             run_main(["--run-id", "r1"], judge_reply, self.results, framework=interrupted)
         saved = self.saved()
         self.assertTrue(saved["judged"])
-        backends_seen = {b for by_metric in saved["metrics"]["scores"].values() for by_b in by_metric.values() for b in by_b}
+        backends_seen = {b for by_metric in saved["metrics"]["scores"]["1"].values() for by_b in by_metric.values() for b in by_b}
         self.assertEqual(backends_seen, {"ragas", "custom"})
-        self.assertEqual(saved["metrics"]["scores"]["typical_case"]["faithfulness"]["ragas"]["value"], 0.75)
+        self.assertEqual(saved["metrics"]["scores"]["1"]["typical_case"]["faithfulness"]["ragas"]["value"], 0.75)
 
     def test_the_report_reads_by_stage_case_usage_and_agreement(self):
         run_main(["--run-id", "r1"], judge_reply, self.results)
@@ -537,10 +554,113 @@ class MetricsRunTest(unittest.TestCase):
         path.write_text(json.dumps(runs), encoding="utf-8")
         status = run_main(["--run-id", "r2"], judge_reply, self.results)
         saved = json.loads((self.results / "r2" / "judge.json").read_text(encoding="utf-8"))
-        score = saved["metrics"]["scores"]["gone"]["faithfulness"]["ragas"]
+        score = saved["metrics"]["scores"]["1"]["gone"]["faithfulness"]["ragas"]
         self.assertIsNone(score["value"])
         self.assertIn("KeyError", score["reason"])
         self.assertEqual(status, 1)
+
+
+class RepetitionsTest(unittest.TestCase):
+    """A run with two repetitions of every case: what the judge covers and how the report adds them up."""
+
+    def setUp(self):
+        self.results = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.results)
+        env = mock.patch.dict(os.environ, {"AGENT_MODEL": "meta-llama/llama-4-scout-17b"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.cases = load_cases()
+        write_traces(self.results, "r1", self.cases, repetitions=2)
+
+    def saved(self) -> dict:
+        return json.loads((self.results / "r1" / "judge.json").read_text(encoding="utf-8"))
+
+    def report(self) -> str:
+        return (self.results / "r1" / "judge.md").read_text(encoding="utf-8")
+
+    def row(self, start: str) -> str:
+        return next(line for line in self.report().splitlines() if line.startswith(start))
+
+    def test_every_repetition_is_judged_by_default(self):
+        status = run_main(["--run-id", "r1"], judge_reply, self.results)
+        saved = self.saved()
+        self.assertEqual(status, 0)
+        self.assertEqual(saved["repetitions"], [1, 2])
+        self.assertEqual(
+            [(j["repetition"], j["case_id"]) for j in saved["judged"]],
+            [(repetition, c["id"]) for repetition in (1, 2) for c in self.cases],
+        )
+        self.assertEqual(set(saved["metrics"]["scores"]), {"1", "2"})
+        self.assertIn("Judged repetition(s): 1, 2", self.report())
+
+    def test_one_repetition_can_be_judged_alone(self):
+        run_main(["--run-id", "r1", "--repetition", "2"], judge_reply, self.results)
+        saved = self.saved()
+        self.assertEqual(saved["repetitions"], [2])
+        self.assertEqual({j["repetition"] for j in saved["judged"]}, {2})
+        self.assertEqual(set(saved["metrics"]["scores"]), {"2"})
+
+    def test_a_repetition_the_run_does_not_have_is_refused_before_any_call(self):
+        llm = FlakyLLM(0, "unused", judge_reply)
+        status = run_main(["--run-id", "r1", "--repetition", "9"], llm, self.results)
+        self.assertEqual(status, 1)
+        self.assertEqual(llm.prompts, [])
+        self.assertFalse((self.results / "r1" / "judge.json").exists())
+
+    def test_the_report_counts_each_verdict_across_repetitions(self):
+        run_main(["--run-id", "r1"], DoubtsLater(len(self.cases)), self.results)
+        self.assertEqual(
+            self.row("| `typical_case` |"),
+            "| `typical_case` | yes 2/2 | yes 1/2 · no 1/2 | yes 2/2 | yes 2/2 | yes 2/2 |",
+        )
+
+    def test_a_verdict_that_changes_is_listed_with_its_repetition_and_reason(self):
+        run_main(["--run-id", "r1"], DoubtsLater(len(self.cases)), self.results)
+        report = self.report()
+        self.assertEqual(
+            report.count("- **grounded_answer** (repetition 2) — no: the total is not in the evidence"), len(self.cases)
+        )
+        self.assertEqual(report.count("- **right_action** — yes: ok"), len(self.cases))
+        self.assertNotIn("**right_action** (repetition 2)", report)
+
+    def test_scores_are_kept_per_repetition_and_summarised_per_case(self):
+        run_main(["--run-id", "r1"], DoubtsLater(len(self.cases)), self.results)
+        metrics = self.saved()["metrics"]
+        self.assertEqual(metrics["scores"]["1"]["typical_case"]["faithfulness"]["custom"]["value"], 1.0)
+        self.assertEqual(metrics["scores"]["2"]["typical_case"]["faithfulness"]["custom"]["value"], 0.0)
+        summary = metrics["summary"]
+        self.assertEqual(summary["typical_case"]["faithfulness"]["custom"], {"mean": 0.5, "min": 0.0, "max": 1.0, "n": 2})
+        self.assertEqual(summary["typical_case"]["faithfulness"]["ragas"], {"mean": 0.75, "min": 0.75, "max": 0.75, "n": 2})
+        self.assertIsNone(summary["missing_data"]["context_recall"]["custom"])
+
+    def test_the_report_gives_each_score_its_mean_and_range(self):
+        run_main(["--run-id", "r1"], DoubtsLater(len(self.cases)), self.results)
+        report = self.report()
+        self.assertTrue(
+            self.row("| generator | faithfulness |").endswith("| 0.50 (n=10; 0.00–1.00 across repetitions) |"),
+            self.row("| generator | faithfulness |"),
+        )
+        self.assertEqual(self.row("| response | answer_relevancy |"), "| response | answer_relevancy | 0.75 (n=10) | 0.75 (n=10) | - |")
+        self.assertIn("| faithfulness | 0.75 | 0.75 | 0.50 [0.00–1.00] |", report)
+        self.assertEqual(report.count("- context_recall / custom: the case has no relevant_contexts"), 2)
+
+    def test_agreement_pairs_every_case_of_every_repetition(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        [pair] = [p for p in self.saved()["metrics"]["comparison"]["answer_relevancy"] if p["pair"] == "ragas vs deepeval"]
+        self.assertEqual(pair["n"], 2 * len(self.cases))
+
+    def test_an_api_error_in_a_later_repetition_keeps_the_finished_ones(self):
+        llm = FlakyLLM(len(self.cases) + 2, RuntimeError("503 Service Unavailable"), judge_reply)
+        status = run_main(["--run-id", "r1"], llm, self.results)
+        saved = self.saved()
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            [(j["repetition"], j["case_id"]) for j in saved["judged"]],
+            [(1, c["id"]) for c in self.cases] + [(2, self.cases[0]["id"])],
+        )
+        self.assertIn("503 Service Unavailable", saved["error"])
+        self.assertEqual(self.row("| `typical_case` |"), "| `typical_case` | yes 2/2 | yes 2/2 | yes 2/2 | yes 2/2 | yes 2/2 |")
+        self.assertEqual(self.row("| `missing_data` |"), "| `missing_data` | yes 1/1 | yes 1/1 | yes 1/1 | yes 1/1 | yes 1/1 |")
 
 
 class RenderLanguageTest(unittest.TestCase):
@@ -552,18 +672,20 @@ class RenderLanguageTest(unittest.TestCase):
         write_traces(self.results, "r1", load_cases()[:1])
         with mock.patch.object(run_judge, "RESULTS", self.results):
             result = run_judge.judge_run("r1", judge_reply, CONFIG)
-        result["judged"].append({"case_id": result["judged"][0]["case_id"], "input": {}, "verdicts": None, "error": "the judge returned no JSON"})
+        result["judged"].append(
+            {"case_id": "missing_data", "repetition": 1, "input": {}, "verdicts": None, "error": "the judge returned no JSON"}
+        )
         result["error"] = "RuntimeError: 503 Service Unavailable"
         case_id = result["judged"][0]["case_id"]
         result["metrics"] = {
-            "scores": {case_id: {
+            "scores": {"1": {case_id: {
                 "faithfulness": {
                     "ragas": {"value": None, "reason": "RuntimeError: 429 Too Many Requests", "error": True},
                     "deepeval": {"value": 0.5, "reason": None, "error": False},
                     "custom": {"value": 1.0, "reason": None, "error": False},
                 },
                 "answer_relevancy": {"ragas": {"value": 0.7, "reason": None, "error": False}},
-            }},
+            }}},
             "usage": {"custom": {"calls": 2, "prompt_tokens": 20, "completion_tokens": 10, "cost_usd": None}},
             "comparison": {"faithfulness": [{"pair": "deepeval vs custom", "n": 1, "mad": 0.5, "pearson": None}]},
             "versions": {"ragas": "0.4.4", "deepeval": "4.3.4"},

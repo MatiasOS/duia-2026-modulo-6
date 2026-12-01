@@ -88,6 +88,10 @@ class FakeAdminApi:
             return response(200, {"products": self.products, "guides": GUIDES})
         if (method, path) == ("GET", "/admin/catalog/export"):
             return response(200, b"id,name\n")
+        if (method, path) == ("PUT", "/admin/catalog/products"):
+            self.products = [dict(p, stock=dict((size, int(units)) for size, units in
+                                                 (pair.split(":") for pair in p["stock"].split(";") if pair)))
+                             for p in kwargs["json"]["products"]]
         return response(200, {"ok": True, "warnings": []})
 
 
@@ -328,14 +332,14 @@ class AdminPageTest(unittest.TestCase):
                          ["colors", "guides_editor", "months", "products_editor", "sizes"])
         self.assertEqual({call.kwargs["num_rows"] for call in editor.call_args_list}, {"delete"})
 
-    def test_agregar_fila_adds_a_blank_products_row(self):
+    def test_add_row_adds_a_blank_products_row(self):
         with mock.patch.object(st, "data_editor", wraps=st.data_editor) as editor:
             at = self.open_page()
             at.button(key="add-row-products_editor").click().run()
         self.assertFalse(at.exception)
         self.assertEqual(len(editor_calls(editor, "products_editor")[-1].args[0]), len(PRODUCTS) + 1)
 
-    def test_agregar_fila_waits_for_unsaved_edits(self):
+    def test_add_row_waits_for_unsaved_edits(self):
         self.assertFalse(self.open_page().button(key="add-row-products_editor").disabled)
         pending = {"edited_rows": {0: {"name": "Otro"}}, "added_rows": [], "deleted_rows": []}
         self.assertTrue(self.open_page(pending).button(key="add-row-products_editor").disabled)
@@ -354,11 +358,26 @@ class AdminPageTest(unittest.TestCase):
         at.button(key="add-row-products_editor").click().run()
         at.button(key="add-row-products_editor").click().run()
         at.session_state["products_editor"] = {
-            "edited_rows": {2: {"id": "SAC-0002", "type": "jacket", "name": "Saco gris"}},
+            "edited_rows": {0: {"id": "SAC-0002", "type": "jacket", "name": "Saco gris"}},
             "added_rows": [], "deleted_rows": []}
         at = click(at.run(), "Guardar catálogo y reconstruir")
         self.assertFalse(at.exception)
         self.assertEqual(saved_products(self.api), ["SAC-0001", "CAM-0001", "SAC-0002"])
+
+    def test_an_added_row_shows_first(self):
+        with mock.patch.object(st, "data_editor", wraps=st.data_editor) as editor:
+            at = self.open_page()
+            at.button(key="add-row-products_editor").click().run()
+        first = editor_calls(editor, "products_editor")[-1].args[0].iloc[0].drop("preview")
+        self.assertTrue(first.isna().all(), first.to_dict())
+
+    def test_saving_another_table_keeps_the_rows_added_here(self):
+        with mock.patch.object(st, "data_editor", wraps=st.data_editor) as editor:
+            at = self.open_page()
+            at.button(key="add-row-products_editor").click().run()
+            at = click(at, "Guardar reglas")
+        self.assertFalse(at.exception)
+        self.assertEqual(len(editor_calls(editor, "products_editor")[-1].args[0]), len(PRODUCTS) + 1)
 
     def test_no_warning_without_pending_table_edits(self):
         for state in (None, {"edited_rows": {}, "added_rows": [], "deleted_rows": []}):
@@ -388,7 +407,7 @@ class AdminPageLookTest(unittest.TestCase):
         self.assertIsNone(download.call_args.kwargs.get("icon"))
         self.assertEqual(download.call_args.args[0], "Descargar catálogo actual (CSV)")
 
-    def test_a_changed_section_shows_a_modificado_badge(self):
+    def test_a_changed_section_shows_a_changed_badge(self):
         self.api.changed = ["llm"]
         at = self.open_page()
         self.assertIn("#### Modelo de lenguaje :orange-badge[modificado]", [m.value for m in at.markdown])

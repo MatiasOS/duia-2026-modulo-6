@@ -24,6 +24,8 @@ OCCASION_LABEL = {
     "night_wedding": "casamiento de noche", "day_wedding": "casamiento de día", "cocktail": "cóctel",
     "office": "oficina", "outdoor": "aire libre", "casual": "casual", "formal": "formal",
 }
+RULE_EDITORS = ("colors", "months", "sizes")
+"""The editors of the Reglas tab, all saved by «Guardar reglas»."""
 SECTION_TITLE = {
     "llm": "Modelo de lenguaje", "assistant": "Textos del asistente", "prompts": "Prompts",
     "replies": "Respuestas fijas", "retrieval": "Recuperación (RAG)", "ranking": "Ranking", "recommendations": "Recomendaciones",
@@ -79,10 +81,12 @@ def fetch(path: str) -> Any | None:
     return None
 
 
-def run(action, success: str) -> None:
+def run(action, success: str, editors: tuple[str, ...] = ()) -> None:
     """Call the API, then show the result (errors from the validator, one per line).
 
-    The message is kept across the rerun that refreshes every tab with the saved data.
+    The message is kept across the rerun that refreshes every tab with the saved data. A success
+    clears the rows added with «Agregar fila» to ``editors``, the tables whose data the action
+    saved or reloaded; the other tables keep theirs.
     """
     try:
         with st.spinner("Guardando y aplicando…"):
@@ -95,7 +99,8 @@ def run(action, success: str) -> None:
     except requests.RequestException as error:
         st.error(failure_notice(error))
         return
-    st.session_state.pop("blank_rows", None)
+    for key in editors:
+        st.session_state.get("blank_rows", {}).pop(key, None)
     st.session_state.flash = (success, (result or {}).get("warnings", []))
     st.rerun()
 
@@ -128,17 +133,23 @@ def editable_table(frame: pd.DataFrame, key: str, **editor_kwargs) -> pd.DataFra
     """An editor whose columns sort by clicking their header, with «Agregar fila» above it.
 
     Streamlit sorts an editor only while it cannot add rows (``num_rows="delete"``), so the button
-    adds them: each click appends a blank row to the data. New data makes a new editor, which drops
-    the unsaved edits, so the button waits while the table has any. A successful save clears the
-    blank rows (``run``).
+    adds them: each click puts a blank row at the top of the table, in sight, and the rows come back
+    in their original order with the new ones last. New data makes a new editor, which drops the
+    unsaved edits, so the button waits while the table has any; it is drawn after the editor
+    registers, so a save that replaced the editor enables it at once. A successful save clears the
+    blank rows of the tables it saved (``run``).
     """
-    pending = pending_edits(key)
-    st.button("Agregar fila", key=f"add-row-{key}", disabled=pending, on_click=add_blank_row, args=(key,),
-              help="Guardá los cambios de la tabla antes de agregar una fila" if pending else None)
+    slot = st.container()
     blank = st.session_state.get("blank_rows", {}).get(key, 0)
     if blank:
-        frame = pd.concat([frame, pd.DataFrame([dict.fromkeys(frame.columns)] * blank)], ignore_index=True)
-    return st.data_editor(frame, num_rows="delete", key=key, **editor_kwargs)
+        start = int(frame.index.max()) + 1 if len(frame) else 0
+        added = pd.DataFrame([dict.fromkeys(frame.columns)] * blank, index=range(start, start + blank))
+        frame = pd.concat([added, frame])
+    edited = st.data_editor(frame, num_rows="delete", key=key, **editor_kwargs)
+    pending = pending_edits(key)
+    slot.button("Agregar fila", key=f"add-row-{key}", disabled=pending, on_click=add_blank_row, args=(key,),
+                help="Guardá los cambios de la tabla antes de agregar una fila" if pending else None)
+    return edited.sort_index()
 
 
 def filled(rows: list[dict]) -> list[dict]:
@@ -251,7 +262,8 @@ with tabs[0]:
         for row in rows:
             row["price"] = int(row["price"]) if str(row["price"]).strip() not in ("", "nan") else ""
         run(lambda: api("PUT", "/admin/catalog/products", json={"products": rows}),
-            f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.")
+            f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.",
+            editors=("products_editor",))
 
 with tabs[1]:
     unsaved_edits_warning()
@@ -273,12 +285,14 @@ with tabs[1]:
             if upload is not None and st.button("Subir imagen"):
                 content_type = upload.type if upload.type != "image/jpg" else "image/jpeg"
                 payload = {"content_type": content_type, "data_base64": base64.b64encode(upload.getvalue()).decode()}
-                run(lambda: api("POST", f"/admin/catalog/products/{sku}/image", json=payload), "Imagen subida.")
+                run(lambda: api("POST", f"/admin/catalog/products/{sku}/image", json=payload), "Imagen subida.",
+                    editors=("products_editor",))
             url = st.text_input("…o URL pública", value=current.get("image", "") if
                                 str(current.get("image", "")).startswith("http") else "")
             if st.button("Usar esta URL") and url:
                 updated = [dict(p, image=url) if p["id"] == sku else p for p in products]
-                run(lambda: api("PUT", "/admin/catalog/products", json={"products": updated}), "Imagen actualizada.")
+                run(lambda: api("PUT", "/admin/catalog/products", json={"products": updated}), "Imagen actualizada.",
+                    editors=("products_editor",))
         with_images = [p for p in products if p.get("image")]
         if with_images:
             st.divider()
@@ -300,7 +314,7 @@ with tabs[2]:
     if st.button("Guardar guías y reconstruir", type="primary"):
         rows = filled(edited_guides.fillna("").to_dict("records"))
         run(lambda: api("PUT", "/admin/catalog/guides", json={"guides": rows}),
-            f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.")
+            f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.", editors=("guides_editor",))
 
 with tabs[3]:
     unsaved_edits_warning()
@@ -323,7 +337,7 @@ with tabs[3]:
                 st.error(f"No se pudo mostrar la vista previa: {error}")
             if st.button("Importar", type="primary"):
                 run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
-                    "Importación aplicada. La base y el índice RAG se reconstruyeron.")
+                    "Importación aplicada. La base y el índice RAG se reconstruyeron.", editors=("products_editor",))
     st.divider()
     st.subheader("Exportar")
     csv_text = fetch("/admin/catalog/export")
@@ -341,11 +355,13 @@ def section_header(section: str) -> None:
 
 def reset_button(section: str) -> None:
     if section in changed and st.button("Restaurar valores por defecto", key=f"reset-{section}"):
-        run(lambda: api("DELETE", f"/admin/settings/{section}"), "Valores por defecto restaurados.")
+        run(lambda: api("DELETE", f"/admin/settings/{section}"), "Valores por defecto restaurados.",
+            editors=RULE_EDITORS if section == "rules" else ())
 
 
 def save(section: str, values: dict) -> None:
-    run(lambda: api("PUT", f"/admin/settings/{section}", json=values), "Configuración guardada y aplicada.")
+    run(lambda: api("PUT", f"/admin/settings/{section}", json=values), "Configuración guardada y aplicada.",
+        editors=RULE_EDITORS if section == "rules" else ())
 
 
 with tabs[4]:

@@ -10,7 +10,7 @@ Informe del trabajo: [`docs/INFORME.md`](docs/INFORME.md). Esta rama unifica las
 
 | Integrante | Parte | Dónde |
 | --- | --- | --- |
-| **Matías** | Evaluación: contrato, benchmark, métricas, juez LLM | `eval/`, `docs/CONTRACT.md`, ADR 0001–0006 |
+| **Matías** | Evaluación: contrato, benchmark, métricas, juez LLM | `eval/`, `docs/CONTRACT.md`, ADR 0001–0006 y 0011 |
 | **Jesús** | Datos y RAG: base de stock, índice Chroma, retriever, generador | `src/infra/`, `src/rag/`, ADR 0007–0008 |
 | **Agustín** | Chatbot: agente LangGraph, API, página Streamlit, arranque único | `src/agent/`, `src/api/`, `src/ui/`, `run.py`, ADR 0009 |
 
@@ -52,7 +52,7 @@ Abrí <http://localhost:8501> cuando veas `Page ready`. El comando de arranque:
 | Groq (LLM del agente) | no: sin clave corre offline | `GROQ_API_KEY`, `AGENT_MODEL` (por defecto `qwen/qwen3.8-27b`), `AGENT_LLM=auto\|on\|off` |
 | Juez LLM de la evaluación (compatible con OpenAI) | solo para correr el juez | `JUDGE_API_KEY`, `JUDGE_MODEL` (por defecto `gpt-6-luna`), `JUDGE_BASE_URL` (vacío es OpenAI) |
 
-Para usar Groq, copiá el ejemplo con `cp .env.example .env` y completá `GROQ_API_KEY` en ese archivo. Luego ejecutá `python run.py`. Git ignora `.env`.
+Para usar Groq, copiá el ejemplo con `cp .env.example .env` y completá `GROQ_API_KEY` en ese archivo. Luego ejecutá `python run.py`. Para el juez, completá `JUDGE_API_KEY` en el mismo archivo. Git ignora `.env`.
 
 ## Cómo probarlo
 
@@ -143,10 +143,10 @@ DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=on python eval/run_benchmark.py --as
 
 Para evaluar el asistente de referencia sin agente, ejecutá `python eval/run_benchmark.py`.
 
-**Juez LLM** (necesita `JUDGE_API_KEY`; el modelo juez tiene que ser de otra familia que el del agente). `--run-id` también calcula las métricas de RAGAS y DeepEval y las suma a `judge.md` (ADR-0011):
+**Juez LLM** (necesita `JUDGE_API_KEY`; el modelo juez tiene que ser de otra familia que el del agente). `--run-id` también calcula las métricas de RAGAS y DeepEval y las suma a `judge.md`, con el acuerdo entre backends y el costo de cada uno. Juzgar 5 casos cuesta unos USD 0,03 con `gpt-6-luna`. Una métrica que falla queda `n/a` con su motivo, la corrida sigue y `run_judge` sale con 1 (ADR-0011):
 
 ```bash
-python -m eval.judge.run_judge --check                 # muestra AGENT_MODEL y JUDGE_MODEL y verifica que difieran
+python -m eval.judge.run_judge --check                 # muestra AGENT_MODEL y JUDGE_MODEL, verifica sus familias y dice si hay JUDGE_API_KEY
 python -m eval.judge.run_judge --calibrate             # acuerdo con eval/judge/calibration.json
 python -m eval.judge.run_judge --run-id v2-groq        # juzga la corrida -> eval/results/v2-groq/judge.md
 ```
@@ -164,7 +164,7 @@ src/demo.py              entradas preparadas en la terminal
 src/rag/                 retriever (incluye guías por faceta), evidencia, prompt, generador Groq
 src/infra/               base de stock SQLite (check_stock), índice Chroma, validador de datos y build
 data/                    seed sintético: catálogo, guías, perfiles, popularidad
-eval/                    contrato, harness, benchmark, métricas, juez LLM (run_judge.py)
+eval/                    contrato, harness, benchmark, métricas, juez LLM, RAGAS y DeepEval (run_judge.py)
 tests/                   tests de src/ (agent/, rag/, infra/)
 docs/INFORME.md          informe breve: problema, decisiones, diagrama, resultados, hallazgos, limitaciones
 docs/AGENT.md            cómo funciona el agente y cómo cambiarlo
@@ -195,9 +195,10 @@ Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 - [x] **API + página Streamlit + arranque único** (`python run.py`), con conversaciones persistentes
 - [x] Color descartado, «otra opción», camisa opcional y relajación de pares de restricciones (de la versión Codex)
 - [x] Validador de datos antes del build
-- [x] Juez LLM conectado a Groq con `JUDGE_MODEL` separado de `AGENT_MODEL` (`eval/judge/run_judge.py`)
+- [x] Juez LLM con un cliente compatible con OpenAI (`gpt-6-luna` por defecto), con `JUDGE_MODEL` separado de `AGENT_MODEL` (`eval/judge/run_judge.py`)
+- [x] RAGAS y DeepEval junto al juez, con acuerdo entre backends y costo por backend; probados en el piloto `main-groq-pilot-20261201` (ADR-0011)
 - [x] Versiones fijadas (`requirements.txt`, Python 3.11) y README reproducible
 - [x] Borrador del informe con diagrama, resultados y hallazgos (`docs/INFORME.md`)
-- [ ] Con acceso a Groq: correr el benchmark de la v2 con LLM, calibrar el juez, juzgar la corrida y cotejar el resultado con la revisión humana
+- [ ] Corrida final con LLM (#48): benchmark con Groq en varias repeticiones, juez, RAGAS y DeepEval sobre ella, y cotejo con la revisión humana
 - [ ] Revisión humana de las etiquetas (`calibration.json`, relevancias de `cases.json`)
 - [ ] Acuerdo del equipo sobre los ADR propuestos y cierre del informe

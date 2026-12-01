@@ -7,6 +7,7 @@ purpose, and asserts what the reader sees or what the API received.
 """
 import ast
 import copy
+import re
 import unittest
 from typing import Any
 from unittest import mock
@@ -38,6 +39,8 @@ FAILURES = ((500, "La API respondió 500: Internal Server Error"), (422, "La API
             (requests.ReadTimeout("read timed out"), "5 minutos"),
             (requests.ConnectionError("refused"), "No responde la API"),
             (requests.ConnectTimeout("connect timeout"), "No responde la API"))
+ICON = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]")
+"""Emoji and pictographic symbols."""
 
 
 def page_constant(name: str):
@@ -63,6 +66,7 @@ class FakeAdminApi:
         self.password_changes_at: tuple[str, str] | None = None
         self.sent: list[tuple[str, str, Any]] = []
         self.data_is_seed = False
+        self.changed: list[str] = []
 
     def request(self, method, url, headers=None, timeout=None, **kwargs) -> requests.Response:
         path = urlsplit(url).path
@@ -78,7 +82,7 @@ class FakeAdminApi:
             raise failure
         if (method, path) == ("GET", "/admin/settings"):
             return response(200, {"effective": self.effective, "defaults": admin_settings.defaults(),
-                                  "changed": [], "running": RUNNING, "env_mode": None,
+                                  "changed": self.changed, "running": RUNNING, "env_mode": None,
                                   "data_is_seed": self.data_is_seed})
         if (method, path) == ("GET", "/admin/catalog"):
             return response(200, {"products": self.products, "guides": GUIDES})
@@ -314,3 +318,27 @@ class AdminPageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdminPageLookTest(unittest.TestCase):
+    def setUp(self):
+        self.api = FakeAdminApi()
+        self.enterContext(mock.patch("requests.request", side_effect=self.api.request))
+
+    def open_page(self) -> AppTest:
+        at = AppTest.from_file(str(PAGE), default_timeout=30).run()
+        self.assertFalse(at.exception)
+        return at
+
+    def test_the_page_shows_no_icon(self):
+        with mock.patch.object(st, "download_button", wraps=st.download_button) as download:
+            at = self.open_page()
+        self.assertEqual(at.title[0].value, "Administración")
+        self.assertEqual([b.label for b in at.button if b.proto.icon or ICON.search(b.label)], [])
+        self.assertIsNone(download.call_args.kwargs.get("icon"))
+        self.assertEqual(download.call_args.args[0], "Descargar catálogo actual (CSV)")
+
+    def test_a_changed_section_shows_a_modificado_badge(self):
+        self.api.changed = ["llm"]
+        at = self.open_page()
+        self.assertIn("#### Modelo de lenguaje :orange-badge[modificado]", [m.value for m in at.markdown])

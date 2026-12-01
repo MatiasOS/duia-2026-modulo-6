@@ -29,7 +29,7 @@ SECTION_TITLE = {
     "rules": "Reglas",
 }
 
-st.set_page_config(page_title="Administración · Asistente de vestuario", page_icon="🛠️", layout="wide",
+st.set_page_config(page_title="Administración · Asistente de vestuario", layout="wide",
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 
 
@@ -138,7 +138,7 @@ def bounded(label: str, value: int | float, low: int | float, high: int | float 
     return shown
 
 
-st.title("🛠️ Administración")
+st.title("Administración")
 st.caption(f"Catálogo, guías de estilo, imágenes y configuración del asistente. API: {API_URL}")
 
 try:
@@ -210,7 +210,7 @@ with tabs[0]:
         },
         disabled=["preview"],
     )
-    if st.button("💾 Guardar catálogo y reconstruir", type="primary"):
+    if st.button("Guardar catálogo y reconstruir", type="primary"):
         rows = edited.drop(columns=["preview"]).fillna("").to_dict("records")
         for row in rows:
             row["price"] = int(row["price"]) if str(row["price"]).strip() not in ("", "nan") else ""
@@ -261,7 +261,7 @@ with tabs[2]:
         column_config={"id": st.column_config.TextColumn("ID", help="GUIA-##", required=True),
                        "text": st.column_config.TextColumn("Texto", width="large", required=True)},
     )
-    if st.button("💾 Guardar guías y reconstruir", type="primary"):
+    if st.button("Guardar guías y reconstruir", type="primary"):
         rows = edited_guides.fillna("").to_dict("records")
         run(lambda: api("PUT", "/admin/catalog/guides", json={"guides": rows}),
             f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.")
@@ -292,14 +292,14 @@ with tabs[3]:
     st.subheader("Exportar")
     csv_text = fetch("/admin/catalog/export")
     if csv_text is not None:
-        st.download_button("⬇️ Descargar catálogo actual (CSV)", csv_text,
+        st.download_button("Descargar catálogo actual (CSV)", csv_text,
                            file_name="catalog.csv", mime="text/csv")
 
 effective, default_values, changed = info["effective"], info["defaults"], set(info["changed"])
 
 
 def section_header(section: str) -> None:
-    mark = " · modificado" if section in changed else ""
+    mark = " :orange-badge[modificado]" if section in changed else ""
     st.markdown(f"#### {SECTION_TITLE[section]}{mark}")
 
 
@@ -433,7 +433,7 @@ with tabs[5]:
                                column_config={"word": "Palabra del usuario", "size": "Talle de camisa"})
         events = st.text_area("Palabras de otros eventos (una por línea)", "\n".join(rules["other_event_words"]),
                               height=260)
-    if st.button("💾 Guardar reglas", type="primary"):
+    if st.button("Guardar reglas", type="primary"):
         def pairs(frame, key, value):
             return {str(r[key]).strip(): str(r[value]).strip() for r in frame.fillna("").to_dict("records")
                     if str(r[key]).strip() and str(r[value]).strip()}

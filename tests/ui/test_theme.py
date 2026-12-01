@@ -3,6 +3,7 @@
 The theme changes type, sizes, radii and spacing, never a color, and keeps both appearances so
 the page still follows the system's light or dark mode.
 """
+import re
 import tomllib
 import unittest
 
@@ -29,3 +30,10 @@ class ThemeTest(unittest.TestCase):
     def test_dark_mode_keeps_following_the_system(self):
         self.assertIn("light", theme())
         self.assertIn("dark", theme())
+
+    def test_every_css_key_names_a_key_the_pages_set(self):
+        css = (ROOT / "src" / "ui" / "theme.css").read_text(encoding="utf-8")
+        pages = "\n".join(page.read_text(encoding="utf-8") for page in (ROOT / "src" / "ui").rglob("*.py"))
+        styled = set(re.findall(r"\.st-key-([\w-]+)", css))
+        self.assertTrue(styled)
+        self.assertEqual(styled - set(re.findall(r'key="([\w-]+)"', pages)), set())

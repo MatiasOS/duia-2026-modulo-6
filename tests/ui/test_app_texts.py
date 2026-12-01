@@ -1,8 +1,10 @@
-"""What the chat page writes from the API's answers (issue #45): the evidence threshold a turn used,
-a ranking title that names no garment, the catalog-rebuild notice and the message cap.
+"""What the chat page writes from the API's answers: the evidence threshold a turn used, a ranking
+title that names no garment, the catalog-rebuild notice and the message cap (issue #45), and a
+turn drawn without icons or em dashes, its decision as a text badge and no assistant avatar.
 
 The page runs under ``AppTest`` against ``tests.ui.test_app_api_errors.FakeApi``.
 """
+import re
 import unittest
 from dataclasses import asdict
 from unittest import mock
@@ -10,10 +12,18 @@ from unittest import mock
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from eval.contract import Rankings, Turn
+from eval.contract import Candidate, Context, Rankings, Recommendation, ToolCall, Turn
 from tests.ui.test_app_api_errors import PAGE, FakeApi, shown
 
 TROUSERS = Rankings(semantic=["PAN-1", "PAN-2"], context=["PAN-2", "PAN-1"], hybrid=["PAN-1", "PAN-2"])
+ICON = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]")
+"""Emoji and pictographic symbols, ✔ and ✘ among them."""
+
+
+def page_texts(at: AppTest) -> str:
+    """Every text on the page, titles, button labels and dataframe cells included."""
+    cells = [str(value) for frame in at.dataframe for value in frame.value.values.flatten()]
+    return "\n".join([shown(at), *(title.value for title in at.title), *(b.label for b in at.button), *cells])
 
 
 class ChatPageTextsTest(unittest.TestCase):
@@ -22,10 +32,13 @@ class ChatPageTextsTest(unittest.TestCase):
         self.api = FakeApi()
         self.enterContext(mock.patch("requests.request", side_effect=self.api.request))
 
-    def open_saved(self, details: dict, rankings=None) -> AppTest:
-        """The page restoring conversation ``s1`` (``?chat=s1``), whose one turn has ``details``."""
+    def open_saved(self, details: dict, rankings=None, **turn) -> AppTest:
+        """The page restoring conversation ``s1`` (``?chat=s1``), whose one turn has ``details``.
+
+        ``turn`` overrides fields of the saved ``Turn``.
+        """
         turn = Turn(turn_id=1, user_input="Necesito un pantalón", response="Opciones",
-                    decision="recommend", rankings=rankings)
+                    decision="recommend", rankings=rankings, **turn)
         self.api.saved["s1"] = [{"turn": asdict(turn), "details": details}]
         at = AppTest.from_file(str(PAGE), default_timeout=10)
         at.query_params["chat"] = "s1"
@@ -60,3 +73,33 @@ class ChatPageTextsTest(unittest.TestCase):
     def test_the_chat_input_caps_messages_at_the_api_limit(self):
         at = AppTest.from_file(str(PAGE), default_timeout=10).run()
         self.assertEqual(at.chat_input[0].proto.max_chars, 2000)
+
+    def test_a_turn_shows_no_icon_and_no_em_dash(self):
+        at = self.open_saved(
+            {}, rankings=TROUSERS, retrieved_contexts=[Context(id="GUIA-01", kind="guide", text="t", score=0.5)],
+            citations=["GUIA-01"],
+            tool_calls=[ToolCall(name="check_stock", arguments={"sku": "PAN-1", "size": 42},
+                                 result={"stock": 0, "price": None})],
+            candidates=[Candidate(id="PAN-1", viable=False, violations=["budget"])],
+            recommendation=Recommendation(products=[], own_garments=[], total=0))
+        text = page_texts(at)
+        self.assertNotRegex(text, ICON)
+        self.assertNotIn("\u2014", text)
+        self.assertEqual([b.label for b in at.button if b.proto.icon], [])
+        cited = next(frame.value for frame in at.dataframe if "Citada" in frame.value.columns)
+        self.assertEqual(cited["Citada"].tolist(), ["Sí"])
+        viable = next(frame.value for frame in at.dataframe if "Viable" in frame.value.columns)
+        self.assertEqual(viable["Viable"].tolist(), ["No"])
+
+    def test_the_decision_badge_is_text_only(self):
+        at = self.open_saved({})
+        self.assertIn(":green-badge[Recomendación] :gray[turno 1 ·", shown(at))
+
+    def test_the_assistant_answers_without_an_avatar(self):
+        at = self.open_saved({})
+        self.assertEqual([message.name for message in at.chat_message], ["user"])
+        self.assertIn("Opciones", shown(at))
+
+    def test_a_missing_context_value_reads_sin_dato(self):
+        at = self.open_saved({})
+        self.assertIn("sin dato", at.table[0].value["Valor"].tolist())

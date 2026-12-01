@@ -20,10 +20,10 @@ import streamlit as st
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 API_MESSAGE_MAX_CHARS = 2000
 DECISION_LABEL = {
-    "recommend": ("✅ Recomendación", "green"),
-    "ask_change": ("⚠️ Pide un cambio", "orange"),
-    "clarify": ("❓ Pide un dato", "blue"),
-    "no_evidence": ("🚫 Sin evidencia", "red"),
+    "recommend": ("Recomendación", "green"),
+    "ask_change": ("Pide un cambio", "orange"),
+    "clarify": ("Pide un dato", "blue"),
+    "no_evidence": ("Sin evidencia", "red"),
 }
 SLOT_LABEL = {
     "event": "Evento", "season": "Temporada", "sizes": "Talles", "budget": "Presupuesto",
@@ -50,7 +50,7 @@ def image_url(path) -> str:
 
 
 def money(amount) -> str:
-    return "$" + f"{int(amount):,}".replace(",", ".") if amount is not None else "—"
+    return "$" + f"{int(amount):,}".replace(",", ".") if amount is not None else ""
 
 
 def api(method: str, path: str, **kwargs):
@@ -288,7 +288,7 @@ def stop_without_api() -> None:
     if failed and failed["session_id"] == st.session_state.get("session_id"):
         st.caption("Tu mensaje no se envió; vas a poder reenviarlo cuando la API responda:")
         st.code(failed["message"], language=None, wrap_lines=True)
-    st.button("Reintentar", key="retry", icon=":material/refresh:")
+    st.button("Reintentar", key="retry")
     st.stop()
 
 
@@ -309,11 +309,11 @@ def render_failed_send() -> None:
     st.error(failed["notice"], title="El mensaje no tuvo respuesta")
     st.code(failed["message"], language=None, wrap_lines=True)
     with st.container(horizontal=True):
-        if st.button("Reenviar", key="resend", type="primary", icon=":material/send:"):
+        if st.button("Reenviar", key="resend", type="primary"):
             with st.spinner("Pensando…"):
                 send(failed["message"])
             st.rerun()
-        if failed["maybe_saved"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
+        if failed["maybe_saved"] and st.button("Actualizar", key="refresh"):
             reload_history(failed["session_id"])
             st.rerun()
 
@@ -328,14 +328,14 @@ def render_context(context: dict) -> None:
             value = ", ".join(f"{g}: {s}" for g, s in (value or {}).items()) or None
         elif slot == "own_garments":
             value = ", ".join(value or []) or None
-        rows.append((label, value if value not in (None, "") else "—"))
+        rows.append((label, value if value not in (None, "") else "sin dato"))
     st.table(table(["Dato", "Valor"], rows))
 
 
 def render_turn(record: dict) -> None:
     turn, details = record["turn"], record["details"]
     label, color = DECISION_LABEL.get(turn["decision"], (turn["decision"], "gray"))
-    st.markdown(f":{color}-badge[{label}]  ·  turno {turn['turn_id']}  ·  {turn['total_duration_ms']:.0f} ms")
+    st.markdown(f":{color}-badge[{label}] :gray[turno {turn['turn_id']} · {turn['total_duration_ms']:.0f} ms]")
     st.markdown(turn["response"])
 
     rec = turn.get("recommendation")
@@ -369,7 +369,7 @@ def render_turn(record: dict) -> None:
             ]),
             hide_index=True, width="stretch",
         )
-        st.caption(f"Total {money(rec['total'])} · prendas propias incluidas: {', '.join(rec['own_garments']) or '—'}")
+        st.caption(f"Total {money(rec['total'])} · prendas propias incluidas: {', '.join(rec['own_garments']) or 'ninguna'}")
     elif rec and rec.get("blocked_by"):
         st.warning(f"Restricción que bloquea: **{rec['blocked_by']}**")
 
@@ -400,7 +400,7 @@ def render_turn(record: dict) -> None:
             cited = set(turn.get("citations", []))
             st.dataframe(
                 table(["Citada", "ID", "Tipo", "Score", "Texto"], [
-                    ("✔" if c["id"] in cited else "", c["id"], c["kind"], round(c["score"] or 0, 3), c["text"])
+                    ("Sí" if c["id"] in cited else "", c["id"], c["kind"], round(c["score"] or 0, 3), c["text"])
                     for c in turn.get("retrieved_contexts", [])
                 ]),
                 hide_index=True, width="stretch",
@@ -431,7 +431,7 @@ def render_turn(record: dict) -> None:
                 )
                 st.dataframe(
                     table(["ID", "Viable", "Incumple", "Semántico", "Contexto", "Perfil", "Híbrido"], [
-                        (c["id"], "✔" if c["viable"] else "✘", ", ".join(c["violations"]), c["semantic_score"],
+                        (c["id"], "Sí" if c["viable"] else "No", ", ".join(c["violations"]), c["semantic_score"],
                          c["context_score"], c["profile_score"], c["hybrid_score"])
                         for c in turn.get("candidates", [])
                     ]),
@@ -450,7 +450,7 @@ def render_turn(record: dict) -> None:
                 st.caption("Uso del LLM: " + ", ".join(f"{k}={v}" for k, v in turn["usage"].items()))
 
 
-st.set_page_config(page_title="Asistente de vestuario", page_icon="🤵", layout="wide",
+st.set_page_config(page_title="Asistente de vestuario", layout="wide",
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 if not wait_for_api(5):
     with st.spinner(f"Esperando la API en {API_URL} (la primera carga del modelo de embeddings tarda)…"):
@@ -459,7 +459,7 @@ if not wait_for_api(5):
         stop_without_api()
 
 texts = server_info().get("assistant", {})
-st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
+st.title(texts.get("name", "Asistente de vestuario"))
 st.caption(texts.get("description", ""))
 
 info = server_info()
@@ -499,7 +499,7 @@ def profile_label(option: str) -> str:
 
 
 with st.sidebar:
-    if st.button("➕ Nueva conversación", width="stretch", type="primary"):
+    if st.button("Nueva conversación", width="stretch", type="primary"):
         start_session(None if st.session_state.profile == NEW_USER else st.session_state.profile)
         st.rerun()
 
@@ -515,30 +515,30 @@ with st.sidebar:
     if "session_id" not in st.session_state or st.session_state.get("user_id") != user_id:
         start_session(user_id)
 
-    st.subheader("Conversaciones")
+    st.subheader(":gray[Conversaciones]")
     saved = conversations()
     if not saved:
         st.caption("Todavía no hay conversaciones guardadas.")
-    for item in saved[:30]:
-        title = item["title"] if len(item["title"]) <= 48 else item["title"][:47] + "…"
-        who = item["user_id"] or "nuevo"
-        current = item["session_id"] == st.session_state.get("session_id")
-        if st.button(f"{title}\n\n{who} · {item['turns']} mensajes · {ago(item['updated_at'])}",
-                     key=f"open-{item['session_id']}", width="stretch",
-                     type="secondary", disabled=current, help="Conversación abierta" if current else "Retomar"):
-            st.session_state.open_session = item["session_id"]
-            st.rerun()
+    with st.container(key="conversation-list", gap="small"):
+        for item in saved[:30]:
+            title = item["title"] if len(item["title"]) <= 48 else item["title"][:47] + "…"
+            who = item["user_id"] or "nuevo"
+            current = item["session_id"] == st.session_state.get("session_id")
+            if st.button(f"{title}\n\n:gray[{who} · {item['turns']} mensajes · {ago(item['updated_at'])}]",
+                         key=f"open-{item['session_id']}", width="stretch",
+                         type="secondary", disabled=current, help="Conversación abierta" if current else "Retomar"):
+                st.session_state.open_session = item["session_id"]
+                st.rerun()
     st.caption("Se guardan solas: también podés recargar la página o reiniciar `run.py` sin perderlas.")
 
-    st.divider()
-    st.subheader("Entradas preparadas")
+    st.subheader(":gray[Entradas preparadas]")
     st.caption("Corre la conversación completa, mensaje por mensaje, con su perfil.")
-    for scenario in scenarios():
-        if st.button(scenario["title"], key=f"scenario-{scenario['id']}", width="stretch"):
-            st.session_state.pending_scenario = scenario
-            st.rerun()
+    with st.container(key="scenario-list", gap="small"):
+        for scenario in scenarios():
+            if st.button(scenario["title"], key=f"scenario-{scenario['id']}", width="stretch"):
+                st.session_state.pending_scenario = scenario
+                st.rerun()
 
-    st.divider()
     llm = info.get("llm")
     if llm == "groq":
         st.success(f"LLM: Groq · `{info.get('agent_model')}`")
@@ -556,7 +556,7 @@ else:
 for index, record in enumerate(st.session_state.history):
     with st.chat_message("user"):
         st.markdown(record["turn"]["user_input"])
-    with st.chat_message("assistant", avatar="🤵"):
+    with st.container():
         render_turn(record)
         if index == len(st.session_state.history) - 1:
             details = record.get("details", {})

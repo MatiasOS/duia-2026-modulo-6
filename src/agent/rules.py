@@ -138,6 +138,11 @@ class Reading:
 
     Such a garment is neither asked for nor dropped, and the words describe the store's product, not one the user has.
     """
+    asked_back: list = field(default_factory=list)
+    """Garments asked for only with a definite article ("la camisa también", "¿y la camisa?").
+
+    They are a request unless the user has that garment: then the article points at theirs.
+    """
     light_colors: bool = False
     """"algo claro": drop a dark color asked before."""
 
@@ -218,10 +223,12 @@ GARMENT_NOUNS = (
 )
 """Garment nouns, to tell which garment a numeric size belongs to ("pantalón talle 44")."""
 PURCHASE = (
-    r"\b(?:busco|buscando|necesito|quiero|comprar|sumar|suma(?:me|le)?|agregar|agrega(?:me|le)?|tambien|ademas"
-    r"|me\s+faltan?|elijo|prefiero|vamos\s+con|me\s+quedo\s+con)\b"
+    r"\b(?:busco|buscando|necesito|necesitaria|quiero|comprar|sumar|suma(?:me|le|s)?|agregar|agrega(?:me|le|s)?"
+    r"|pone(?:me|le|s)?|inclui(?:me|le|s)?|tambien|ademas|me\s+faltan?|me\s+hacen?\s+falta|elijo|prefiero"
+    r"|vamos\s+con|me\s+quedo\s+con)\b"
 )
-POLITE_REQUEST = r"\b(?:mostrame|dame|quisiera|me\s+gustaria)\s+(?:(?:el|la|los|las|un|una|unos|unas|otr[oa]s?)\s+)?$"
+POLITE_REQUEST = (r"\b(?:mostrame|dame|quisiera|me\s+gustaria)\s+(?:(?:ver|probar|llevar|sumar|agregar)\s+)?"
+                  r"(?:(?:el|la|los|las|un|una|unos|unas|otr[oa]s?)\s+)?$")
 """Right before a garment noun: a polite request for it ("mostrame una camisa", "me gustaría un saco").
 
 These verbs ask only for the garment right after them: in "me gustaría un saco, tengo zapatos marrones"
@@ -329,6 +336,10 @@ OWNED_AFTER = r"\s+(?:(?!no\b|que\b)\w+\s+){0,2}?(?:ya\s+)?(?:(?:la|las|lo|los)\
 """
 REFUSED_AFTER = r"\s+no\s*(?:,|$)"
 """Right after a garment noun, closing its phrase: the user does without it ("camisa no", "no, camisa no")."""
+ASKED_AFTER = r"\s+(?:tambien\b|(?:me\s+)?(?:recomendas|recomendarias|sugeris|sugeririas)\b)"
+"""Right after a garment noun: the user asks for it ("la camisa también", "¿qué camisa me recomendás?")."""
+FOLLOW_UP = r"(?:^|,)[\s¿¡]*y\s+(?:el|la|los|las)\s+$"
+"""Right before a garment noun the store sells, opening the clause: a follow-up asking about it ("¿y la camisa?")."""
 
 
 def _verb_scope(before: str) -> str:
@@ -360,6 +371,7 @@ class Wish(Enum):
     """What a message says about one garment, besides naming it."""
 
     REQUEST = "request"
+    ASKS_BACK = "asks_back"
     DROP = "drop"
     REJECT_ONE = "reject_one"
 
@@ -369,7 +381,11 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
 
     Each time the noun appears, the words around it in its clause decide. "(ya) (la) tengo" right
     after it names it as the user's ("camisa ya tengo"), and "no" closing its phrase drops it
-    ("camisa no"). A purchase verb that is not negated and still reaches the noun (``_verb_scope``),
+    ("camisa no"). "también" or "me recomendás" right after it ask for it (``ASKED_AFTER``), and so
+    does, for the garments the store sells, a clause that opens "¿y la …?" (``FOLLOW_UP``); with a
+    definite article ("la camisa también", "¿y la camisa?") that is ``Wish.ASKS_BACK``, which may
+    point at the user's own garment instead.
+    A purchase verb that is not negated and still reaches the noun (``_verb_scope``),
     a ``POLITE_REQUEST`` right before it, "y" / "por ahora" / "por el momento" with an
     indefinite article, or the noun opening the clause ask for it. For the garments the store sells
     a list item asks too, with or without the article: the clause start, a comma, or "y" ("una
@@ -386,7 +402,7 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
     colors = "|".join(re.escape(word) for word in sorted(COLOR_WORDS, key=len, reverse=True))
     sold = garment in OWNED_SOLD_GARMENT_PATTERNS
     item = rf"{LIST_ITEM}(?:(?:un|unos|una)\s+)?$" if sold else rf"{ADDED}(?:un|unos|una)\s+$"
-    requested, rejected, dropped = False, False, False
+    requested, asked_back, rejected, dropped = False, False, False, False
     for clause in re.finditer(r"[^.;!?\n]+", text):
         question = "¿" in clause[0] or text.startswith("?", clause.end())
         for found in re.finditer(noun, clause[0]):
@@ -410,15 +426,30 @@ def _wish(text: str, garment: str) -> Optional[Wish]:
                 continue
             elif _asks_to_buy(_verb_scope(before)) or not before.strip() or re.search(item, before):
                 requested = True
+            elif re.match(ASKED_AFTER, rest) or (sold and re.search(FOLLOW_UP, before)):
+                if re.search(r"\b(?:el|la|los|las)\s+$", before):
+                    asked_back = True
+                else:
+                    requested = True
     if requested:
         return Wish.REQUEST
+    if asked_back:
+        return Wish.ASKS_BACK
     if rejected:
         return Wish.REJECT_ONE
     return Wish.DROP if dropped else None
 
 
-WISH_VALUE = {Wish.REQUEST: True, Wish.DROP: False}
+WISH_VALUE = {Wish.REQUEST: True, Wish.ASKS_BACK: True, Wish.DROP: False}
 """The ``Reading.wants`` / ``Reading.wants_shirt`` value of a wish; a rejected one sets neither."""
+
+
+def _record_wish(reading: Reading, garment: str, wish: Optional[Wish]) -> None:
+    """Note in ``reading`` the garments whose wish is not a plain request or drop."""
+    if wish is Wish.REJECT_ONE:
+        reading.rejected_one.append(garment)
+    elif wish is Wish.ASKS_BACK:
+        reading.asked_back.append(garment)
 
 
 def _shirt_wish(message: str, reading: Reading) -> None:
@@ -429,8 +460,7 @@ def _shirt_wish(message: str, reading: Reading) -> None:
         reading.wants_shirt = False
         return
     wish = _wish(text, "shirt")
-    if wish is Wish.REJECT_ONE:
-        reading.rejected_one.append("shirt")
+    _record_wish(reading, "shirt", wish)
     wants = WISH_VALUE.get(wish)
     if wants is None and reading.optional_shirt:
         wants = True
@@ -446,8 +476,7 @@ def _wishes(message: str, reading: Reading) -> None:
     text = plain(message)
     for garment, _ in GARMENT_NOUNS[:3]:
         wish = _wish(text, garment)
-        if wish is Wish.REJECT_ONE:
-            reading.rejected_one.append(garment)
+        _record_wish(reading, garment, wish)
         wants = WISH_VALUE.get(wish)
         if wants is None and garment in reading.sizes:
             wants = True

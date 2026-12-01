@@ -490,6 +490,25 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertEqual(second.context.own_garments, ["shirt"])
                 self.assertNotEqual(second.wants_shirt, True)
 
+    def test_a_first_shirt_asked_for_in_other_words_is_wanted(self):
+        first = understand("Casamiento de noche en enero, saco talle 50, hasta $300.000", RequestContext(), {}, "", False)
+        for message in ("La camisa también", "Sí, la camisa también", "¿Me sumás una camisa?", "¿Me agregás una camisa?",
+                        "Me hace falta una camisa", "Necesitaría una camisa", "Me gustaría ver una camisa celeste",
+                        "Y la camisa?", "Ok, ¿y la camisa?", "¿Qué camisa me recomendás?"):
+            with self.subTest(message=message):
+                self.assertIs(follow(first, message).wants_shirt, True)
+
+    def test_a_follow_up_with_a_definite_article_on_an_owned_garment_keeps_it_theirs(self):
+        """«la camisa también» and «¿y la camisa?» ask for a shirt, unless the user has one: then they point at it."""
+        owns_trousers_and_shoes = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
+        for previous, message in ((self.owns_a_shirt, "La camisa también"), (self.owns_a_shirt, "Ok, ¿y la camisa?"),
+                                  (self.owns_a_shirt, "Y la camisa?"), (owns_trousers_and_shoes, "Los zapatos también")):
+            with self.subTest(message=message, owned=previous.context.own_garments):
+                second = follow(previous, message)
+                self.assertEqual(second.context.own_garments, previous.context.own_garments)
+                self.assertEqual(second.own_descriptions, previous.own_descriptions)
+                self.assertEqual(requested_types(second.context), ["jacket"])
+
     def test_rejecting_one_of_a_garment_not_asked_for_or_owned_changes_nothing(self):
         asks_for_a_jacket = understand("Casamiento de noche en enero, saco talle 50, hasta $300.000",
                                        RequestContext(), {}, "", False)

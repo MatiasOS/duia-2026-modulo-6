@@ -78,12 +78,13 @@ OWN_GARMENT_PATTERNS = {
 }
 """Garments the store does not sell: mentioning them means the user has them."""
 OWNED_SOLD_GARMENT_PATTERNS = {
-    "shirt": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:una\s+)?camisas?\b",
+    "shirt": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:una\s+)?camisas?\b"
+    r"|\bcamisas?\b[^,]*?\bque\s+(?:ya\s+)?tengo\b(?!\s+que\b)",
     "jacket": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:un\s+)?sacos?\b",
 }
-"""Garments the store sells: they are the user's only when said so ("tengo", "mi")."""
+"""Garments the store sells: they are the user's only when said so ("tengo", "mi", "la camisa que tengo")."""
 DESCRIPTION_STOP = frozenset(
-    "y o que para con porque pero hasta talle si busco busca necesito quiero tengo uso a al en".split()
+    "y o que para con porque pero hasta talle es si busco busca necesito quiero tengo uso a al en".split()
 )
 
 

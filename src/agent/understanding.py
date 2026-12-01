@@ -406,7 +406,8 @@ def apply(
     after "saco negro") drops the dark color asked before. A rejected color stays rejected until
     the user asks for it; asking for a color the user had rejected lifts the rejection, and
     rejecting the current color clears it. A garment is to buy when asked for or given a size, and
-    then stops being the user's; one the same message says is theirs stays theirs. A shirt the user
+    then stops being the user's; one the same message says is theirs stays theirs. A description that
+    is only the garment's noun ("camisa") does not replace one already known. A shirt the user
     has needs a shirt size to become one to buy: the rules read any mention of a shirt as a wish
     ("¿qué saco va con la camisa blanca?"). A shirt size also outweighs a drop in the same message,
     since the rules read rejecting one shirt as dropping it ("no quiero la camisa celeste, una
@@ -454,7 +455,9 @@ def apply(
     elif reading.light_colors and context.color in ("negro", "azul", "gris", "bordó", "verde", "marrón"):
         context.color = None
     for garment, description in reading.own_garments.items():
-        descriptions[garment] = description
+        bare_noun = re.fullmatch(dict(rules.GARMENT_NOUNS)[garment], rules.plain(description)) is not None
+        if not (bare_noun and garment in descriptions):
+            descriptions[garment] = description
         if garment not in context.own_garments:
             context.own_garments.append(garment)
 

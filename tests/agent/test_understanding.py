@@ -268,6 +268,9 @@ class ValidationTest(unittest.TestCase):
 class GarmentsTest(unittest.TestCase):
     """Trousers and shoes: owned when said so, bought when asked for, sized when given a number."""
 
+    def test_a_shirt_the_user_has_to_buy_is_not_theirs(self):
+        self.assertEqual(rules.read("La camisa que tengo que comprar es blanca").own_garments, {})
+
     def test_compatibility_question_focuses_the_requested_garment(self):
         message = "Me gusta la opción 1. ¿Qué pantalones combinan con ese saco?"
         self.assertEqual(rules.option_focus(message), "trousers")
@@ -411,6 +414,14 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertEqual(second.context.own_garments, ["shirt"])
                 self.assertEqual(second.own_descriptions, {"shirt": "camisa blanca"})
                 self.assertEqual(requested_types(second.context), ["jacket"])
+
+    def test_describing_the_owned_shirt_with_a_size_keeps_it_theirs(self):
+        for message in ("La camisa blanca que tengo es talle M", "La camisa que tengo es talle M", "Mi camisa es talle M"):
+            with self.subTest(message=message):
+                second = follow(self.owns_a_shirt, message)
+                self.assertEqual(second.context.own_garments, ["shirt"])
+                self.assertEqual(second.own_descriptions, {"shirt": "camisa blanca"})
+                self.assertEqual(second.context.sizes, {"jacket": 50})
 
     def test_owning_and_sizing_a_shirt_in_one_message_keeps_it_theirs(self):
         result = understand("Casamiento de noche, saco 50, ya tengo una camisa M", RequestContext(), {}, "", False)

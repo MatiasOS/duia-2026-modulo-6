@@ -403,7 +403,7 @@ class AccumulationTest(unittest.TestCase):
 
 
 class OwnedOrBoughtTest(unittest.TestCase):
-    """A garment the user has becomes one to buy when they ask for it; the shirt needs its size."""
+    """A garment the user has becomes one to buy when they ask for it, with or without its size."""
 
     def setUp(self):
         self.owns_a_shirt = understand(OWNS_A_SHIRT, RequestContext(), {}, "", False)
@@ -416,12 +416,30 @@ class OwnedOrBoughtTest(unittest.TestCase):
 
     def test_mentioning_the_owned_shirt_keeps_it_theirs(self):
         for message in ("¿Qué saco va con la camisa blanca?", "La camisa que tengo es blanca",
-                        "Subo el presupuesto a $300.000", "No quiero cambiar la camisa blanca"):
+                        "Subo el presupuesto a $300.000", "No quiero cambiar la camisa blanca",
+                        "Busco un saco que combine con la camisa blanca", "Busco un saco para la camisa blanca"):
             with self.subTest(message=message):
                 second = follow(self.owns_a_shirt, message)
                 self.assertEqual(second.context.own_garments, ["shirt"])
                 self.assertEqual(second.own_descriptions, {"shirt": "camisa blanca"})
                 self.assertEqual(requested_types(second.context), ["jacket"])
+
+    def test_asking_for_a_shirt_the_user_had_without_a_size_buys_it(self):
+        for message in ("Mejor sumame una camisa", "Agregame una camisa", "Quiero también una camisa"):
+            with self.subTest(message=message):
+                second = follow(self.owns_a_shirt, message)
+                self.assertEqual(second.context.own_garments, [])
+                self.assertEqual(second.own_descriptions, {})
+                self.assertIs(second.wants_shirt, True)
+                self.assertEqual(second.context.sizes, {"jacket": 50})
+
+    @unittest.skipIf(langgraph is None, "langgraph is not installed")
+    def test_asking_for_a_shirt_the_user_had_without_a_size_asks_its_size(self):
+        from src.agent.graph import TurnGraph
+
+        second = follow(self.owns_a_shirt, "Mejor sumame una camisa")
+        self.assertEqual(TurnGraph.missing_slots(second.context, second.wants_shirt, second.wanted),
+                         ["shirt_size", "budget"])
 
     def test_describing_the_owned_shirt_with_a_size_keeps_it_theirs(self):
         for message in ("La camisa blanca que tengo es talle M", "La camisa que tengo es talle M", "Mi camisa es talle M"):
@@ -611,6 +629,20 @@ class EventAcrossTurnsTest(unittest.TestCase):
 
 class LLMEchoTest(unittest.TestCase):
     """A slot the model returns counts only when the message says it."""
+
+    def test_the_model_alone_does_not_buy_a_shirt_the_user_has(self):
+        owns = understand(OWNS_A_SHIRT, RequestContext(), {}, "", False)
+        for message in ("¿Qué saco va con la camisa blanca?", "La camisa que tengo es blanca"):
+            with self.subTest(message=message):
+                second = follow(owns, message, llm_reader=FixedReader(wants_shirt=True))
+                self.assertEqual((second.context.own_garments, second.wants_shirt), (["shirt"], False))
+
+    def test_the_model_buys_a_shirt_the_user_has_when_it_reads_a_size(self):
+        owns = understand(OWNS_A_SHIRT, RequestContext(), {}, "", False)
+        second = follow(owns, "Me vendría bien una camisa mediana",
+                        llm_reader=FixedReader(wants_shirt=True, sizes={"shirt": "M"}))
+        self.assertEqual((second.context.own_garments, second.wants_shirt), ([], True))
+        self.assertEqual(second.context.sizes, {"jacket": 50, "shirt": "M"})
 
     def test_an_echoed_shirt_size_does_not_undo_dropping_the_shirt(self):
         previous = RequestContext(event="night_wedding", sizes={"jacket": 50, "shirt": "M"})

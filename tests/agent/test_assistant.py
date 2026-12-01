@@ -273,6 +273,20 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(turn.recommendation.own_garments, [])
         self.assertNotIn("Lo que ya tenés", turn.response)
 
+    def test_a_shirt_the_user_had_asked_for_without_a_size_asks_its_size(self):
+        state = self.offline.new_state(None)
+        state, turn = self.offline.run_turn(
+            state, "Casamiento de noche en enero, saco talle 50, ya tengo una camisa blanca, hasta $300.000")
+        self.assertIn("**Lo que ya tenés** (no se compra): camisa blanca", turn.response)
+        state, turn = self.offline.run_turn(state, "Mejor sumame una camisa")
+        self.assertEqual((turn.decision, turn.missing), ("clarify", ["sizes"]))
+        self.assertIn("talle de camisa", turn.response)
+        self.assertEqual(turn.context.own_garments, [])
+        state, turn = self.offline.run_turn(state, "m")
+        self.assertEqual(turn.decision, "recommend")
+        self.assertEqual([self.seed.products[p.id]["type"] for p in turn.recommendation.products], ["jacket", "shirt"])
+        self.assertEqual({p.size for p in turn.recommendation.products}, {50, "M"})
+
     def test_a_sold_out_size_offers_the_sizes_in_stock(self):
         messages = ["Casamiento de noche en verano, saco talle 54, hasta $280.000", "52"]
         _, (offer, answer) = self.converse(self.offline, {"user_id": None, "messages": messages})

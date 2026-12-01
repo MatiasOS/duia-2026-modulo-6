@@ -407,11 +407,7 @@ def apply(
     the user asks for it; asking for a color the user had rejected lifts the rejection, and
     rejecting the current color clears it. A garment is to buy when asked for or given a size, and
     then stops being the user's; one the same message says is theirs stays theirs. A description that
-    is only the garment's noun ("camisa") does not replace one already known. A shirt the user
-    has needs a shirt size to become one to buy: the rules read any mention of a shirt as a wish
-    ("¿qué saco va con la camisa blanca?"). A shirt size also outweighs a drop in the same message,
-    since the rules read rejecting one shirt as dropping it ("no quiero la camisa celeste, una
-    camisa M blanca").
+    is only the garment's noun ("camisa") does not replace one already known.
     """
     context = RequestContext(
         event=previous.event,
@@ -471,12 +467,7 @@ def apply(
         context.color = None
     if reading.optional_shirt is not None:
         optional_shirt = reading.optional_shirt
-    shirt_wish = reading.wants_shirt
-    if "shirt" in reading.sizes and shirt_wish is False:
-        shirt_wish = None
-    if "shirt" in context.own_garments and "shirt" not in reading.sizes:
-        shirt_wish = False
-    wishes = {**reading.wants, **({} if shirt_wish is None else {"shirt": shirt_wish})}
+    wishes = {**reading.wants, **({} if reading.wants_shirt is None else {"shirt": reading.wants_shirt})}
     wanted = {**(wanted or {}), "shirt": wants_shirt}
     for garment in ("jacket", "shirt", "trousers", "shoes"):
         if garment in wishes:
@@ -528,7 +519,8 @@ def understand(
     A short answer to the last question fills only what the message did not state. A jacket size
     the model reads while the user is sizing another garment, in a message that does not name the
     jacket, is dropped: the number is that garment's ("46" after "¿qué talle de pantalón?"). A
-    failed LLM call never breaks the turn: the rules still answer.
+    model alone never turns a shirt the user has into one to buy: that takes a request the rules read
+    or a shirt size. A failed LLM call never breaks the turn: the rules still answer.
     """
     if previous.event == "other":
         event = rules.Reading()
@@ -566,6 +558,9 @@ def understand(
         try:
             reading, llm_usage = llm_reader.read(message, previous, last_reply)
             by_llm = validate(reading, message)
+            if (by_llm.wants_shirt and "shirt" in previous.own_garments and by_rules.wants_shirt is None
+                    and "shirt" not in by_rules.sizes and "shirt" not in by_llm.sizes):
+                by_llm.wants_shirt = None
             other_selected = any(
                 garment != "jacket" for garment in (*by_rules.sizes, *previous.sizes)
             ) or any((wanted or {}).get(garment) for garment in ("trousers", "shoes")) or wants_shirt or by_rules.wants_shirt

@@ -37,7 +37,6 @@ def api(method: str, path: str, **kwargs):
     headers = {"X-Admin-Password": st.session_state.get("admin_password", "")}
     response = requests.request(method, f"{API_URL}{path}", headers=headers, timeout=300, **kwargs)
     if response.status_code == 401:
-        st.session_state.pop("admin_ok", None)
         raise PermissionError
     if response.status_code == 400:
         detail = response.json().get("detail", {})

@@ -174,7 +174,7 @@ def _check_context(reference: dict, final: Turn) -> dict[str, dict]:
     }
 
 
-def _check_tools(expected: list[dict], final: Turn) -> dict:
+def check_tools(expected: list[dict], final: Turn) -> dict:
     """Soft: the expected calls happened (or none did, when none is expected)."""
     if not expected:
         return check(not final.tool_calls, f"{len(final.tool_calls)} calls, none expected", hard=False)
@@ -261,6 +261,6 @@ def check_case(case: dict, trace: CaseTrace, seed: Seed) -> dict[str, dict]:
         checks["no_recommendation"] = check(rec is None, "must not carry a recommendation")
 
     if "expected_tools" in expected:
-        checks["expected_tools"] = _check_tools(expected["expected_tools"], final)
+        checks["expected_tools"] = check_tools(expected["expected_tools"], final)
 
     return checks

@@ -1,31 +1,63 @@
 """Semantic metrics: which backend computes what, and what each one is fed.
 
-Scope (ADR-0006): the mandatory semantic layer is the own judge in
-``eval/judge/``. RAGAS and DeepEval are an optional extension; this module
-keeps their metric matrix and builds their inputs from a trace, so adopting
-them later is an adapter and not a rewrite.
+RAGAS and DeepEval are mandatory (ADR-0011) next to the own judge in
+``eval/judge/``. This module holds the metric matrix, builds each framework's
+input from a trace and applies the n/a rules; it never imports either
+package. The scorer that calls them comes from ``eval/metrics/frameworks.py``
+and is passed to ``compute``.
 
-The adapters return plain dicts with each framework's field names and import
-neither package. Check the names against the installed version before use.
+A metric without input is n/a (``Score.value`` is None), never 0. An error or a
+NaN from a backend is n/a too, flagged with ``Score.error``.
 """
 from __future__ import annotations
 
+import math
+from dataclasses import asdict, dataclass
+from typing import Callable, Optional
+
 from eval.contract import CaseTrace
 from eval.judge import judge
+from eval.metrics import deterministic
 
 METRIC_BACKENDS: dict[str, list[str]] = {
     "faithfulness": ["ragas", "deepeval", "custom"],
-    "answer_relevancy": ["ragas", "deepeval", "custom"],
+    "answer_relevancy": ["ragas", "deepeval"],
     "context_precision": ["ragas", "deepeval", "custom"],
     "context_recall": ["ragas", "deepeval", "custom"],
-    "context_relevance": ["ragas", "deepeval"],
-    "answer_correctness": ["ragas", "custom"],
     "tool_correctness": ["deepeval", "custom"],
-    "task_completion": ["deepeval", "custom"],
 }
 """Metric name -> backends that can compute it."""
 
 BACKENDS = ["ragas", "deepeval", "custom"]
+"""Backends in report column order."""
+
+STAGES = {
+    "retriever": ("context_precision", "context_recall"),
+    "generator": ("faithfulness",),
+    "response": ("answer_relevancy",),
+    "tools": ("tool_correctness",),
+}
+"""Pipeline stage -> the metrics that grade it."""
+
+CONTEXT_METRICS = ("faithfulness", "context_precision", "context_recall")
+"""Framework metrics that need retrieved contexts to be defined."""
+
+
+@dataclass(frozen=True)
+class Score:
+    """One metric of one backend on one case. ``value`` None is n/a."""
+
+    value: Optional[float]
+    reason: Optional[str] = None
+    error: bool = False
+    """True when the backend failed, as opposed to a missing input."""
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+Scorer = Callable[[str, dict], float]
+"""(metric, the framework's input dict) -> score."""
 
 
 def _request(trace: CaseTrace) -> str:
@@ -62,15 +94,51 @@ def deepeval_case(case: dict, trace: CaseTrace) -> dict:
     }
 
 
-def compute(metric: str, backend: str, trace: CaseTrace, case: dict) -> float:
+def _custom(metric: str, trace: CaseTrace, case: dict, verdicts: Optional[dict]) -> Score:
+    if metric == "faithfulness":
+        grounded = (verdicts or {}).get("grounded_answer")
+        if grounded is None:
+            return Score(None, "the judge gave no verdict")
+        answer = grounded["verdict"]
+        if answer == "na":
+            return Score(None, "the judge answered na")
+        return Score(1.0 if answer == "yes" else 0.0)
+    if metric == "tool_correctness":
+        if "expected_tools" not in case["expected"]:
+            return Score(None, "the case has no expected_tools")
+        passed = deterministic.check_tools(case["expected"]["expected_tools"], trace.turns[-1])["passed"]
+        return Score(1.0 if passed else 0.0)
+    retrieval = deterministic.retrieval_metrics(case, trace)
+    if retrieval is None:
+        return Score(None, "the case has no relevant_contexts")
+    return Score(retrieval["precision" if metric == "context_precision" else "recall"])
+
+
+def compute(
+    metric: str,
+    backend: str,
+    trace: CaseTrace,
+    case: dict,
+    *,
+    scorer: Optional[Scorer] = None,
+    verdicts: Optional[dict] = None,
+) -> Score:
     """Compute `metric` with `backend` for a single trace.
 
-    STUB for ``ragas`` and ``deepeval``: they need the judge model and the
-    packages. The own judge does not go through here: see ``eval/judge/judge.py``.
+    ``custom`` needs no scorer: it reads the judge's ``verdicts`` or the
+    deterministic checks. ``ragas`` and ``deepeval`` call ``scorer`` with their
+    own input. Exceptions from the scorer propagate; the caller isolates them.
     """
     if backend not in METRIC_BACKENDS.get(metric, []):
         raise ValueError(f"{backend} does not compute {metric}")
-    raise NotImplementedError(
-        f"{backend}.{metric} is not implemented: it is an extension (ADR-0006) and the judge model "
-        "is not chosen yet. Use ragas_row / deepeval_case to build the input."
-    )
+    if backend == "custom":
+        return _custom(metric, trace, case, verdicts)
+    if metric in CONTEXT_METRICS and not judge.build_evidence(trace.turns[-1]):
+        return Score(None, "no retrieved contexts")
+    if metric == "tool_correctness" and "expected_tools" not in case["expected"]:
+        return Score(None, "the case has no expected_tools")
+    inputs = ragas_row(case, trace) if backend == "ragas" else deepeval_case(case, trace)
+    value = scorer(metric, inputs)
+    if isinstance(value, float) and math.isnan(value):
+        return Score(None, f"{backend} returned NaN", error=True)
+    return Score(value)

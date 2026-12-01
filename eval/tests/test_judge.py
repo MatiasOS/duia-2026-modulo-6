@@ -171,11 +171,11 @@ class Adapters(unittest.TestCase):
         )
         self.assertTrue(fields["tools_called"])
 
-    def test_compute_says_it_is_an_extension(self):
-        with self.assertRaises(NotImplementedError):
-            backends.compute("faithfulness", "ragas", mock_trace("typical_case"), cases()["typical_case"])
-        with self.assertRaises(ValueError):
-            backends.compute("tool_correctness", "ragas", mock_trace("typical_case"), cases()["typical_case"])
+    def test_a_backend_outside_the_matrix_is_refused(self):
+        case, trace = cases()["typical_case"], mock_trace("typical_case")
+        for metric, backend in (("tool_correctness", "ragas"), ("answer_relevancy", "custom")):
+            with self.assertRaises(ValueError):
+                backends.compute(metric, backend, trace, case)
 
 
 if __name__ == "__main__":

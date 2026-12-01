@@ -87,5 +87,5 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 - Cinco casos y un corpus de 25 documentos: las métricas de retrieval y de ranking son indicativas, no estadísticas.
 - El oráculo modela un evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos.
 - La fairness mide lo que ofrece el catálogo por talle, no cómo trata el agente a cada grupo.
-- El juez LLM y las métricas de RAGAS y DeepEval corrieron sobre una sola repetición del piloto `main-groq-pilot-20261201` (5 casos), con `gpt-6-luna`. Las etiquetas de calibración del juez siguen sin firmar (#48), así que sus veredictos son indicativos.
+- El juez LLM y las métricas de RAGAS y DeepEval corrieron sobre una sola repetición del piloto `main-groq-pilot-20261201` (5 casos), con `gpt-6-luna`. Las etiquetas de calibración del juez siguen sin firmar (#48), así que sus veredictos son indicativos. Con `gpt-6-luna`, `right_action` da por incorrecto pedir el talle o declinar por falta de evidencia (ADR-0011).
 - El seed no tiene datos de co-compra: "usuarios similares" no se puede implementar ni evaluar sin ampliarlo.

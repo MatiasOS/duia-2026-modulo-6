@@ -35,7 +35,7 @@ La clave, `GROQ_API_KEY`, vive en `.env` fuera del repo (regla 8 de `AGENTS.md`)
 - La evaluación no cambia: el juez de Clase 5 ya es de otra familia que el agente.
 - **Riesgo: el modelo está en *preview*.** Groq puede discontinuarlo con poco aviso; su antecesor, `qwen3.6-27b`, tiene baja el 14/09/26. Si la cátedra reproduce la entrega y el modelo ya no está, el agente falla de forma explícita y la reproducción requiere cambiar `GROQ_MODEL`.
 - **Plan de salida:** pasar a `openai/gpt-oss-120b` (producción, el de la cátedra). En ese caso el juez tendría que ser de otra familia, y la corrida de entrega (`eval/results/delivery/`) debería repetirse con el nuevo par. Por eso el modelo queda registrado en cada traza.
-- Agente y juez usan cuotas distintas del plan gratuito (30 pedidos por minuto, 8.000 tokens por minuto y 200.000 por día, por modelo), así que no se pisan.
+- ~~Agente y juez usan cuotas distintas del plan gratuito (30 pedidos por minuto, 8.000 tokens por minuto y 200.000 por día, por modelo), así que no se pisan.~~ Reemplazada por ADR-0011: el juez corre por defecto en OpenAI, fuera de la cuota de Groq.
 - A temperatura 0, Groq no repite el texto palabra por palabra (observado en `tests/rag/test_live_groq.py`). La evaluación debe repetir las corridas.
 - Qwen3.8-27B (27 mil millones de parámetros) es más chico que `gpt-oss-120b`. En la prueba de humo respondió con las fuentes y rechazó un evento no cubierto, pero unas pocas consultas no son una medición de calidad; la calidad del agente la mide la evaluación.
 

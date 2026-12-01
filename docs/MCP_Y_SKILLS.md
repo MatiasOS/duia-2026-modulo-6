@@ -8,7 +8,7 @@ Herramientas de Claude Code que el repo declara para su stack: servidores MCP de
 | --- | --- | --- |
 | Runtime | Python 3.11 (`.python-version`), venv + pip, `requirements.txt` | raíz |
 | Agente | langchain 1.5.2, langchain-core 1.8.4, LangGraph 1.2.24, pydantic 2.14.4 | `src/agent/` |
-| LLM | Groq: groq 1.7.0, langchain-groq 1.2.1 · agente `qwen/qwen3.8-27b`; juez `gpt-6-luna` vía cliente compatible con OpenAI (ADR-0011) | `src/rag/generator.py`, `eval/judge/` |
+| LLM | Groq: groq 1.7.0, langchain-groq 1.2.1 · agente `qwen/qwen3.8-27b`; juez `gpt-6-luna` vía cliente compatible con OpenAI (openai 3.61.0, ADR-0011) | `src/rag/generator.py`, `eval/judge/` |
 | RAG | chromadb 1.5.9, sentence-transformers 5.7.0 (`paraphrase-multilingual-MiniLM-L12-v2`) | `src/infra/corpus_index.py`, `src/rag/` |
 | Datos | SQLite (stdlib): base de stock y conversaciones | `src/infra/stock_db.py`, `src/api/sessions.py` |
 | Servicio | FastAPI 0.165.0 + uvicorn 0.54.0 (:8000), Streamlit 1.67.0 (:8501), requests, python-dotenv | `src/api/`, `src/ui/`, `run.py` |

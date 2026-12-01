@@ -21,7 +21,7 @@ Mientras tanto, lo que el enunciado exige de un LLM evaluador es más acotado: i
 ## Consecuencias
 
 - ~~La entrega no depende de instalar ni de reconciliar las versiones de dos frameworks.~~ Reemplazada por ADR-0011: la entrega depende de instalarlos.
-- Se pierde, salvo que se haga la extensión, el hallazgo comparativo que motivó ADR-0001.
+- ~~Se pierde, salvo que se haga la extensión, el hallazgo comparativo que motivó ADR-0001.~~ Reemplazada por ADR-0011: el hallazgo comparativo se recupera.
 - El juez y el agente deben usar modelos distintos para evitar la autopreferencia.
 
 ## Alternativas consideradas

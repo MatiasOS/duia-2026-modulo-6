@@ -164,6 +164,8 @@ class TurnGraph:
             usage["llm_calls"] = usage.get("llm_calls", 0) + 1
             if result.llm_error:
                 usage["llm_errors"] = usage.get("llm_errors", 0) + 1
+            for key, value in result.llm_usage.items():
+                usage[key] = usage.get(key, 0) + value
         details = {**state["details"], "understood_from": result.sources, "llm_error": result.llm_error,
                    "excluded_colors": result.excluded_colors, "optional_shirt": result.optional_shirt,
                    "option_focus": focus, "locked_products": locked, "scoped_colors": scoped_colors}

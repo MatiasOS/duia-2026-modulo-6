@@ -1,14 +1,22 @@
 """understand_request: the rules, the validation of the LLM reading and the accumulated context."""
 import re
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
-from eval.contract import RequestContext
+from pydantic import ValidationError
+
+from eval.contract import RequestContext, Turn
 from src.agent import rules
 from src.agent.ranking import requested_types
 from src.agent.understanding import (EXTRACTION_PROMPT, LLMReader, Understanding, _schema, apply, combine, understand,
                                      validate)
 from src.rag.retriever import build_query
+
+try:
+    import langgraph  # noqa: F401
+except ImportError:  # pragma: no cover
+    langgraph = None
 
 NIGHT_WEDDING = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, budget=280000)
 """What a first message like "casamiento de noche en enero, talle 50, hasta $280.000" leaves understood."""
@@ -31,7 +39,7 @@ class FixedReader:
         self.slots = slots
 
     def read(self, message, context, last_reply=""):
-        return rules.Reading(**self.slots)
+        return rules.Reading(**self.slots), {}
 
 
 class RulesTest(unittest.TestCase):
@@ -436,7 +444,7 @@ class EventAcrossTurnsTest(unittest.TestCase):
 
         class Reader:
             def read(self, *args):
-                return rules.Reading(event="other", event_text="cóctel")
+                return rules.Reading(event="other", event_text="cóctel"), {}
 
         u = understand("La fiesta ahora es un cóctel", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
         self.assertEqual((u.context.event, rules.occasion_of(u.event_text)), ("other", "cocktail"))
@@ -483,7 +491,7 @@ class EventAcrossTurnsTest(unittest.TestCase):
     def test_the_rules_keep_the_event_when_the_llm_reads_a_generic_one(self):
         class Reader:
             def read(self, *args):
-                return rules.Reading(event="other", event_text="fiesta")
+                return rules.Reading(event="other", event_text="fiesta"), {}
 
         u = understand("La fiesta es en enero, ¿llegan a tiempo?", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
         self.assertEqual(u.context.event, "night_wedding")
@@ -546,13 +554,19 @@ def limit(wait):
                           f"Used 199412, Requested 1104. Please try again in {wait}. Need more tokens?")
 
 
+class ScriptedRaw:
+    """The raw message ChatGroq returns next to the parsed reading: its token usage."""
+
+    usage_metadata = {"input_tokens": 812, "output_tokens": 47, "total_tokens": 859}
+
+
 class ScriptedLLM:
     """Stands in for ChatGroq's structured output: each call raises the next error or fills the schema with the next dict."""
 
     def __init__(self, *script):
         self.script, self.calls = list(script), 0
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, include_raw=False):
         outer = self
 
         class Structured:
@@ -561,7 +575,14 @@ class ScriptedLLM:
                 step = outer.script.pop(0)
                 if isinstance(step, Exception):
                     raise step
-                return schema(**step)
+                if not include_raw:
+                    return None if step is None else schema(**step)
+                if step is None:
+                    return {"raw": ScriptedRaw(), "parsed": None, "parsing_error": None}
+                try:
+                    return {"raw": ScriptedRaw(), "parsed": schema(**step), "parsing_error": None}
+                except ValidationError as exc:
+                    return {"raw": ScriptedRaw(), "parsed": None, "parsing_error": exc}
 
         return Structured()
 
@@ -577,10 +598,24 @@ class LLMReaderTest(unittest.TestCase):
 
     def test_a_short_wait_is_slept_and_the_message_read_again(self):
         sleeps, llm = [], ScriptedLLM(limit("1.55s"), {"event": "night_wedding"})
-        reading = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
+        reading, _ = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
         self.assertEqual(reading.event, "night_wedding")
         self.assertEqual(len(sleeps), 1)
         self.assertAlmostEqual(sleeps[0], 2.05)
+
+    def test_a_reading_reports_the_tokens_and_the_retries_of_its_call(self):
+        sleeps, llm = [], ScriptedLLM(limit("1.55s"), {"event": "night_wedding"})
+        reading, usage = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
+        self.assertEqual(reading.event, "night_wedding")
+        self.assertEqual(usage, {"input_tokens": 812, "output_tokens": 47, "retries": 1})
+
+    def test_a_reply_the_schema_rejects_raises_its_parsing_error(self):
+        with self.assertRaises(ValidationError):
+            LLMReader(ScriptedLLM({"event": "brunch"})).read("Un brunch", RequestContext())
+
+    def test_a_reply_that_fills_nothing_raises(self):
+        with self.assertRaises(ValueError):
+            LLMReader(ScriptedLLM(None)).read("Casamiento de noche", RequestContext())
 
 
 class ExtractionSchemaTest(unittest.TestCase):
@@ -616,6 +651,43 @@ class ExtractionSchemaTest(unittest.TestCase):
         llm = ScriptedLLM({"buy": ["jacket"]})
         result = understand(message, RequestContext(), {}, "", False, llm_reader=LLMReader(llm))
         self.assertIs(result.wanted.get("jacket"), True)
+
+
+class ExtractionUsageTest(unittest.TestCase):
+    """The extraction call's tokens reach the turn's usage, next to ``llm_calls`` (issue #43, G15)."""
+
+    def test_the_extraction_tokens_reach_the_understanding(self):
+        llm = ScriptedLLM({"event": "night_wedding", "budget": 250000})
+        result = understand("Casamiento de noche, tengo 250 mil", RequestContext(), {}, "", False,
+                            llm_reader=LLMReader(llm))
+        self.assertEqual(result.llm_usage, {"input_tokens": 812, "output_tokens": 47, "retries": 0})
+
+    @unittest.skipIf(langgraph is None, "langgraph is not installed")
+    def test_a_clarify_turn_reports_the_extraction_tokens(self):
+        turn, _ = self.clarify_turn(ScriptedLLM({"budget": 250000}))
+        self.assertEqual(turn.decision, "clarify")
+        self.assertEqual(turn.usage, {"llm_calls": 1, "input_tokens": 812, "output_tokens": 47, "retries": 0})
+
+    @unittest.skipIf(langgraph is None, "langgraph is not installed")
+    def test_a_clarify_turn_whose_extraction_the_schema_rejects_counts_an_llm_error(self):
+        turn, result = self.clarify_turn(ScriptedLLM({"event": "brunch"}))
+        self.assertEqual(turn.decision, "clarify")
+        self.assertEqual(turn.usage, {"llm_calls": 1, "llm_errors": 1})
+        self.assertTrue(result["details"]["llm_error"].startswith("ValidationError"))
+
+    @staticmethod
+    def clarify_turn(llm):
+        """«Busco un saco, tengo 250 mil» on a new conversation, through the whole graph: no event, so it asks."""
+        from src.agent.graph import TurnGraph
+
+        graph = TurnGraph(SimpleNamespace(llm_reader=LLMReader(llm), stock_db=SimpleNamespace(product=lambda sku: {})))
+        conversation = {
+            "context": RequestContext(), "own_descriptions": {}, "event_text": "", "wedding_pending": False,
+            "wants_shirt": False, "excluded_colors": [], "locked_products": {}, "last_options": [],
+        }
+        message = "Busco un saco, tengo 250 mil"
+        turn = Turn(turn_id=1, user_input=message)
+        return turn, graph.run(conversation, message, turn)
 
 
 if __name__ == "__main__":

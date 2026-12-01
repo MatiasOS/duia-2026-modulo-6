@@ -85,6 +85,8 @@ class Understanding:
     """Slot -> ``"rules"`` or ``"llm"``: who supplied the value this turn."""
     llm_used: bool = False
     llm_error: str = ""
+    llm_usage: dict = field(default_factory=dict)
+    """Tokens and retries of this turn's extraction call; empty without one or when it failed."""
 
 
 def _schema():
@@ -122,10 +124,15 @@ class LLMReader:
 
     def __init__(self, llm: Any, sleep: Callable[[float], None] = time.sleep) -> None:
         """``sleep`` waits out a 429 before reading again, within ``invoke_with_retries``'s budget."""
-        self._structured = llm.with_structured_output(_schema())
+        self._structured = llm.with_structured_output(_schema(), include_raw=True)
         self._sleep = sleep
 
-    def read(self, message: str, context: RequestContext, last_reply: str = "") -> rules.Reading:
+    def read(self, message: str, context: RequestContext, last_reply: str = "") -> tuple[rules.Reading, dict]:
+        """The reading of ``message`` and the call's usage: ``input_tokens``, ``output_tokens`` and ``retries``.
+
+        The usage has the keys ``Generator.answer_with_context`` reports. A reply the schema
+        rejects raises its parsing error.
+        """
         prompt = EXTRACTION_PROMPT.format(
             colors=", ".join(sorted(rules.CATALOG_COLORS)),
             context=json.dumps(context.__dict__, ensure_ascii=False),
@@ -133,8 +140,14 @@ class LLMReader:
         )
         from src.rag.generator import invoke_with_retries
 
-        extraction, _ = invoke_with_retries(lambda: self._structured.invoke([("system", prompt), ("human", message)]),
-                                            retries=2, default_wait=5.0, sleep=self._sleep)
+        output, retries = invoke_with_retries(lambda: self._structured.invoke([("system", prompt), ("human", message)]),
+                                              retries=2, default_wait=5.0, sleep=self._sleep)
+        if output["parsed"] is None:
+            raise output["parsing_error"] or ValueError("the model returned no extraction")
+        extraction = output["parsed"]
+        raw_usage = getattr(output["raw"], "usage_metadata", None) or {}
+        usage = {"input_tokens": raw_usage.get("input_tokens", 0), "output_tokens": raw_usage.get("output_tokens", 0),
+                 "retries": retries}
         reading = rules.Reading(
             event=extraction.event,
             event_text=(extraction.event_text or "").strip(),
@@ -158,7 +171,7 @@ class LLMReader:
             reading.sizes["jacket"] = extraction.jacket_size
         if extraction.shirt_size:
             reading.sizes["shirt"] = extraction.shirt_size
-        return reading
+        return reading, usage
 
 
 def _valid_size(garment: str, size: Any) -> Optional[Any]:
@@ -545,10 +558,11 @@ def understand(
         if by_rules.budget is None:
             by_rules.budget = answer.budget
     by_rules = validate(by_rules, message)
-    by_llm, error = None, ""
+    by_llm, error, llm_usage = None, "", {}
     if llm_reader is not None:
         try:
-            by_llm = validate(llm_reader.read(message, previous, last_reply), message)
+            reading, llm_usage = llm_reader.read(message, previous, last_reply)
+            by_llm = validate(reading, message)
             other_selected = any(
                 garment != "jacket" for garment in (*by_rules.sizes, *previous.sizes)
             ) or any((wanted or {}).get(garment) for garment in ("trousers", "shoes")) or wants_shirt or by_rules.wants_shirt
@@ -569,4 +583,5 @@ def understand(
     result.sources = sources
     result.llm_used = by_llm is not None
     result.llm_error = error
+    result.llm_usage = llm_usage
     return result

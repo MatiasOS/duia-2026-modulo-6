@@ -155,7 +155,7 @@ class InventedEventTest(unittest.TestCase):
 
         class Reader:
             def read(self, *args):
-                return rules.Reading(event="other", event_text="saludo")
+                return rules.Reading(event="other", event_text="saludo"), {}
 
         graph = TurnGraph(SimpleNamespace(llm_reader=Reader(), stock_db=SimpleNamespace(product=PRODUCTS.__getitem__)))
         conversation = {

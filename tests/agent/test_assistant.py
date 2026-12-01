@@ -81,7 +81,7 @@ class FakeLLM:
         self.extraction, self.text, self.fail = extraction or {}, text, fail
         self.generation_error, self.error, self.calls = generation_error, error, 0
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, include_raw=False):
         outer = self
 
         class Structured:
@@ -91,6 +91,8 @@ class FakeLLM:
                     raise RuntimeError("groq is down")
                 if outer.error is not None:
                     raise outer.error
+                if include_raw:
+                    return {"raw": FakeResponse(""), "parsed": schema(**outer.extraction), "parsing_error": None}
                 return schema(**outer.extraction)
 
         return Structured()
@@ -191,6 +193,13 @@ class AssistantTest(unittest.TestCase):
             self.assertIn(product.id, final.response)
             self.assertIn(f"talle {product.size}", final.response)
         self.assertIn("Lo que ya tenés", final.response)
+
+    def test_a_recommendation_reports_the_tokens_of_both_llm_calls(self):
+        _, turns = self.converse(self.make(FakeLLM()), SCENARIOS[0])
+        final = turns[-1]
+        self.assertEqual(final.decision, "recommend")
+        self.assertEqual((final.usage["llm_calls"], final.usage["input_tokens"], final.usage["output_tokens"]),
+                         (2, 20, 10))
 
     def test_a_recommendation_offers_several_options_with_different_jackets(self):
         """A recommendation offers several options with different jackets.

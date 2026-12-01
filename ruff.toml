@@ -1,4 +1,9 @@
 target-version = "py311"
 
 [lint]
-select = ["ERA001"]
+select = ["ERA001", "F", "B"]
+# B905 (zip() without strict=) stays off, by decision in issue #47 (option A): some zip() calls pair
+# uneven sequences on purpose. eval/metrics/conformance.py reports a turn-count mismatch and then
+# checks the turns both sides have, src/agent/rules.py pairs the pending sizes with the numbers the
+# answer gave, and zip(xs, xs[1:]) is pairwise. strict=True would raise there at run time.
+ignore = ["B905"]

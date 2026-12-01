@@ -2,7 +2,7 @@
 
 TP grupal · Diplomatura en IA · Módulo 6 · Tema 2. Equipo: Matías (evaluación), Jesús (datos y RAG) y Agustín (chatbot).
 
-> **Estado: borrador.** El benchmark offline de la v2 aprobó los cinco casos en tres repeticiones. Se volvió a ejecutar sobre el código de `feature/chatbot` con el mismo resultado. La corrida con Groq, la calibración del juez y la revisión humana siguen pendientes (sección 7).
+> **Estado: borrador.** El benchmark offline de la v2 aprobó los cinco casos en tres repeticiones. Se volvió a ejecutar sobre el código de `feature/chatbot` con el mismo resultado. La corrida final con Groq y la revisión humana siguen pendientes; el juez ya se calibró y juzgó un piloto (sección 7).
 
 ## 1. Problema, usuarios y alcance
 
@@ -72,7 +72,9 @@ flowchart LR
 | --- | --- | --- |
 | **LangGraph** | Orquesta el turno: seis nodos (las etapas canónicas) y aristas condicionales que implementan las decisiones y su precedencia | `src/agent/graph.py` (ADR-0009) |
 | **LangChain** | Interfaz con el LLM (`ChatGroq`), salida estructurada con Pydantic para leer el pedido y el prompt RAG para explicar | `src/agent/understanding.py`, `src/rag/generator.py` |
-| **Groq** | Modelo del agente `qwen/qwen3.8-27b` (`AGENT_MODEL`) y modelo juez `openai/gpt-oss-20b` (`JUDGE_MODEL`), de familias distintas | ADR-0008, `eval/judge/run_judge.py` |
+| **Groq** | Modelo del agente `qwen/qwen3.8-27b` (`AGENT_MODEL`) | ADR-0008 |
+| **OpenAI** | Modelo juez `gpt-6-luna` (`JUDGE_MODEL`), de otra familia que el agente, para el juez propio, RAGAS y DeepEval | ADR-0011, `eval/judge/run_judge.py` |
+| **RAGAS y DeepEval** | Métricas semánticas por etapa: RAGAS mide al retriever (`context_precision`, `context_recall`) y al generador (`faithfulness`, `answer_relevancy`); DeepEval, lo mismo y el uso de herramientas (`tool_correctness`) | ADR-0011, `eval/metrics/frameworks.py` |
 | **Chroma + sentence-transformers** | Índice vectorial (coseno, `paraphrase-multilingual-MiniLM-L12-v2`) con filtros de metadatos | `src/infra/corpus_index.py` (ADR-0007) |
 | **SQLite** | Fuente estructurada de stock y precio, abierta en solo lectura | `src/infra/stock_db.py` |
 | **FastAPI + Streamlit** | Acceso para la cátedra: API de sesiones y página Streamlit | `src/api/`, `src/ui/`, `run.py` |
@@ -121,9 +123,9 @@ Archivos de la validación: `eval/fixtures/cases.json` (entradas y esperados), `
 
 ## 7. Juez LLM
 
-- Modelo juez: `openai/gpt-oss-20b` (`JUDGE_MODEL`) a temperatura 0. Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`); `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce.
+- Modelo juez: `gpt-6-luna` (`JUDGE_MODEL`) en OpenAI, a temperatura 0 con `reasoning_effort` `none` (ADR-0011). Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`); `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce.
 - Prompt y rúbrica: `eval/judge/prompt.md` y `eval/judge/rubric.md` (versión 1), con cinco criterios: evidencia pertinente, respuesta fundada, acción adecuada, explica la adecuación y distingue prendas propias.
-- **Pendiente.** El intento con Groq se interrumpió en la resolución DNS. Quedan la corrida `v2-groq`, la calibración, el juicio de esa corrida y el cotejo humano con la [valoración preliminar](../eval/judge/manual_review.md).
+- **Pendiente (#48).** El 2026-12-01 el juez se calibró (etiquetas sin firmar) y juzgó el piloto `main-groq-pilot-20261201` (ADR-0011). Quedan la corrida final con LLM, su juicio y el cotejo humano con la [valoración preliminar](../eval/judge/manual_review.md).
 
 ## 8. Limitaciones
 

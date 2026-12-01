@@ -61,7 +61,7 @@ El 4/5 de Codex con LLM es un hallazgo en sí mismo: con el LLM como único lect
 | LangGraph, LangChain structured output, reglas + validación, LLM opcional | Claude | `src/agent/` |
 | FastAPI con `/docs`, página explicativa, entradas preparadas, demo de terminal | Claude | `src/api/`, `src/ui/`, `src/demo.py` |
 | Guías por faceta (RAG) | Claude | `src/rag/retriever.py` |
-| Juez con `JUDGE_MODEL`/`AGENT_MODEL` y chequeo de familia | Claude + Codex (también lee `GROQ_JUDGE_MODEL` y revisa el modelo registrado en las trazas) | `eval/judge/run_judge.py` |
+| Juez con `JUDGE_MODEL`/`AGENT_MODEL` y chequeo de familia | Claude + Codex (revisa el modelo registrado en las trazas; leía `GROQ_JUDGE_MODEL` hasta ADR-0011) | `eval/judge/run_judge.py` |
 | **Conversaciones persistentes** en SQLite, recuperables por `?chat=` | Codex | `src/api/sessions.py`, `src/ui/app.py` |
 | **Color descartado**, **otra opción**, **camisa opcional** | Codex (reimplementados sobre reglas + LLM) | `src/agent/rules.py`, `understanding.py`, `ranking.py` |
 | **Relajar pares** de restricciones | Codex | `ranking.blocking_constraint` |

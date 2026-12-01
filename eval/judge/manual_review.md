@@ -2,10 +2,10 @@
 
 El enunciado exige, si se usa un LLM como evaluador, informar el modelo y el prompt o la rúbrica, y **revisar manualmente al menos una evaluación**. Este archivo es ese registro.
 
-Estado: **pendiente de cotejo con el juez**. El 23 de noviembre de 2026, el benchmark con Groq y la calibración se interrumpieron al resolver `api.groq.com` durante la consulta inicial de modelos. La corrida offline de la v2 está disponible para revisar la rúbrica y sirve de base para el análisis preliminar.
+Estado: **pendiente de revisión humana** (#48). El 2026-12-01 el juez se calibró (tabla de abajo, etiquetas sin firmar) y juzgó la repetición 1 del piloto `main-groq-pilot-20261201` con `gpt-6-luna`. Falta cotejar al menos una evaluación con una persona. La corrida offline de la v2 sirve de base para la valoración preliminar.
 
 ```bash
-python -m eval.judge.run_judge --check              # configuración: AGENT_MODEL vs. JUDGE_MODEL
+python -m eval.judge.run_judge --check              # configuración: AGENT_MODEL vs. JUDGE_MODEL, y si hay JUDGE_API_KEY
 python -m eval.judge.run_judge --calibrate          # -> eval/results/judge/calibration-<fecha>.json
 python -m eval.judge.run_judge --run-id v2-groq     # -> eval/results/v2-groq/judge.md
 ```
@@ -14,18 +14,21 @@ python -m eval.judge.run_judge --run-id v2-groq     # -> eval/results/v2-groq/ju
 
 | Campo | Valor |
 | --- | --- |
-| Modelo juez | `openai/gpt-oss-20b` en Groq (`JUDGE_MODEL`) |
+| Modelo juez | `gpt-6-luna` en OpenAI (`JUDGE_MODEL`, `JUDGE_BASE_URL` vacío; ADR-0011) |
+| Esfuerzo de razonamiento | `none` (`JUDGE_REASONING_EFFORT`): con otro, `gpt-6-luna` rechaza la temperatura 0 |
 | Temperatura | 0 |
 | Versión de prompt y rúbrica | 1 (`eval/judge/prompt.md`, `eval/judge/rubric.md`) |
 | Modelo del agente evaluado | `qwen/qwen3.8-27b` en Groq (`AGENT_MODEL`), de otra familia; `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce |
 
 ## Calibración
 
-Resultado de `calibrate` sobre `eval/judge/calibration.json`. Las etiquetas del set son un borrador: cada ejemplo necesita la firma de una persona en `reviewed_by` antes de contar como referencia humana.
+Resultado de `calibrate` sobre `eval/judge/calibration.json`. Las etiquetas del set son un borrador: cada ejemplo necesita la firma de una persona en `reviewed_by` antes de contar como referencia humana. El acuerdo va en el orden `relevant_evidence` / `grounded_answer` / `right_action` / `explains_fit` / `separates_own_garments`.
 
 | Fecha | Modelo juez | Ejemplos | Acuerdo por criterio | Desacuerdos revisados |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-01 | `openai/gpt-oss-20b` en Groq | 10 | 0,9 / 0,9 / 0,8 / 1,0 / 0,8 | 6, sin revisar |
+| 2026-12-01 | `gpt-4.1-mini` | 10 | 0,8 / 1,0 / 1,0 / 0,8 / 0,6 | 8, sin revisar |
+| 2026-12-01 | `gpt-6-luna` | 10 | 1,0 / 1,0 / 0,8 / 0,8 / 0,9 | 5, sin revisar |
 
 ## Evaluaciones revisadas a mano
 
@@ -51,4 +54,4 @@ Una fila por evaluación revisada. "Coincide" compara el veredicto del juez con 
 
 Qué se aprendió de los desacuerdos: criterios ambiguos, sesgos del juez (verbosidad, posición), cambios hechos al prompt o a la rúbrica.
 
--
+- Sesgo de `gpt-6-luna` en `right_action` (sin revisión humana todavía): marca `no` cuando el agente pide el talle (`missing_data`) o declina por falta de evidencia (`insufficient_evidence`), que es lo que pide la rúbrica. Aparece en sus dos desacuerdos de `right_action` en la calibración y en el piloto (ADR-0011).

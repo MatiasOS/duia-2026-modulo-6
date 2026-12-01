@@ -1,5 +1,6 @@
 # Outfit assistant · TP Módulo 6 · Tema 2
-# Python 3.11 (see .python-version). Versions pinned and tested together on 2026-11-23.
+# Python 3.11 (see .python-version). Versions pinned and tested together on 2026-11-23;
+# the evaluation block (ragas, deepeval, openai) on 2026-12-01.
 #
 #   python3.11 -m venv .venv && source .venv/bin/activate
 #   pip install -r requirements.txt

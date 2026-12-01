@@ -58,6 +58,7 @@ Además de los 6 slots, el estado guarda lo que el usuario dijo y moldea la elec
 | `JUDGE_REASONING_EFFORT` | `none` con el modelo por defecto; sin enviar con otro | Esfuerzo de razonamiento del juez; `gpt-6-luna` solo acepta temperatura 0 con `none` (ADR-0011) |
 | `JUDGE_API_KEY` | — | Clave del proveedor del juez (compatible con OpenAI): la del proveedor que nombra `JUDGE_BASE_URL` (OpenAI si está vacío) |
 | `JUDGE_BASE_URL` | vacío (OpenAI) | Proveedor del juez, p. ej. `https://api.groq.com/openai/v1` |
+| `JUDGE_TEMPERATURE`, `JUDGE_MAX_TOKENS` | `0`, sin tope | Parámetros del juez; `JUDGE_MAX_TOKENS` se envía solo si está configurado, porque los modelos de razonamiento lo rechazan |
 
 ## Cómo extenderlo
 

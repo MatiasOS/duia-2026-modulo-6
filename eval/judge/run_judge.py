@@ -1,11 +1,13 @@
-"""Run the LLM judge on Groq: calibrate it, or judge a benchmark run.
+"""Run the LLM judge on an OpenAI-compatible provider: calibrate it, or judge a benchmark run.
 
     python -m eval.judge.run_judge --check                      # configuration only, no LLM call
     python -m eval.judge.run_judge --calibrate                  # agreement with calibration.json
     python -m eval.judge.run_judge --run-id delivery            # judge eval/results/delivery/traces.json
 
-The judge model comes from ``JUDGE_MODEL`` in ``.env`` (default
-``openai/gpt-oss-20b``). The agent model is read from the run's traces, which
+The provider comes from ``.env``: ``JUDGE_BASE_URL`` (empty means OpenAI; Groq is
+``https://api.groq.com/openai/v1``, DeepSeek ``https://api.deepseek.com``), ``JUDGE_API_KEY``
+and ``JUDGE_MODEL`` (default ``gpt-4.1-mini``). To switch provider, change those three.
+The agent model is read from the run's traces, which
 record the model that ran; ``AGENT_MODEL`` is only checked at start-up and by
 ``--check``.
 
@@ -13,7 +15,7 @@ The judge must not be the agent's model nor of its family (self-preference,
 rubric.md). Families come from ``MODEL_FAMILIES``, looked up by any token of the
 model id, so a prefixed and an unprefixed id of one family match; an id with no
 known token stops the run until it is added. ``judge.py`` stays
-provider-agnostic; this module only builds the ``llm(prompt) -> str`` it expects.
+provider-agnostic; this module only builds the client that gives it the ``llm(prompt) -> str`` it expects.
 """
 from __future__ import annotations
 
@@ -32,9 +34,10 @@ if str(ROOT) not in sys.path:
 
 from eval.contract import CaseTrace  # noqa: E402
 from eval.judge import judge  # noqa: E402
+from eval.judge.client import JudgeClient  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
-DEFAULT_JUDGE_MODEL = "openai/gpt-oss-20b"
+DEFAULT_JUDGE_MODEL = "gpt-4.1-mini"
 DEFAULT_AGENT_MODEL = "qwen/qwen3.8-27b"
 """Keep in sync with src/rag/config.py."""
 
@@ -50,9 +53,10 @@ def _load_dotenv() -> None:
 def settings() -> dict:
     _load_dotenv()
     return {
-        "judge_model": os.environ.get("JUDGE_MODEL") or os.environ.get("GROQ_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
+        "judge_base_url": os.environ.get("JUDGE_BASE_URL") or None,
+        "judge_model": os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
         "judge_temperature": float(os.environ.get("JUDGE_TEMPERATURE") or 0),
-        "judge_max_tokens": int(os.environ.get("JUDGE_MAX_TOKENS") or os.environ.get("GROQ_JUDGE_MAX_TOKENS") or 4096),
+        "judge_max_tokens": int(os.environ.get("JUDGE_MAX_TOKENS") or 4096),
         "version": judge.VERSION,
     }
 
@@ -116,36 +120,21 @@ def check_independence(judge_model: str, agent_model: str, traced: bool = False)
         raise SystemExit(f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): {fix}")
 
 
-def groq_llm(config: dict, retries: int = 3, wait_seconds: float = 20.0) -> Callable[[str], str]:
-    """``llm(prompt) -> str`` on Groq, after checking that the model is served."""
-    api_key = os.environ.get("GROQ_API_KEY")
+def judge_client(config: dict) -> JudgeClient:
+    """The judge's client on the configured provider, after checking that it serves the model.
+
+    The SDK retries 429 and 5xx answers and honours ``Retry-After``.
+    """
+    api_key = os.environ.get("JUDGE_API_KEY")
     if not api_key:
-        raise SystemExit("GROQ_API_KEY is not set: put it in .env (see .env.example)")
-    from groq import Groq
+        raise SystemExit("JUDGE_API_KEY is not set: put it in .env (see .env.example)")
+    from openai import OpenAI
 
-    client = Groq(api_key=api_key)
-    available = sorted(m.id for m in client.models.list().data)
-    if config["judge_model"] not in available:
-        raise SystemExit(f"judge model {config['judge_model']!r} is not served by Groq; available: {available}")
-
-    def llm(prompt: str) -> str:
-        for attempt in range(retries + 1):
-            try:
-                completion = client.chat.completions.create(
-                    model=config["judge_model"],
-                    temperature=config["judge_temperature"],
-                    max_tokens=config["judge_max_tokens"],
-                    messages=[{"role": "user", "content": prompt}],
-                )
-                return completion.choices[0].message.content or ""
-            except Exception as error:
-                rate_limited = getattr(error, "status_code", None) == 429 or type(error).__name__ == "RateLimitError"
-                if not rate_limited or attempt == retries:
-                    raise
-                time.sleep(wait_seconds * (attempt + 1))
-        raise AssertionError("unreachable")
-
-    return llm
+    client = OpenAI(base_url=config["judge_base_url"], api_key=api_key, max_retries=5)
+    served = sorted(m.id for m in client.models.list().data)
+    if config["judge_model"] not in served:
+        raise SystemExit(f"judge model {config['judge_model']!r} is not served by the provider; served: {served}")
+    return JudgeClient(client, config["judge_model"], config["judge_temperature"], config["judge_max_tokens"])
 
 
 def traced_agent(records: list) -> dict:
@@ -245,7 +234,7 @@ def render(result: dict) -> str:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the LLM judge (Groq).")
+    parser = argparse.ArgumentParser(description="Run the LLM judge.")
     parser.add_argument("--check", action="store_true", help="print the configuration and check the models differ")
     parser.add_argument("--calibrate", action="store_true", help="measure agreement with calibration.json")
     parser.add_argument("--run-id", help="judge eval/results/<run_id>/traces.json")
@@ -257,10 +246,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     check_independence(config["judge_model"], agent_model)
     print(json.dumps(config, indent=2))
     print(f"configured agent model: {agent_model} (a run's traces name the model that ran)")
+    if args.check:
+        print(f"JUDGE_API_KEY: {'set' if os.environ.get('JUDGE_API_KEY') else 'missing'}")
     if args.check or not (args.calibrate or args.run_id):
         return 0
 
-    llm = groq_llm(config)
+    llm = judge_client(config).llm("custom")
     status = 0
     if args.calibrate:
         result = {**judge.calibrate(llm), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}

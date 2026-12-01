@@ -1,4 +1,4 @@
-"""The Groq judge runner, without calling Groq: configuration, independence and the run report."""
+"""The judge runner, without calling a provider: configuration, independence and the run report."""
 import contextlib
 import io
 import json
@@ -13,10 +13,17 @@ from eval import harness
 from eval.judge import judge, run_judge
 from eval.mock_assistant import assistant as mock_assistant
 from eval.run_benchmark import load_cases
-from eval.tests.doubles import FlakyLLM
+from eval.judge.client import JudgeClient
+from eval.tests.doubles import FakeOpenAI, FlakyLLM
 from eval.tests.test_code_language import SPANISH, words
 
-CONFIG = {"judge_model": "openai/gpt-oss-20b", "judge_temperature": 0, "version": judge.VERSION}
+CONFIG = {
+    "judge_base_url": None,
+    "judge_model": "gpt-4.1-mini",
+    "judge_temperature": 0,
+    "judge_max_tokens": 4096,
+    "version": judge.VERSION,
+}
 
 
 def judge_reply(_prompt: str) -> str:
@@ -40,11 +47,12 @@ def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | Non
 
 
 def run_main(argv: list[str], llm, results: Path) -> int:
-    """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` as the Groq judge."""
+    """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` behind the judge client."""
+    client = JudgeClient(FakeOpenAI(lambda request: llm(request["messages"][0]["content"])), "gpt-4.1-mini", 0, 4096)
     with mock.patch.object(run_judge, "RESULTS", results), \
             mock.patch.object(run_judge, "_load_dotenv"), \
             mock.patch.object(run_judge, "settings", return_value=CONFIG), \
-            mock.patch.object(run_judge, "groq_llm", return_value=llm), \
+            mock.patch.object(run_judge, "judge_client", return_value=client), \
             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         return run_judge.main(argv)
 
@@ -81,7 +89,7 @@ class ConfigurationTest(unittest.TestCase):
     def test_check_refuses_a_configured_agent_of_the_judges_family(self):
         os.environ.update({"JUDGE_MODEL": "openai/gpt-oss-120b", "AGENT_MODEL": "openai/gpt-oss-20b"})
         groq = mock.Mock()
-        with mock.patch.object(run_judge, "groq_llm", groq), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(run_judge, "judge_client", groq), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit):
                 run_judge.main(["--check"])
         groq.assert_not_called()
@@ -125,10 +133,65 @@ class ConfigurationTest(unittest.TestCase):
         self.assertIn("mystery-judge-1b", str(judge.exception))
 
     def test_the_default_pair_is_accepted(self):
-        self.assertIsNone(run_judge.check_independence("openai/gpt-oss-20b", "qwen/qwen3.8-27b"))
+        self.assertIsNone(run_judge.check_independence(run_judge.DEFAULT_JUDGE_MODEL, "qwen/qwen3.8-27b"))
         groq = mock.Mock()
-        with mock.patch.object(run_judge, "groq_llm", groq), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(run_judge, "judge_client", groq), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_judge.main(["--check"]), 0)
+
+
+    def test_the_provider_comes_from_env(self):
+        os.environ.update({
+            "JUDGE_BASE_URL": "https://api.groq.com/openai/v1",
+            "JUDGE_MODEL": "openai/gpt-oss-20b",
+            "JUDGE_API_KEY": "fake-key-value",
+        })
+        config = run_judge.settings()
+        self.assertEqual(config["judge_base_url"], "https://api.groq.com/openai/v1")
+        self.assertEqual(config["judge_model"], "openai/gpt-oss-20b")
+        self.assertNotIn("fake-key-value", json.dumps(config))
+
+    def test_an_empty_base_url_means_openai(self):
+        os.environ["JUDGE_BASE_URL"] = ""
+        config = run_judge.settings()
+        self.assertIsNone(config["judge_base_url"])
+        self.assertEqual(config["judge_model"], "gpt-4.1-mini")
+
+    def test_the_default_judge_is_of_another_family_than_the_agent(self):
+        self.assertIsNone(run_judge.check_independence(run_judge.DEFAULT_JUDGE_MODEL, run_judge.DEFAULT_AGENT_MODEL))
+        with self.assertRaises(SystemExit):
+            run_judge.check_independence("gpt-4.1-mini", "openai/gpt-oss-120b")
+
+    def test_the_client_needs_an_api_key(self):
+        with self.assertRaises(SystemExit) as stopped:
+            run_judge.judge_client(CONFIG)
+        self.assertIn("JUDGE_API_KEY", str(stopped.exception))
+
+    def test_an_unserved_model_stops_before_any_request(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        fake = FakeOpenAI(lambda request: "{}", models=("gpt-4.1-mini",))
+        with mock.patch("openai.OpenAI", return_value=fake):
+            with self.assertRaises(SystemExit) as stopped:
+                run_judge.judge_client({**CONFIG, "judge_model": "openai/gpt-oss-20b"})
+        self.assertIn("openai/gpt-oss-20b", str(stopped.exception))
+        self.assertIn("gpt-4.1-mini", str(stopped.exception))
+        self.assertEqual(fake.requests, [])
+
+    def test_a_served_model_builds_the_client_with_retries(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        fake = FakeOpenAI(lambda request: "{}")
+        with mock.patch("openai.OpenAI", return_value=fake) as constructor:
+            client = run_judge.judge_client(CONFIG)
+        self.assertEqual(client.model, "gpt-4.1-mini")
+        self.assertEqual(constructor.call_args.kwargs["max_retries"], 5)
+        self.assertIsNone(constructor.call_args.kwargs["base_url"])
+
+    def test_check_says_whether_the_key_is_set_without_printing_it(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run_judge.main(["--check"]), 0)
+        self.assertIn("JUDGE_API_KEY: set", out.getvalue())
+        self.assertNotIn("fake-key-value", out.getvalue())
 
 
 class JudgeRunTest(unittest.TestCase):

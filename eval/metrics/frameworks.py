@@ -1,21 +1,38 @@
-"""Framework scorers: RAGAS (and DeepEval) metrics computed through the shared judge client.
+"""Framework scorers: RAGAS and DeepEval metrics computed through the shared judge client.
 
 RAGAS grades the final turn on faithfulness, answer relevancy, context precision
 and context recall. Its LLM calls go through ``JudgeClient`` (one provider, one
 model, one cost ledger) and its embeddings run locally, so nothing is uploaded.
 
-The telemetry opt-out is set before any framework import because RAGAS reads
-``RAGAS_DO_NOT_TRACK`` once and caches it. This module is imported only by the
-judge run; the offline benchmark never loads it.
+DeepEval grades the same four metrics, the retriever (context precision and recall)
+and the generator (faithfulness and answer relevancy), plus tool use: whether the
+agent called the expected tools, compared by name without the LLM. ``measure()``
+uploads nothing; with telemetry off and ``.env`` loading disabled it neither phones
+home nor reads the working directory's ``.env`` files.
+
+The telemetry opt-outs are set before any framework import because RAGAS reads
+``RAGAS_DO_NOT_TRACK`` once and caches it, and DeepEval reads its settings at import.
+This module is imported only by the judge run; the offline benchmark never loads it.
 """
 from __future__ import annotations
 
 import os
 
 os.environ["RAGAS_DO_NOT_TRACK"] = "true"
+os.environ["DEEPEVAL_TELEMETRY_OPT_OUT"] = "1"
+os.environ["DEEPEVAL_DISABLE_DOTENV"] = "1"
 
 from typing import Callable, Optional, TypeVar  # noqa: E402
 
+from deepeval.metrics import (  # noqa: E402
+    AnswerRelevancyMetric,
+    ContextualPrecisionMetric,
+    ContextualRecallMetric,
+    FaithfulnessMetric,
+    ToolCorrectnessMetric,
+)
+from deepeval.models import DeepEvalBaseLLM  # noqa: E402
+from deepeval.test_case import LLMTestCase, ToolCall  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 from ragas.embeddings import HuggingFaceEmbeddings  # noqa: E402
 from ragas.embeddings.base import BaseRagasEmbedding  # noqa: E402
@@ -85,8 +102,66 @@ def ragas_scorer(
     return score
 
 
+DEEPEVAL_METRICS: dict[str, type] = {
+    "faithfulness": FaithfulnessMetric,
+    "answer_relevancy": AnswerRelevancyMetric,
+    "context_precision": ContextualPrecisionMetric,
+    "context_recall": ContextualRecallMetric,
+    "tool_correctness": ToolCorrectnessMetric,
+}
+"""Metric -> DeepEval class."""
+
+
+class DeepEvalJudgeLLM(DeepEvalBaseLLM):
+    """DeepEval's LLM interface over the shared ``JudgeClient``.
+
+    DeepEval retries without the schema when ``generate`` raises a ``TypeError``, so
+    nothing here raises one; a reply that breaks the schema raises ``ValidationError``.
+    """
+
+    def __init__(self, client: JudgeClient) -> None:
+        self.client = client
+        super().__init__(client.model)
+
+    def load_model(self) -> JudgeClient:
+        return self.client
+
+    def generate(self, prompt: str, schema: Optional[type[BaseModel]] = None):
+        reply = self.client.complete(prompt, "deepeval", schema)
+        return schema.model_validate_json(reply) if schema is not None else reply
+
+    async def a_generate(self, prompt: str, schema: Optional[type[BaseModel]] = None):
+        return self.generate(prompt, schema)
+
+    def get_model_name(self) -> str:
+        return self.client.model
+
+
+def deepeval_scorer(client: JudgeClient) -> Scorer:
+    """A scorer over DeepEval. Each call builds a fresh metric, since a failed ``measure``
+    leaves its ``score`` and ``error`` on the instance. Errors propagate."""
+    llm = DeepEvalJudgeLLM(client)
+
+    def score(metric: str, fields: dict) -> float:
+        instance = DEEPEVAL_METRICS[metric](model=llm, async_mode=False, include_reason=False, eval_mode="llm")
+        case = LLMTestCase(
+            input=fields["input"],
+            actual_output=fields["actual_output"],
+            retrieval_context=fields["retrieval_context"],
+            expected_output=fields["expected_output"],
+            tools_called=[ToolCall(**t) for t in fields["tools_called"]],
+            expected_tools=[ToolCall(**t) for t in fields["expected_tools"]],
+        )
+        instance.measure(case, _show_indicator=False)
+        return instance.score
+
+    return score
+
+
 def scorer(backend: str, client: JudgeClient) -> Scorer:
     """The scorer of a framework backend."""
     if backend == "ragas":
         return ragas_scorer(client)
+    if backend == "deepeval":
+        return deepeval_scorer(client)
     raise ValueError(f"unknown framework backend: {backend}")

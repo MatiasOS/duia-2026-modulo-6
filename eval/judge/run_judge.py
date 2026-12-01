@@ -1,23 +1,33 @@
-"""Run the LLM judge on Groq: calibrate it, or judge a benchmark run.
+"""Run the LLM judge on an OpenAI-compatible provider: calibrate it, or judge a benchmark run.
 
     python -m eval.judge.run_judge --check                      # configuration only, no LLM call
     python -m eval.judge.run_judge --calibrate                  # agreement with calibration.json
-    python -m eval.judge.run_judge --run-id delivery            # judge eval/results/delivery/traces.json
+    python -m eval.judge.run_judge --run-id delivery            # judge and score eval/results/delivery/traces.json
 
-The judge model comes from ``JUDGE_MODEL`` in ``.env`` (default
-``openai/gpt-oss-20b``). The agent model is read from the run's traces, which
+The provider comes from ``.env``: ``JUDGE_BASE_URL`` (empty means OpenAI; Groq is
+``https://api.groq.com/openai/v1``, DeepSeek ``https://api.deepseek.com``), ``JUDGE_API_KEY``
+and ``JUDGE_MODEL`` (default ``gpt-6-luna``, sent with ``reasoning_effort`` ``none``). To switch
+provider, change those three; ``JUDGE_REASONING_EFFORT`` and ``JUDGE_MAX_TOKENS`` are sent only when set.
+The agent model is read from the run's traces, which
 record the model that ran; ``AGENT_MODEL`` is only checked at start-up and by
 ``--check``.
+
+``--run-id`` runs the judge, then the ``custom``, ``ragas`` and ``deepeval`` metrics of
+``eval/metrics/backends.py``, and rewrites ``judge.json`` and ``judge.md`` whole after each
+stage, so an interrupted run keeps the finished ones. A backend that fails leaves n/a
+scores with the reason and never stops the run. The exit code is 1 when the judge left a case
+without verdicts or any score is an error, and 0 otherwise.
 
 The judge must not be the agent's model nor of its family (self-preference,
 rubric.md). Families come from ``MODEL_FAMILIES``, looked up by any token of the
 model id, so a prefixed and an unprefixed id of one family match; an id with no
 known token stops the run until it is added. ``judge.py`` stays
-provider-agnostic; this module only builds the ``llm(prompt) -> str`` it expects.
+provider-agnostic; this module only builds the client that gives it the ``llm(prompt) -> str`` it expects.
 """
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import os
 import re
@@ -30,11 +40,17 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from eval import compare  # noqa: E402
 from eval.contract import CaseTrace  # noqa: E402
 from eval.judge import judge  # noqa: E402
+from eval.judge.client import JudgeClient  # noqa: E402
+from eval.metrics import backends  # noqa: E402
+from eval.run_benchmark import load_cases  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
-DEFAULT_JUDGE_MODEL = "openai/gpt-oss-20b"
+DEFAULT_JUDGE_MODEL = "gpt-6-luna"
+DEFAULT_JUDGE_REASONING_EFFORT = "none"
+"""Sent with the default model only: at any other effort gpt-6-luna rejects temperature 0 (ADR-0011)."""
 DEFAULT_AGENT_MODEL = "qwen/qwen3.8-27b"
 """Keep in sync with src/rag/config.py."""
 
@@ -49,10 +65,14 @@ def _load_dotenv() -> None:
 
 def settings() -> dict:
     _load_dotenv()
+    model = os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
     return {
-        "judge_model": os.environ.get("JUDGE_MODEL") or os.environ.get("GROQ_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
+        "judge_base_url": os.environ.get("JUDGE_BASE_URL") or None,
+        "judge_model": model,
         "judge_temperature": float(os.environ.get("JUDGE_TEMPERATURE") or 0),
-        "judge_max_tokens": int(os.environ.get("JUDGE_MAX_TOKENS") or os.environ.get("GROQ_JUDGE_MAX_TOKENS") or 4096),
+        "judge_max_tokens": int(os.environ["JUDGE_MAX_TOKENS"]) if os.environ.get("JUDGE_MAX_TOKENS") else None,
+        "judge_reasoning_effort": os.environ.get("JUDGE_REASONING_EFFORT")
+        or (DEFAULT_JUDGE_REASONING_EFFORT if model == DEFAULT_JUDGE_MODEL else None),
         "version": judge.VERSION,
     }
 
@@ -116,36 +136,24 @@ def check_independence(judge_model: str, agent_model: str, traced: bool = False)
         raise SystemExit(f"the judge ({judge_model}) must be of another family than the agent ({agent_model}): {fix}")
 
 
-def groq_llm(config: dict, retries: int = 3, wait_seconds: float = 20.0) -> Callable[[str], str]:
-    """``llm(prompt) -> str`` on Groq, after checking that the model is served."""
-    api_key = os.environ.get("GROQ_API_KEY")
+def judge_client(config: dict) -> JudgeClient:
+    """The judge's client on the configured provider, after checking that it serves the model.
+
+    The SDK retries 429 and 5xx answers and honours ``Retry-After``.
+    """
+    api_key = os.environ.get("JUDGE_API_KEY")
     if not api_key:
-        raise SystemExit("GROQ_API_KEY is not set: put it in .env (see .env.example)")
-    from groq import Groq
+        raise SystemExit("JUDGE_API_KEY is not set: put it in .env (see .env.example)")
+    from openai import OpenAI
 
-    client = Groq(api_key=api_key)
-    available = sorted(m.id for m in client.models.list().data)
-    if config["judge_model"] not in available:
-        raise SystemExit(f"judge model {config['judge_model']!r} is not served by Groq; available: {available}")
-
-    def llm(prompt: str) -> str:
-        for attempt in range(retries + 1):
-            try:
-                completion = client.chat.completions.create(
-                    model=config["judge_model"],
-                    temperature=config["judge_temperature"],
-                    max_tokens=config["judge_max_tokens"],
-                    messages=[{"role": "user", "content": prompt}],
-                )
-                return completion.choices[0].message.content or ""
-            except Exception as error:
-                rate_limited = getattr(error, "status_code", None) == 429 or type(error).__name__ == "RateLimitError"
-                if not rate_limited or attempt == retries:
-                    raise
-                time.sleep(wait_seconds * (attempt + 1))
-        raise AssertionError("unreachable")
-
-    return llm
+    client = OpenAI(base_url=config["judge_base_url"] or "https://api.openai.com/v1", api_key=api_key, max_retries=5)
+    served = sorted(m.id for m in client.models.list().data)
+    if config["judge_model"] not in served:
+        raise SystemExit(f"judge model {config['judge_model']!r} is not served by the provider; served: {served}")
+    return JudgeClient(
+        client, config["judge_model"], config["judge_temperature"], config["judge_max_tokens"],
+        config.get("judge_reasoning_effort"),
+    )
 
 
 def traced_agent(records: list) -> dict:
@@ -176,6 +184,22 @@ def agent_phrase(agent: dict) -> str:
     return "agent model not recorded"
 
 
+def framework_scorer(backend: str, client: JudgeClient) -> backends.Scorer:
+    """The scorer of a framework backend; the framework is imported here, so only this run pays for it.
+
+    An import failure raises, and the caller turns it into that backend's n/a.
+    """
+    from eval.metrics import frameworks
+
+    return frameworks.scorer(backend, client)
+
+
+def _records(run_id: str, repetition: int) -> list[dict]:
+    """The records of one repetition of a run that hold a trace."""
+    runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
+    return [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
+
+
 def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: int = 1) -> dict:
     """Judge the final turn of every case of a benchmark run (one repetition).
 
@@ -185,8 +209,7 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
     failure goes to the top-level ``error``, which is ``None`` when every case was
     asked.
     """
-    runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
-    records = [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
+    records = _records(run_id, repetition)
     agent = traced_agent(records)
     for model in agent["models"]:
         check_independence(config["judge_model"], model, traced=True)
@@ -208,12 +231,120 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
     }
 
 
+def _cell(score: Optional[dict], computes: bool) -> str:
+    if not computes:
+        return "-"
+    if score is None:
+        return "not run"
+    if score["value"] is None:
+        return "n/a"
+    return f"{score['value']:.2f}"
+
+
+def _mean_cell(scores: list[dict]) -> str:
+    values = [s["value"] for s in scores if s["value"] is not None]
+    if not scores:
+        return "not run"
+    return f"{sum(values) / len(values):.2f} (n={len(values)})" if values else "n/a"
+
+
+def _usage_rows(usage: dict) -> list[str]:
+    rows, calls, prompt, completion, costs = [], 0, 0, 0, []
+    for backend in backends.BACKENDS:
+        used = usage.get(backend)
+        if used is None:
+            rows.append(f"| {backend} | 0 | 0 | 0 | 0 |")
+            continue
+        cost = "n/a" if used["cost_usd"] is None else f"{used['cost_usd']:.4f}"
+        rows.append(f"| {backend} | {used['calls']} | {used['prompt_tokens']} | {used['completion_tokens']} | {cost} |")
+        calls, prompt, completion = calls + used["calls"], prompt + used["prompt_tokens"], completion + used["completion_tokens"]
+        costs.append(used["cost_usd"])
+    total = "n/a" if any(c is None for c in costs) else f"{sum(costs):.4f}"
+    return rows + [f"| total | {calls} | {prompt} | {completion} | {total} |"]
+
+
+def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
+    """The ``## Semantic metrics`` lines of the report, empty before any backend has scored."""
+    if not metrics or not metrics["scores"]:
+        return []
+    scores = metrics["scores"]
+    versions = ", ".join(f"{name} {version or 'not installed'}" for name, version in metrics["versions"].items())
+    lines = [
+        "",
+        "## Semantic metrics",
+        "",
+        f"Judge model `{config['judge_model']}` at `{config['judge_base_url'] or 'OpenAI'}` · {versions}. "
+        "n/a means the metric had no input or its backend failed (the reason is listed under the case, "
+        "prefixed with error: when the backend failed); not run means the backend produced no score; "
+        "- means the backend does not compute the metric.",
+        "",
+        "### By stage",
+        "",
+        "| Stage | Metric | " + " | ".join(backends.BACKENDS) + " |",
+        "| --- |" + " --- |" * (len(backends.BACKENDS) + 1),
+    ]
+    for stage, names in backends.STAGES.items():
+        for metric in names:
+            cells = [
+                _mean_cell([by_metric[metric][b] for by_metric in scores.values() if b in by_metric.get(metric, {})])
+                if b in backends.METRIC_BACKENDS[metric] else "-"
+                for b in backends.BACKENDS
+            ]
+            lines.append(f"| {stage} | {metric} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        "### Agreement",
+        "",
+        "| Metric | Pair | n | Mean abs. diff | Pearson |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for metric, pairs in metrics["comparison"].items():
+        for pair in pairs:
+            mad = "n/a" if pair["mad"] is None else f"{pair['mad']:.2f}"
+            pearson = "-" if pair["pearson"] is None else f"{pair['pearson']:.2f}"
+            lines.append(f"| {metric} | {pair['pair']} | {pair['n']} | {mad} | {pearson} |")
+    lines += ["", "### Per case", ""]
+    for case_id, by_metric in scores.items():
+        lines += [
+            f"#### `{case_id}`",
+            "",
+            "| Metric | " + " | ".join(backends.BACKENDS) + " |",
+            "| --- |" + " --- |" * len(backends.BACKENDS),
+        ]
+        reasons = []
+        for metric, names in backends.METRIC_BACKENDS.items():
+            if metric not in by_metric:
+                continue
+            row = by_metric[metric]
+            lines.append(f"| {metric} | " + " | ".join(_cell(row.get(b), b in names) for b in backends.BACKENDS) + " |")
+            reasons += [
+                f"- {metric} / {b}: {'error: ' if row[b]['error'] else ''}{' '.join(str(row[b]['reason']).split())}"
+                for b in backends.BACKENDS
+                if b in row and row[b]["value"] is None and row[b]["reason"]
+            ]
+        lines += [""] + reasons + ([""] if reasons else [])
+    lines += [
+        "### Usage",
+        "",
+        "| Backend | Calls | Prompt tokens | Completion tokens | Cost (USD) |",
+        "| --- | --- | --- | --- | --- |",
+        *_usage_rows(metrics["usage"]),
+    ]
+    return lines
+
+
+def _effort(config: dict) -> str:
+    """``, reasoning effort <value>`` when the run sent one; older runs do not record it."""
+    effort = config.get("judge_reasoning_effort")
+    return f", reasoning effort {effort}" if effort else ""
+
+
 def render(result: dict) -> str:
     config = result["config"]
     lines = [
         f"# LLM judge · run `{result['run_id']}`",
         "",
-        f"Judge model `{config['judge_model']}` (temperature {config['judge_temperature']}) · "
+        f"Judge model `{config['judge_model']}` (temperature {config['judge_temperature']}{_effort(config)}) · "
         f"{agent_phrase(result['agent'])} · prompt and rubric v{config['version']}",
         "",
     ]
@@ -232,6 +363,7 @@ def render(result: dict) -> str:
             lines.append(f"| `{item['case_id']}` | error: {item['error']} |" + " |" * (len(judge.CRITERIA) - 1))
             continue
         lines.append(f"| `{item['case_id']}` | " + " | ".join(item["verdicts"][c]["verdict"] for c in judge.CRITERIA) + " |")
+    lines += semantic_section(result.get("metrics"), config)
     lines += ["", "## Reasons", ""]
     for item in result["judged"]:
         lines.append(f"### `{item['case_id']}`")
@@ -244,8 +376,54 @@ def render(result: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def save(folder: Path, result: dict) -> None:
+    """Write ``judge.json`` and ``judge.md`` whole, each through a temp file and ``os.replace``."""
+    for name, text in (
+        ("judge.json", json.dumps(result, ensure_ascii=False, indent=2)),
+        ("judge.md", render(result)),
+    ):
+        temporary = folder / f"{name}.tmp"
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, folder / name)
+
+
+def _version(package: str) -> Optional[str]:
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def score_run(result: dict, client: JudgeClient, folder: Path, repetition: int) -> int:
+    """Score the judged run with every backend in turn, saving after each; returns the number of failed scores."""
+    traces = [CaseTrace.from_dict(r["trace"]) for r in _records(result["run_id"], repetition)]
+    cases = {case["id"]: case for case in load_cases()}
+    verdicts = {item["case_id"]: item["verdicts"] for item in result["judged"]}
+    case_ids = [t.case_id for t in traces]
+    scores: dict[str, dict[str, dict[str, backends.Score]]] = {}
+    metrics = {"scores": {}, "usage": {}, "comparison": {}, "versions": {n: _version(n) for n in ("ragas", "deepeval")}}
+    result["metrics"] = metrics
+    for backend in ("custom", "ragas", "deepeval"):
+        build = (lambda: None) if backend == "custom" else (lambda backend=backend: framework_scorer(backend, client))
+        for case_id, by_metric in backends.score_backend(backend, traces, cases, verdicts, build).items():
+            for metric, score in by_metric.items():
+                scores.setdefault(case_id, {}).setdefault(metric, {})[backend] = score
+        metrics["scores"] = {
+            case_id: {m: {b: s.to_dict() for b, s in by_b.items()} for m, by_b in by_metric.items()}
+            for case_id, by_metric in scores.items()
+        }
+        metrics["usage"] = client.usage()
+        metrics["comparison"] = compare.compare_scores(backends.scores_for_comparison(scores, case_ids))
+        save(folder, result)
+    failed = {b: sum(s.error for by_metric in scores.values() for by_b in by_metric.values() for bb, s in by_b.items() if bb == b) for b in backends.BACKENDS}
+    for backend, count in failed.items():
+        if count:
+            print(f"{count} failed score(s) for {backend}", file=sys.stderr)
+    return sum(failed.values())
+
+
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the LLM judge (Groq).")
+    parser = argparse.ArgumentParser(description="Run the LLM judge.")
     parser.add_argument("--check", action="store_true", help="print the configuration and check the models differ")
     parser.add_argument("--calibrate", action="store_true", help="measure agreement with calibration.json")
     parser.add_argument("--run-id", help="judge eval/results/<run_id>/traces.json")
@@ -257,13 +435,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     check_independence(config["judge_model"], agent_model)
     print(json.dumps(config, indent=2))
     print(f"configured agent model: {agent_model} (a run's traces name the model that ran)")
+    if args.check:
+        print(f"JUDGE_API_KEY: {'set' if os.environ.get('JUDGE_API_KEY') else 'missing'}")
     if args.check or not (args.calibrate or args.run_id):
         return 0
 
-    llm = groq_llm(config)
+    client = judge_client(config)
+    llm = client.llm("custom")
     status = 0
     if args.calibrate:
-        result = {**judge.calibrate(llm), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
+        result = {**judge.calibrate(client.llm("calibration")), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
         output = RESULTS / "judge" / f"calibration-{time.strftime('%Y%m%d-%H%M%S')}.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -279,8 +460,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.run_id:
         result = judge_run(args.run_id, llm, config, args.repetition)
         folder = RESULTS / args.run_id
-        (folder / "judge.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-        (folder / "judge.md").write_text(render(result), encoding="utf-8")
+        save(folder, result)
         with_verdicts = sum(item["verdicts"] is not None for item in result["judged"])
         print(f"judged {with_verdicts} of {result['cases']} case(s) -> {folder / 'judge.md'}")
         if with_verdicts < result["cases"]:
@@ -288,6 +468,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"incomplete run: {result['cases'] - with_verdicts} case(s) without verdicts", file=sys.stderr)
             if result["error"]:
                 print(f"  stopped: {result['error']}", file=sys.stderr)
+        if score_run(result, client, folder, args.repetition):
+            status = 1
     return status
 
 

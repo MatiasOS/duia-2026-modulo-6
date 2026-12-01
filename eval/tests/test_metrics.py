@@ -95,6 +95,19 @@ class Agreement(unittest.TestCase):
         self.assertAlmostEqual(pair["faithfulness"][0]["mad"], 0.2)
         self.assertIsNone(pair["faithfulness"][0]["pearson"])
 
+    def test_na_scores_are_dropped_pair_by_pair(self):
+        out = compare.compare_scores(
+            {"faithfulness": {"ragas": [1, None, 0.5], "deepeval": [0.5, 1, None], "custom": [1, 1, 1]}}
+        )["faithfulness"]
+        by_pair = {p["pair"]: p for p in out}
+        self.assertEqual((by_pair["ragas vs deepeval"]["n"], by_pair["ragas vs deepeval"]["mad"]), (1, 0.5))
+        self.assertEqual((by_pair["ragas vs custom"]["n"], by_pair["ragas vs custom"]["mad"]), (2, 0.25))
+        self.assertEqual((by_pair["deepeval vs custom"]["n"], by_pair["deepeval vs custom"]["mad"]), (2, 0.25))
+
+    def test_a_pair_without_common_cases_has_no_difference(self):
+        [pair] = compare.compare_scores({"m": {"a": [1, None], "b": [None, 1]}})["m"]
+        self.assertEqual((pair["n"], pair["mad"], pair["pearson"]), (0, None, None))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,13 +14,15 @@ langchain-core==1.8.4
 langgraph==1.2.24
 pydantic==2.14.4
 
-# LLM on Groq (agent and judge). src/rag/generator.py, eval/judge/run_judge.py
+# LLM on Groq (agent). src/rag/generator.py
 groq==1.7.0
 langchain-groq==1.2.1
 
 # Storage: SQLite stock base (stdlib) + Chroma RAG index with sentence-transformers. src/infra/
 chromadb==1.5.9
 sentence-transformers==5.7.0
+# deepeval 4.3.4 caps click below 8.4, which caps huggingface-hub below 1.31, which newer transformers need.
+transformers<5.18
 python-dotenv==1.2.4
 
 # Access for the course staff: API (FastAPI + uvicorn) and page (Streamlit). src/api/, src/ui/, run.py
@@ -29,6 +31,7 @@ uvicorn==0.54.0
 streamlit==1.67.0
 requests==2.34.2
 
-# Evaluation: the benchmark, the checks and the tests run on the stdlib alone.
-# Multi-framework extension (ADR-0006), optional and not installed by default:
-#   pip install ragas==0.4.4 deepeval==4.3.4
+# Evaluation: semantic metrics (ADR-0011). The benchmark, the checks and the tests run on the stdlib alone.
+ragas==0.4.4
+deepeval==4.3.4
+openai==3.61.0  # imported by eval/judge/client.py

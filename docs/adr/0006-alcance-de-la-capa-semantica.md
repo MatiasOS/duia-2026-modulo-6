@@ -1,6 +1,6 @@
 # ADR-0006 · Alcance de la capa semántica: un juez obligatorio, multi-framework como extensión
 
-**Estado:** Propuesta (acota a ADR-0001)
+**Estado:** Propuesta (acota a ADR-0001); acotada por ADR-0011
 
 ## Contexto
 
@@ -16,11 +16,11 @@ Mientras tanto, lo que el enunciado exige de un LLM evaluador es más acotado: i
 
 **3. Ningún juez sin calibrar.** Antes de reportar un veredicto del juez, se corre contra el set de calibración y se registra una revisión manual en `eval/judge/manual_review.md`.
 
-**4. RAGAS y DeepEval son extensión.** `eval/metrics/backends.py` arma sus entradas desde el trace, así que sumarlos después es un adaptador. La comparación entre backends informa la diferencia absoluta media; la correlación solo a partir de 10 casos.
+~~**4. RAGAS y DeepEval son extensión.** `eval/metrics/backends.py` arma sus entradas desde el trace, así que sumarlos después es un adaptador.~~ Reemplazada por ADR-0011: RAGAS y DeepEval son obligatorios. Sigue vigente que la comparación entre backends informa la diferencia absoluta media y la correlación solo a partir de 10 casos.
 
 ## Consecuencias
 
-- La entrega no depende de instalar ni de reconciliar las versiones de dos frameworks.
+- ~~La entrega no depende de instalar ni de reconciliar las versiones de dos frameworks.~~ Reemplazada por ADR-0011: la entrega depende de instalarlos.
 - Se pierde, salvo que se haga la extensión, el hallazgo comparativo que motivó ADR-0001.
 - El juez y el agente deben usar modelos distintos para evitar la autopreferencia.
 

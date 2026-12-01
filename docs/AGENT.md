@@ -54,7 +54,10 @@ Además de los 6 slots, el estado guarda lo que el usuario dijo y moldea la elec
 | `AGENT_MODEL` | `qwen/qwen3.8-27b` | Modelo del agente (también se lee `GROQ_MODEL`) |
 | `GROQ_TEMPERATURE`, `GROQ_MAX_TOKENS` | `0`, `1024` | Parámetros del modelo |
 | `GROQ_TIMEOUT` | `30` | Segundos que puede tardar una llamada a Groq; al vencer, el turno responde con la plantilla. No se edita desde la administración |
-| `JUDGE_MODEL` | `openai/gpt-oss-20b` | Modelo del juez de la evaluación (no lo usa el agente) |
+| `JUDGE_MODEL` | `gpt-6-luna` | Modelo del juez de la evaluación (no lo usa el agente; ADR-0011) |
+| `JUDGE_REASONING_EFFORT` | `none` con el modelo por defecto; sin enviar con otro | Esfuerzo de razonamiento del juez; `gpt-6-luna` solo acepta temperatura 0 con `none` (ADR-0011) |
+| `JUDGE_API_KEY` | — | Clave del proveedor del juez (compatible con OpenAI): la del proveedor que nombra `JUDGE_BASE_URL` (OpenAI si está vacío) |
+| `JUDGE_BASE_URL` | vacío (OpenAI) | Proveedor del juez, p. ej. `https://api.groq.com/openai/v1` |
 
 ## Cómo extenderlo
 

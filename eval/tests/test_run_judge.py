@@ -1,4 +1,4 @@
-"""The Groq judge runner, without calling Groq: configuration, independence and the run report."""
+"""The judge runner, without calling a provider: configuration, independence and the run report."""
 import contextlib
 import io
 import json
@@ -13,10 +13,20 @@ from eval import harness
 from eval.judge import judge, run_judge
 from eval.mock_assistant import assistant as mock_assistant
 from eval.run_benchmark import load_cases
-from eval.tests.doubles import FlakyLLM
+from eval.judge.client import JudgeClient
+from eval.metrics import frameworks
+from eval.tests.doubles import FakeOpenAI, FlakyLLM
+from eval.tests.test_frameworks import FakeEmbeddings
 from eval.tests.test_code_language import SPANISH, words
 
-CONFIG = {"judge_model": "openai/gpt-oss-20b", "judge_temperature": 0, "version": judge.VERSION}
+CONFIG = {
+    "judge_base_url": None,
+    "judge_model": "gpt-4.1-mini",
+    "judge_temperature": 0,
+    "judge_max_tokens": 4096,
+    "judge_reasoning_effort": None,
+    "version": judge.VERSION,
+}
 
 
 def judge_reply(_prompt: str) -> str:
@@ -39,13 +49,27 @@ def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | Non
     (results / run_id / "traces.json").write_text(json.dumps(runs), encoding="utf-8")
 
 
-def run_main(argv: list[str], llm, results: Path) -> int:
-    """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` as the Groq judge."""
-    with mock.patch.object(run_judge, "RESULTS", results), \
-            mock.patch.object(run_judge, "_load_dotenv"), \
-            mock.patch.object(run_judge, "settings", return_value=CONFIG), \
-            mock.patch.object(run_judge, "groq_llm", return_value=llm), \
-            contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+def stub_scorer(_backend: str, _client: JudgeClient):
+    """A framework scorer that gives every metric 0.75."""
+    return lambda _metric, _inputs: 0.75
+
+
+def run_main(argv: list[str], llm, results: Path, framework=stub_scorer, openai=None) -> int:
+    """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` behind the judge client.
+
+    ``framework`` replaces ``framework_scorer`` (None keeps the real one); ``openai`` replaces the fake provider.
+    """
+    openai = openai or FakeOpenAI(lambda request: llm(request["messages"][0]["content"]))
+    client = JudgeClient(openai, "gpt-4.1-mini", 0, 4096)
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(mock.patch.object(run_judge, "RESULTS", results))
+        stack.enter_context(mock.patch.object(run_judge, "_load_dotenv"))
+        stack.enter_context(mock.patch.object(run_judge, "settings", return_value=CONFIG))
+        stack.enter_context(mock.patch.object(run_judge, "judge_client", return_value=client))
+        if framework is not None:
+            stack.enter_context(mock.patch.object(run_judge, "framework_scorer", framework))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         return run_judge.main(argv)
 
 
@@ -81,7 +105,7 @@ class ConfigurationTest(unittest.TestCase):
     def test_check_refuses_a_configured_agent_of_the_judges_family(self):
         os.environ.update({"JUDGE_MODEL": "openai/gpt-oss-120b", "AGENT_MODEL": "openai/gpt-oss-20b"})
         groq = mock.Mock()
-        with mock.patch.object(run_judge, "groq_llm", groq), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(run_judge, "judge_client", groq), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit):
                 run_judge.main(["--check"])
         groq.assert_not_called()
@@ -125,10 +149,88 @@ class ConfigurationTest(unittest.TestCase):
         self.assertIn("mystery-judge-1b", str(judge.exception))
 
     def test_the_default_pair_is_accepted(self):
-        self.assertIsNone(run_judge.check_independence("openai/gpt-oss-20b", "qwen/qwen3.8-27b"))
+        self.assertIsNone(run_judge.check_independence(run_judge.DEFAULT_JUDGE_MODEL, "qwen/qwen3.8-27b"))
         groq = mock.Mock()
-        with mock.patch.object(run_judge, "groq_llm", groq), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(run_judge, "judge_client", groq), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_judge.main(["--check"]), 0)
+
+
+    def test_the_provider_comes_from_env(self):
+        os.environ.update({
+            "JUDGE_BASE_URL": "https://api.groq.com/openai/v1",
+            "JUDGE_MODEL": "openai/gpt-oss-20b",
+            "JUDGE_API_KEY": "fake-key-value",
+        })
+        config = run_judge.settings()
+        self.assertEqual(config["judge_base_url"], "https://api.groq.com/openai/v1")
+        self.assertEqual(config["judge_model"], "openai/gpt-oss-20b")
+        self.assertNotIn("fake-key-value", json.dumps(config))
+
+    def test_an_empty_base_url_means_openai(self):
+        os.environ["JUDGE_BASE_URL"] = ""
+        config = run_judge.settings()
+        self.assertIsNone(config["judge_base_url"])
+        self.assertEqual(config["judge_model"], "gpt-6-luna")
+
+    def test_the_default_judge_runs_gpt_6_luna_without_reasoning(self):
+        config = run_judge.settings()
+        self.assertEqual((config["judge_model"], config["judge_reasoning_effort"]), ("gpt-6-luna", "none"))
+
+    def test_another_model_sends_no_reasoning_effort_unless_configured(self):
+        os.environ["JUDGE_MODEL"] = "gpt-4.1-mini"
+        self.assertIsNone(run_judge.settings()["judge_reasoning_effort"])
+        os.environ["JUDGE_REASONING_EFFORT"] = "low"
+        self.assertEqual(run_judge.settings()["judge_reasoning_effort"], "low")
+
+    def test_the_client_sends_the_configured_reasoning_effort(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        fake = FakeOpenAI(lambda request: "{}", models=("gpt-6-luna",))
+        config = {**CONFIG, "judge_model": "gpt-6-luna", "judge_reasoning_effort": "none"}
+        with mock.patch("openai.OpenAI", return_value=fake):
+            run_judge.judge_client(config).complete("hi", "custom")
+        self.assertEqual(fake.requests[0]["reasoning_effort"], "none")
+
+    def test_the_token_cap_is_unset_unless_configured(self):
+        self.assertIsNone(run_judge.settings()["judge_max_tokens"])
+        os.environ["JUDGE_MAX_TOKENS"] = "512"
+        self.assertEqual(run_judge.settings()["judge_max_tokens"], 512)
+
+    def test_the_default_judge_is_of_another_family_than_the_agent(self):
+        self.assertIsNone(run_judge.check_independence(run_judge.DEFAULT_JUDGE_MODEL, run_judge.DEFAULT_AGENT_MODEL))
+        with self.assertRaises(SystemExit):
+            run_judge.check_independence("gpt-4.1-mini", "openai/gpt-oss-120b")
+
+    def test_the_client_needs_an_api_key(self):
+        with self.assertRaises(SystemExit) as stopped:
+            run_judge.judge_client(CONFIG)
+        self.assertIn("JUDGE_API_KEY", str(stopped.exception))
+
+    def test_an_unserved_model_stops_before_any_request(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        fake = FakeOpenAI(lambda request: "{}", models=("gpt-4.1-mini",))
+        with mock.patch("openai.OpenAI", return_value=fake):
+            with self.assertRaises(SystemExit) as stopped:
+                run_judge.judge_client({**CONFIG, "judge_model": "openai/gpt-oss-20b"})
+        self.assertIn("openai/gpt-oss-20b", str(stopped.exception))
+        self.assertIn("gpt-4.1-mini", str(stopped.exception))
+        self.assertEqual(fake.requests, [])
+
+    def test_a_served_model_builds_the_client_with_retries(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        fake = FakeOpenAI(lambda request: "{}")
+        with mock.patch("openai.OpenAI", return_value=fake) as constructor:
+            client = run_judge.judge_client(CONFIG)
+        self.assertEqual(client.model, "gpt-4.1-mini")
+        self.assertEqual(constructor.call_args.kwargs["max_retries"], 5)
+        self.assertEqual(constructor.call_args.kwargs["base_url"], "https://api.openai.com/v1")
+
+    def test_check_says_whether_the_key_is_set_without_printing_it(self):
+        os.environ["JUDGE_API_KEY"] = "fake-key-value"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run_judge.main(["--check"]), 0)
+        self.assertIn("JUDGE_API_KEY: set", out.getvalue())
+        self.assertNotIn("fake-key-value", out.getvalue())
 
 
 class JudgeRunTest(unittest.TestCase):
@@ -200,6 +302,12 @@ class JudgeRunTest(unittest.TestCase):
         data = json.loads(saved.read_text(encoding="utf-8"))
         self.assertEqual((status, data["judged"]), (1, 3))
         self.assertIn("503 Service Unavailable", data["error"])
+
+    def test_the_report_names_the_reasoning_effort_when_one_is_sent(self):
+        result = self.judge_traces(CONFIG, {})
+        effort = run_judge.render({**result, "config": {**CONFIG, "judge_reasoning_effort": "none"}})
+        self.assertIn("(temperature 0, reasoning effort none)", effort)
+        self.assertNotIn("reasoning effort", run_judge.render(result))
 
     def test_the_report_names_the_traced_model_not_the_environments(self):
         write_traces(self.results, "r1", load_cases()[:1], {"llm": "groq", "agent_model": "qwen/qwen3.8-27b"})
@@ -279,6 +387,162 @@ class JudgeRunTest(unittest.TestCase):
         self.assertEqual(result["agent"]["models"], ["qwen/a"])
 
 
+class MetricsRunTest(unittest.TestCase):
+    def setUp(self):
+        self.results = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.results)
+        env = mock.patch.dict(os.environ, {"AGENT_MODEL": "meta-llama/llama-4-scout-17b"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.cases = load_cases()
+        write_traces(self.results, "r1", self.cases)
+
+    def saved(self) -> dict:
+        return json.loads((self.results / "r1" / "judge.json").read_text(encoding="utf-8"))
+
+    def test_every_case_is_scored_by_every_backend(self):
+        status = run_main(["--run-id", "r1"], judge_reply, self.results)
+        metrics = self.saved()["metrics"]
+        faithfulness = metrics["scores"]["typical_case"]["faithfulness"]
+        self.assertEqual({b: s["value"] for b, s in faithfulness.items()}, {"ragas": 0.75, "deepeval": 0.75, "custom": 1.0})
+        self.assertNotIn("custom", metrics["scores"]["typical_case"]["answer_relevancy"])
+        self.assertEqual(len(metrics["comparison"]["faithfulness"]), 3)
+        self.assertEqual(metrics["usage"]["custom"]["calls"], len(self.cases))
+        self.assertEqual(status, 0)
+
+    def test_a_failing_metric_is_na_with_its_reason_and_the_run_finishes(self):
+        def ragas_fails(backend, _client):
+            def score(metric, _inputs):
+                if backend == "ragas" and metric == "context_recall":
+                    raise RuntimeError("429 Too Many Requests")
+                return 0.75
+            return score
+
+        status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=ragas_fails)
+        scores = self.saved()["metrics"]["scores"]["typical_case"]["context_recall"]
+        self.assertIsNone(scores["ragas"]["value"])
+        self.assertTrue(scores["ragas"]["error"])
+        self.assertIn("429", scores["ragas"]["reason"])
+        self.assertEqual(scores["deepeval"]["value"], 0.75)
+        self.assertEqual(status, 1)
+        self.assertIn("429 Too Many Requests", (self.results / "r1" / "judge.md").read_text(encoding="utf-8"))
+
+    def test_a_provider_without_json_schema_leaves_the_verdicts_and_na_framework_metrics(self):
+        def reply(request: dict) -> str:
+            if "response_format" in request:
+                raise RuntimeError("response_format json_schema is not supported")
+            return judge_reply(request["messages"][0]["content"])
+
+        with mock.patch.object(frameworks, "local_embeddings", FakeEmbeddings):
+            status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=None, openai=FakeOpenAI(reply))
+        saved = self.saved()
+        self.assertTrue(all(item["verdicts"] for item in saved["judged"]))
+        for case_id, by_metric in saved["metrics"]["scores"].items():
+            for metric, by_backend in by_metric.items():
+                for backend, score in by_backend.items():
+                    label = (case_id, metric, backend)
+                    if backend == "custom":
+                        if score["value"] is None:
+                            self.assertFalse(score["error"], label)
+                    elif (backend, metric) == ("deepeval", "tool_correctness"):
+                        if score["reason"] is None:
+                            self.assertIsNotNone(score["value"], label)
+                    elif not score["error"] and score["value"] is None:
+                        self.assertTrue(score["reason"], label)
+                    else:
+                        self.assertIsNone(score["value"], label)
+                        self.assertIn("response_format json_schema is not supported", score["reason"], label)
+        typical = saved["metrics"]["scores"]["typical_case"]
+        self.assertIsNotNone(typical["faithfulness"]["custom"]["value"])
+        self.assertIsNotNone(typical["tool_correctness"]["deepeval"]["value"])
+        self.assertIsNone(typical["answer_relevancy"]["ragas"]["value"])
+        self.assertEqual(status, 1)
+
+    def test_a_framework_that_cannot_be_built_leaves_error_cells_and_the_others_their_values(self):
+        def deepeval_missing(backend, _client):
+            if backend == "deepeval":
+                raise ImportError("no module named deepeval")
+            return lambda _metric, _inputs: 0.75
+
+        status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=deepeval_missing)
+        scores = self.saved()["metrics"]["scores"]["typical_case"]
+        for metric in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "tool_correctness"):
+            if "deepeval" in scores[metric]:
+                cell = scores[metric]["deepeval"]
+                self.assertIsNone(cell["value"])
+                self.assertTrue(cell["error"])
+                self.assertIn("ImportError", cell["reason"])
+        self.assertEqual(scores["faithfulness"]["ragas"]["value"], 0.75)
+        self.assertEqual(scores["faithfulness"]["custom"]["value"], 1.0)
+        self.assertEqual(status, 1)
+
+    def test_the_report_prefixes_backend_errors_and_says_a_backend_did_not_run(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results, framework=lambda b, _c: (_ for _ in ()).throw(RuntimeError("429 slow")))
+        report = (self.results / "r1" / "judge.md").read_text(encoding="utf-8")
+        self.assertIn("- faithfulness / ragas: error: RuntimeError: 429 slow", report)
+        self.assertIn("- context_recall / custom: the case has no relevant_contexts", report)
+        self.assertNotIn("custom: error", report)
+
+    def test_a_backend_that_never_ran_reads_not_run(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        saved = self.saved()
+        for by_metric in saved["metrics"]["scores"].values():
+            for by_b in by_metric.values():
+                by_b.pop("deepeval", None)
+        lines = run_judge.semantic_section(saved["metrics"], CONFIG)
+        stage_row = next(line for line in lines if line.startswith("| tools | tool_correctness"))
+        self.assertTrue(stage_row.startswith("| tools | tool_correctness | - | not run | 1.00 (n="), stage_row)
+        case_row = next(line for line in lines if line.startswith("| tool_correctness |") and "vs" not in line)
+        self.assertIn("not run", case_row)
+        self.assertNotIn("n/a", stage_row)
+
+    def test_calibrating_and_judging_one_run_charge_calibration_apart(self):
+        run_main(["--calibrate", "--run-id", "r1"], judge_reply, self.results)
+        self.assertEqual(self.saved()["metrics"]["usage"]["custom"]["calls"], len(self.cases))
+
+    def test_an_interrupted_run_keeps_the_finished_stages(self):
+        def interrupted(backend, _client):
+            def score(_metric, _inputs):
+                if backend == "deepeval":
+                    raise KeyboardInterrupt
+                return 0.75
+            return score
+
+        with self.assertRaises(KeyboardInterrupt):
+            run_main(["--run-id", "r1"], judge_reply, self.results, framework=interrupted)
+        saved = self.saved()
+        self.assertTrue(saved["judged"])
+        backends_seen = {b for by_metric in saved["metrics"]["scores"].values() for by_b in by_metric.values() for b in by_b}
+        self.assertEqual(backends_seen, {"ragas", "custom"})
+        self.assertEqual(saved["metrics"]["scores"]["typical_case"]["faithfulness"]["ragas"]["value"], 0.75)
+
+    def test_the_report_reads_by_stage_case_usage_and_agreement(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        report = (self.results / "r1" / "judge.md").read_text(encoding="utf-8")
+        for text in (
+            "## Semantic metrics",
+            "| Stage | Metric | ragas | deepeval | custom |",
+            "| retriever |",
+            "#### `typical_case`",
+            "| Backend | Calls |",
+            "ragas vs deepeval",
+        ):
+            self.assertIn(text, report)
+
+    def test_a_trace_without_its_case_is_na_with_the_reason(self):
+        write_traces(self.results, "r2", self.cases[:1])
+        path = self.results / "r2" / "traces.json"
+        runs = json.loads(path.read_text(encoding="utf-8"))
+        runs[0]["trace"]["case_id"] = "gone"
+        path.write_text(json.dumps(runs), encoding="utf-8")
+        status = run_main(["--run-id", "r2"], judge_reply, self.results)
+        saved = json.loads((self.results / "r2" / "judge.json").read_text(encoding="utf-8"))
+        score = saved["metrics"]["scores"]["gone"]["faithfulness"]["ragas"]
+        self.assertIsNone(score["value"])
+        self.assertIn("KeyError", score["reason"])
+        self.assertEqual(status, 1)
+
+
 class RenderLanguageTest(unittest.TestCase):
     def setUp(self):
         self.results = Path(tempfile.mkdtemp())
@@ -290,6 +554,20 @@ class RenderLanguageTest(unittest.TestCase):
             result = run_judge.judge_run("r1", judge_reply, CONFIG)
         result["judged"].append({"case_id": result["judged"][0]["case_id"], "input": {}, "verdicts": None, "error": "the judge returned no JSON"})
         result["error"] = "RuntimeError: 503 Service Unavailable"
+        case_id = result["judged"][0]["case_id"]
+        result["metrics"] = {
+            "scores": {case_id: {
+                "faithfulness": {
+                    "ragas": {"value": None, "reason": "RuntimeError: 429 Too Many Requests", "error": True},
+                    "deepeval": {"value": 0.5, "reason": None, "error": False},
+                    "custom": {"value": 1.0, "reason": None, "error": False},
+                },
+                "answer_relevancy": {"ragas": {"value": 0.7, "reason": None, "error": False}},
+            }},
+            "usage": {"custom": {"calls": 2, "prompt_tokens": 20, "completion_tokens": 10, "cost_usd": None}},
+            "comparison": {"faithfulness": [{"pair": "deepeval vs custom", "n": 1, "mad": 0.5, "pearson": None}]},
+            "versions": {"ragas": "0.4.4", "deepeval": "4.3.4"},
+        }
         text = run_judge.render(result)
         self.assertEqual(words(text) & SPANISH, set())
         self.assertEqual([w for w in words(text) if not w.isascii()], [])
@@ -297,6 +575,9 @@ class RenderLanguageTest(unittest.TestCase):
             f"# LLM judge · run `{result['run_id']}`",
             "| Case | " + " | ".join(judge.CRITERIA) + " |",
             "## Reasons",
+            "## Semantic metrics",
+            "| Stage | Metric | ragas | deepeval | custom |",
+            "429 Too Many Requests",
             "**Incomplete run:**",
             "Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.",
         ):

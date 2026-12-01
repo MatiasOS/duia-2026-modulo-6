@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+from types import SimpleNamespace
 from typing import Callable, Optional
 
 from eval import harness
@@ -137,6 +138,38 @@ class FlakyLLM:
         if isinstance(self.failure, Exception):
             raise self.failure
         return self.failure
+
+
+class FakeOpenAI:
+    """An OpenAI-compatible client that answers with ``reply(request)`` and counts fixed token usage.
+
+    ``requests`` keeps the keyword arguments of every ``chat.completions.create`` call;
+    ``models`` is what ``models.list()`` serves. When ``reply`` raises, ``create`` raises.
+    """
+
+    def __init__(
+        self,
+        reply: Callable[[dict], str],
+        models: tuple[str, ...] = ("gpt-4.1-mini",),
+        usage: tuple[int, int] = (10, 5),
+    ) -> None:
+        self.requests: list[dict] = []
+        self._reply = reply
+        self._usage = usage
+        self._models = models
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+        self.models = SimpleNamespace(list=self._list)
+
+    def _create(self, **kwargs):
+        self.requests.append(kwargs)
+        content = self._reply(kwargs)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            usage=SimpleNamespace(prompt_tokens=self._usage[0], completion_tokens=self._usage[1]),
+        )
+
+    def _list(self):
+        return SimpleNamespace(data=[SimpleNamespace(id=model) for model in self._models])
 
 
 spy = Spy()

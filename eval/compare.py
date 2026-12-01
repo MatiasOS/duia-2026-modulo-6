@@ -32,10 +32,12 @@ def pearson(a: list[float], b: list[float]) -> Optional[float]:
     return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (da * db)
 
 
-def compare_scores(scores: dict[str, dict[str, list[float]]]) -> dict:
-    """For each metric, compare every pair of backends.
+def compare_scores(scores: dict[str, dict[str, list[Optional[float]]]]) -> dict:
+    """For each metric, compare every pair of backends over the cases both scored.
 
-    `scores` is {metric: {backend: [score per case]}}.
+    `scores` is {metric: {backend: [score per case, None for n/a]}}, the lists in the same case
+    order. A case is dropped from a pair when either side is None; `n` counts the cases kept,
+    `mad` is None when none is, and Pearson appears from MIN_CASES_FOR_CORRELATION.
     """
     out = {}
     for metric, by_backend in scores.items():
@@ -43,14 +45,14 @@ def compare_scores(scores: dict[str, dict[str, list[float]]]) -> dict:
         pairs = []
         for i in range(len(backends)):
             for j in range(i + 1, len(backends)):
-                a, b = by_backend[backends[i]], by_backend[backends[j]]
-                enough = len(a) >= MIN_CASES_FOR_CORRELATION
+                kept = [(x, y) for x, y in zip(by_backend[backends[i]], by_backend[backends[j]]) if x is not None and y is not None]
+                a, b = [x for x, _ in kept], [y for _, y in kept]
                 pairs.append(
                     {
                         "pair": f"{backends[i]} vs {backends[j]}",
-                        "n": len(a),
+                        "n": len(kept),
                         "mad": mean_abs_diff(a, b),
-                        "pearson": pearson(a, b) if enough else None,
+                        "pearson": pearson(a, b) if len(kept) >= MIN_CASES_FOR_CORRELATION else None,
                     }
                 )
         out[metric] = pairs

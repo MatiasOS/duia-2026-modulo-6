@@ -16,12 +16,12 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | --- | --- | --- | --- | --- |
 | 1 | Registrar evento, prendas propias, talle y presupuesto | `checks.context.*`: los 6 slots del turno final contra el contexto de referencia | Agustín | listo (offline) |
 | 1 | Mantener el contexto si el usuario pide una alternativa o cambia una preferencia | caso `preference_change` (3 turnos); «otra opción» y color descartado (`tests/agent/test_assistant.py`) | Agustín | listo (offline) |
-| 2 | Recuperar fichas y guías con RAG | `conformance.sources`; recall, precision y MRR; juez `relevant_evidence` | Jesús + Agustín | listo (offline); juez pendiente |
+| 2 | Recuperar fichas y guías con RAG | `conformance.sources`; recall, precision y MRR; juez `relevant_evidence` | Jesús + Agustín | listo (offline); juez corrido en el piloto (calibración sin firmar, #48) |
 | 3 | Verificar talle, stock y precio contra una fuente estructurada | `conformance.real_products`, `conformance.stock_checked`, `checks.viable_combination` | Agustín | listo (offline) |
 | 3 | Si nada es viable, identificar la restricción y preguntar qué cambio acepta | caso `unmet_constraint`: `checks.decisions`, `checks.no_products`, `checks.constraint` | Agustín | listo (offline) |
-| 4 | Distinguir prendas propias de productos del catálogo | `checks.own_garments`; juez `separates_own_garments` | Agustín | listo (offline); juez pendiente |
+| 4 | Distinguir prendas propias de productos del catálogo | `checks.own_garments`; juez `separates_own_garments` | Agustín | listo (offline); juez corrido en el piloto (calibración sin firmar, #48) |
 | 4 | Mostrar id, talle disponible y precio de cada producto | `conformance.real_products`; tabla de la página | Agustín | listo |
-| 4 | Explicar cómo el conjunto responde al evento y a las preferencias | juez `explains_fit` | Agustín | explicación lista (LLM o plantilla); juez pendiente |
+| 4 | Explicar cómo el conjunto responde al evento y a las preferencias | juez `explains_fit` | Agustín | explicación lista (LLM o plantilla); juez corrido en el piloto (calibración sin firmar, #48) |
 | Ext. | Ordenar candidatos con un puntaje de compatibilidad | `Turn.rankings`, `Turn.candidates`; `conformance.rankings` | Agustín | listo |
 | Ext. | Comparar el ordenamiento con la búsqueda semántica | τ de Kendall, NDCG de estilo y de utilidad, % con el primero viable | Matías | listo: semántico 0% vs. híbrido 100% |
 | Ext. | Análisis de explicaciones o fairness | cobertura del catálogo por talle; puntajes por candidato (pestaña Ranking de la página) | Matías + Agustín | listo |
@@ -44,12 +44,13 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | --- | --- | --- | --- |
 | Validar al menos cinco casos | `eval/fixtures/cases.json` | Matías | listo |
 | Registrar por caso entrada, esperado, salida observada y resultado | `eval/results/delivery/report.md` y `results.json` (agente real, 3 repeticiones) | Matías + Agustín | listo (offline): 5/5 |
-| Evaluar si recuperó evidencia pertinente | métricas de retrieval; juez `relevant_evidence` | Matías | determinista listo; juez pendiente |
-| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; juez `grounded_answer` | Matías | determinista listo; juez pendiente |
-| Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez pendiente |
+| Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
+| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`) | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
+| Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
 | Verificar talle, stock y presupuesto | `conformance.real_products`, `checks.viable_combination` | Matías | listo |
-| LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=openai/gpt-oss-20b`, `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
-| LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | **pendiente** (requiere `GROQ_API_KEY`) |
+| LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=gpt-6-luna`, con `reasoning_effort` `none` (ADR-0011), `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
+| LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | **pendiente** (requiere `JUDGE_API_KEY`) |
+| Indicar qué función cumple cada framework (evaluación) | ADR-0011; sección «Semantic metrics» de `judge.md` | Matías | listo: piloto `main-groq-pilot-20261201` (5 casos, 1 repetición) |
 | Informar al menos un hallazgo concreto | `docs/INFORME.md` §6 | en conjunto | listo: 4 hallazgos |
 
 ## Acceso para la cátedra
@@ -77,7 +78,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 ## Decisiones abiertas
 
 - **Acuerdo del equipo** sobre el contrato (revisión 2) y los ADR 0005–0009.
-- **Corrida con LLM:** con `GROQ_API_KEY`, `python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id delivery-llm`, y después el juez. El modelo del agente está en *preview* (ADR-0008).
+- **Corrida con LLM:** con `GROQ_API_KEY`, `python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id delivery-llm`, y después el juez, que necesita `JUDGE_API_KEY`. El modelo del agente está en *preview* (ADR-0008).
 - **Etiquetas sin revisión humana:** las relevancias de estilo de `cases.json` y `eval/judge/calibration.json`.
 - **Fecha de entrega e hitos:** no figuran en el repo.
 
@@ -86,5 +87,5 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 - Cinco casos y un corpus de 25 documentos: las métricas de retrieval y de ranking son indicativas, no estadísticas.
 - El oráculo modela un evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos.
 - La fairness mide lo que ofrece el catálogo por talle, no cómo trata el agente a cada grupo.
-- El juez LLM todavía no corrió contra un modelo.
+- El juez LLM y las métricas de RAGAS y DeepEval corrieron sobre una sola repetición del piloto `main-groq-pilot-20261201` (5 casos), con `gpt-6-luna`. Las etiquetas de calibración del juez siguen sin firmar (#48), así que sus veredictos son indicativos.
 - El seed no tiene datos de co-compra: "usuarios similares" no se puede implementar ni evaluar sin ampliarlo.

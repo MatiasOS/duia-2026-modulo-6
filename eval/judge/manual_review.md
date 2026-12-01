@@ -22,7 +22,7 @@ python -m eval.judge.run_judge --run-id v2-groq     # -> eval/results/v2-groq/ju
 
 ## Calibración
 
-Resultado de `calibrate` sobre `eval/judge/calibration.json`. Las etiquetas del set son un borrador: cada ejemplo necesita la firma de una persona en `reviewed_by` antes de contar como referencia humana. El acuerdo va en el orden `relevant_evidence` / `grounded_answer` / `right_action` / `explains_fit` / `separates_own_garments`.
+Resultado de `calibrate` sobre `eval/judge/calibration.json`. El 2026-12-01 Matías revisó los diez ejemplos (qué hace cada respuesta y sus cinco etiquetas) y los firmó como estaban en `reviewed_by`, así que las filas de esa fecha corrieron contra las mismas etiquetas que quedaron firmadas. El acuerdo va en el orden `relevant_evidence` / `grounded_answer` / `right_action` / `explains_fit` / `separates_own_garments`.
 
 | Fecha | Modelo juez | Ejemplos | Acuerdo por criterio | Desacuerdos revisados |
 | --- | --- | --- | --- | --- |

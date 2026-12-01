@@ -1035,5 +1035,60 @@ class SoldOutSizeOffersTest(unittest.TestCase):
         self.assertEqual(sorted(other_sizes), sorted(offered))
 
 
+TWO_JACKETS_REQUEST = "Casamiento de noche en enero. Busco un saco talle 50 para mi pantalón negro, hasta $250.000."
+"""A first message the seed answers with two options (SAC-0388, SAC-0451 under the constant embedder)."""
+
+
+@unittest.skipIf(langgraph is None, "langgraph, chromadb or sentence-transformers is not installed")
+class OptionChoiceAfterAskChangeTest(unittest.TestCase):
+    """«Elijo la opción N» picks among the options the last recommendation showed (issue #43, G14).
+
+    The seed under the constant embedder: every sheet ties, so twenty per garment bring all the jackets.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from src.agent import OutfitAssistant
+
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.enterClassContext(mock.patch.dict(os.environ, {"GROQ_API_KEY": "", "AGENT_LLM": ""}))
+        cls.enterClassContext(mock.patch("src.infra.corpus_index.SentenceTransformerEmbedder.__call__",
+                                         lambda _, texts: constant_embedding(texts)))
+        cls.assistant = OutfitAssistant(settings=offline_storage(Path(tmp.name) / "storage"), mode="off")
+        cls.addClassCleanup(cls.assistant.close)
+        cls.assistant.retriever.sheets_per_garment = 20
+
+    def test_an_option_number_after_an_ask_change_fixes_nothing(self):
+        state, turn = self.assistant.run_turn(self.assistant.new_state(None), TWO_JACKETS_REQUEST)
+        self.assertEqual(turn.decision, "recommend")
+        self.assertGreaterEqual(len(state["last_options"]), 2)
+        state, turn = self.assistant.run_turn(state, "¿Y si bajo el presupuesto a $150.000?")
+        self.assertEqual(turn.decision, "ask_change")
+        state, turn = self.assistant.run_turn(state, "elijo la opción 2")
+        self.assertEqual((turn.decision, state["locked_products"]), ("ask_change", {}))
+        state, turn = self.assistant.run_turn(state, "Subo a $200.000")
+        self.assertEqual((turn.decision, state["locked_products"]), ("recommend", {}))
+        self.assertNotIn("Mantengo tu selección", turn.response)
+
+    def test_a_clarify_between_the_recommendation_and_the_choice_keeps_the_options(self):
+        state, _ = self.assistant.run_turn(self.assistant.new_state(None), TWO_JACKETS_REQUEST)
+        second = state["last_options"][1][0]["id"]
+        state, turn = self.assistant.run_turn(state, "Agregame una camisa")
+        self.assertEqual(turn.decision, "clarify")
+        state, _ = self.assistant.run_turn(state, "elijo la opción 2")
+        self.assertEqual(state["locked_products"], {"jacket": second})
+
+    def test_a_garment_in_focus_keeps_the_rest_of_the_outfit_after_an_ask_change(self):
+        state, _ = self.assistant.run_turn(self.assistant.new_state(None),
+                                           "Casamiento de noche en enero, saco talle 50 y camisa M, hasta $400.000")
+        jacket = state["last_options"][0][0]["id"]
+        state, turn = self.assistant.run_turn(state, "¿Tenés otra camisa en talle XS?")
+        self.assertEqual(turn.decision, "ask_change")
+        state, turn = self.assistant.run_turn(state, "talle M")
+        self.assertEqual(turn.decision, "recommend")
+        self.assertEqual({combo[0]["id"] for combo in state["details"]["options"]}, {jacket})
+
+
 if __name__ == "__main__":
     unittest.main()

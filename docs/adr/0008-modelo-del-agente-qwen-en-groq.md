@@ -20,7 +20,7 @@ El catálogo de Groq cambia seguido. Según su documentación, leída el 2026-11
 
 ## Decisión
 
-**El agente usa `qwen/qwen3.8-27b` en Groq, con temperatura 0**, a través de `langchain-groq` (`ChatGroq`), como en las notebooks de Clase 2. En `feature/chatbot`, el juez se configura por defecto como `openai/gpt-oss-20b`, de otra familia.
+**El agente usa `qwen/qwen3.8-27b` en Groq, con temperatura 0**, a través de `langchain-groq` (`ChatGroq`), como en las notebooks de Clase 2. En `feature/chatbot`, el juez se configuraba por defecto como `openai/gpt-oss-20b`, de otra familia; ADR-0011 pasa el default a `gpt-4.1-mini` en un cliente compatible con OpenAI.
 
 **El modelo es una configuración, no una constante:** `GROQ_MODEL` en `.env` (`src/rag/config.py`). Cambiarlo es una línea. Para que el cambio no pase inadvertido:
 

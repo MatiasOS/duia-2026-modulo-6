@@ -14,8 +14,8 @@ from pydantic import BaseModel
 PRICES_PER_MILLION: dict[str, tuple[float, float]] = {"gpt-4.1-mini": (0.40, 1.60)}
 """Model id -> (input, output) USD per 1M tokens.
 
-gpt-4.1-mini: the published OpenAI price as last known, unverified on 2026-12-01
-(the pricing page could not be reached). A model absent here is metered in tokens only.
+gpt-4.1-mini: the OpenAI price, verified on 2026-12-01 at
+https://developers.openai.com/api/docs/models/gpt-4.1-mini. A model absent here is metered in tokens only.
 """
 
 

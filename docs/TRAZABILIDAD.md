@@ -44,12 +44,13 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | --- | --- | --- | --- |
 | Validar al menos cinco casos | `eval/fixtures/cases.json` | Matías | listo |
 | Registrar por caso entrada, esperado, salida observada y resultado | `eval/results/delivery/report.md` y `results.json` (agente real, 3 repeticiones) | Matías + Agustín | listo (offline): 5/5 |
-| Evaluar si recuperó evidencia pertinente | métricas de retrieval; juez `relevant_evidence` | Matías | determinista listo; juez pendiente |
-| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; juez `grounded_answer` | Matías | determinista listo; juez pendiente |
+| Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | determinista listo; juez pendiente |
+| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`); juez `grounded_answer` | Matías | determinista listo; juez pendiente |
 | Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez pendiente |
 | Verificar talle, stock y presupuesto | `conformance.real_products`, `checks.viable_combination` | Matías | listo |
-| LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=openai/gpt-oss-20b`, `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
-| LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | **pendiente** (requiere `GROQ_API_KEY`) |
+| LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=gpt-4.1-mini` (ADR-0011), `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
+| LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | **pendiente** (requiere `JUDGE_API_KEY`) |
+| Indicar qué función cumple cada framework (evaluación) | ADR-0011; sección «Semantic metrics» de `judge.md` | Matías | pendiente: falta la corrida real |
 | Informar al menos un hallazgo concreto | `docs/INFORME.md` §6 | en conjunto | listo: 4 hallazgos |
 
 ## Acceso para la cátedra

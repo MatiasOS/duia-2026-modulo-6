@@ -268,6 +268,14 @@ class ValidationTest(unittest.TestCase):
 class GarmentsTest(unittest.TestCase):
     """Trousers and shoes: owned when said so, bought when asked for, sized when given a number."""
 
+    def test_a_shirt_like_the_one_the_user_has_is_a_request(self):
+        for message in ("quiero una camisa igual a la que tengo", "busco una camisa como la que tengo",
+                        "busco una camisa parecida a la que tengo", "busco una camisa que tengo que comprar"):
+            with self.subTest(message=message):
+                reading = rules.read(message)
+                self.assertEqual(reading.own_garments, {})
+                self.assertIs(reading.wants_shirt, True)
+
     def test_a_shirt_the_user_has_to_buy_is_not_theirs(self):
         self.assertEqual(rules.read("La camisa que tengo que comprar es blanca").own_garments, {})
 

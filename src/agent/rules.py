@@ -79,7 +79,8 @@ OWN_GARMENT_PATTERNS = {
 """Garments the store does not sell: mentioning them means the user has them."""
 OWNED_SOLD_GARMENT_PATTERNS = {
     "shirt": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:una\s+)?camisas?\b"
-    r"|\bcamisas?\b[^,]*?\bque\s+(?:ya\s+)?tengo\b(?!\s+que\b)",
+    r"|\bcamisas?\s+(?:(?!(?:igual|como|parecid\w*|similar\w*|a|la|el|de|que)\b)\w+\s+){0,2}"
+    r"que\s+(?:ya\s+)?tengo\b(?!\s+que\b)",
     "jacket": r"\b(?:tengo|mi|mis|ya tengo)\s+(?:un\s+)?sacos?\b",
 }
 """Garments the store sells: they are the user's only when said so ("tengo", "mi", "la camisa que tengo")."""

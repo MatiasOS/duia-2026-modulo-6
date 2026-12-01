@@ -18,7 +18,10 @@ try:
 except ImportError:  # pragma: no cover
     TestClient = None
 
+from eval.contract import Turn
+from src.api.sessions import SessionStore
 from src.infra import config
+from tests.api.test_sessions import new_state
 
 
 def closed_base() -> dict:
@@ -38,18 +41,35 @@ class RebuildingAssistant:
         return {"llm": "offline"}
 
 
+class EchoAssistant:
+    """An assistant whose turn echoes the message; ``before_turn``, when set, runs once inside the next turn."""
+
+    def __init__(self):
+        self.calls, self.before_turn = [], None
+
+    def run_turn(self, state: dict, message: str):
+        self.calls.append(message)
+        if self.before_turn is not None:
+            hook, self.before_turn = self.before_turn, None
+            hook()
+        state = {**state, "turn": state["turn"] + 1, "details": {}}
+        return state, Turn(turn_id=state["turn"], user_input=message, response="ok",
+                           decision="clarify", missing=["sizes"])
+
+
 class FakeStore:
     """The conversation store: it records the limits and the turns it is asked for and runs no turn."""
 
     def __init__(self):
-        self.limits, self.turns = [], []
+        self.limits, self.turns, self.expected = [], [], []
 
     def list(self, limit: int) -> list:
         self.limits.append(limit)
         return []
 
-    def run_turn(self, session_id: str, step) -> dict:
+    def run_turn(self, session_id: str, step, expected_turns=None) -> dict:
         self.turns.append(session_id)
+        self.expected.append(expected_turns)
         return {"turn": {}, "details": {}}
 
 
@@ -68,6 +88,54 @@ class ServerTest(unittest.TestCase):
         self.enterContext(mock.patch.object(self.server, "get_assistant", RebuildingAssistant))
         self.enterContext(mock.patch.object(self.server, "get_store", lambda: self.store))
         self.client = TestClient(self.server.app)
+
+    def real_store(self) -> tuple[SessionStore, EchoAssistant]:
+        """A real store in a temporary folder and an echo assistant, both served by the app."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        store, assistant = SessionStore(Path(folder.name) / "sessions.db"), EchoAssistant()
+        self.enterContext(mock.patch.object(self.server, "get_store", lambda: store))
+        self.enterContext(mock.patch.object(self.server, "get_assistant", lambda: assistant))
+        return store, assistant
+
+    def post(self, session: str, body: dict):
+        return self.client.post(f"/sessions/{session}/messages", json=body)
+
+    def test_a_message_sent_after_turns_the_tab_never_showed_answers_409_and_runs_no_turn(self):
+        store, assistant = self.real_store()
+        session = store.create(None, new_state())
+        for seen, message in enumerate(("casamiento de noche", "talle 50")):
+            self.assertEqual(self.post(session, {"message": message, "expected_turns": seen}).status_code, 200)
+        reply = self.post(session, {"message": "que sea gris", "expected_turns": 1})
+        self.assertEqual(reply.status_code, 409)
+        self.assertEqual(assistant.calls, ["casamiento de noche", "talle 50"])
+        self.assertEqual([t["turn"]["user_input"] for t in store.history(session)["turns"]],
+                         ["casamiento de noche", "talle 50"])
+
+    def test_a_message_without_a_turn_count_is_saved_after_the_latest_turn(self):
+        store, _ = self.real_store()
+        session = store.create(None, new_state())
+        replies = [self.post(session, {"message": message}) for message in ("hola", "chau")]
+        self.assertEqual([r.status_code for r in replies], [200, 200])
+        self.assertEqual([r.json()["turn"]["turn_id"] for r in replies], [1, 2])
+
+    def test_a_stale_tab_and_a_conversation_deleted_mid_turn_get_different_409_texts(self):
+        store, assistant = self.real_store()
+        session = store.create(None, new_state())
+        stale = self.post(session, {"message": "que sea gris", "expected_turns": 3})
+        assistant.before_turn = lambda: store.delete(session)
+        deleted = self.post(session, {"message": "late"})
+        self.assertEqual((stale.status_code, deleted.status_code), (409, 409))
+        self.assertIn("reload", stale.json()["detail"])
+        self.assertNotIn("reload", deleted.json()["detail"])
+        self.assertIn("deleted", deleted.json()["detail"])
+        self.assertEqual(self.client.get(f"/sessions/{session}").status_code, 404)
+
+    def test_a_negative_turn_count_is_refused_with_422_before_any_turn(self):
+        self.assertEqual(self.post("s1", {"message": "hola", "expected_turns": -1}).status_code, 422)
+        self.assertEqual(self.store.turns, [])
+        self.assertEqual(self.post("s1", {"message": "hola", "expected_turns": 0}).status_code, 200)
+        self.assertEqual(self.store.expected, [0])
 
     def test_health_answers_200_from_the_kept_counts_while_the_base_is_closed(self):
         reply = self.client.get("/health")

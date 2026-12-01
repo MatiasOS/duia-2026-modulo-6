@@ -1,9 +1,18 @@
 """Conversations that survive a restart: the contract state and every turn, in SQLite.
 
-``storage/conversations.db`` (next to the stock base, ignored by git). Each turn
-is run and stored under one lock, and the state is written only if nobody else
-advanced the conversation meanwhile, so two tabs on the same conversation cannot
-interleave turns. The page keeps the session id in its address (``?chat=<id>``),
+``storage/conversations.db`` (next to the stock base, ignored by git). Three checks keep a
+conversation's turns in order, each for its own case:
+
+- One lock per store runs each turn and saves it before the next starts, so two turns of
+  one API process never interleave.
+- ``expected_turns``, when the client sends it, is how many turns it showed. A different
+  count means it missed some (another tab, or a turn saved after it stopped waiting):
+  ``StaleConversation``, raised before the turn runs, so no LLM call is spent and nothing is saved.
+- The state is written only if it is still the one read (``UPDATE … AND state = ?``). That
+  catches a writer outside the lock, a second API process on the same ``storage/`` or a
+  ``delete`` during the turn: ``ConcurrentTurn``, and nothing is saved.
+
+The page keeps the session id in its address (``?chat=<id>``),
 so reloading the page or restarting ``run.py`` brings the conversation back.
 
 This answers the assignment's persistence point with a concrete operation: save
@@ -46,7 +55,17 @@ class UnknownSession(KeyError):
 
 
 class ConcurrentTurn(RuntimeError):
-    """The conversation advanced while this turn ran (another tab sent a message)."""
+    """The conversation was deleted, or changed by a writer outside this store's lock (another API process), while this turn ran; nothing was saved."""
+
+
+class StaleConversation(RuntimeError):
+    """The client sent its message after a different number of turns than the conversation has: it did not see the latest ones (another tab, or a turn saved after the client stopped waiting)."""
+
+    def __init__(self, session_id: str, expected: int, stored: int) -> None:
+        super().__init__(session_id, expected, stored)
+        self.session_id = session_id
+        self.expected = expected
+        self.stored = stored
 
 
 def encode_state(state: dict) -> str:
@@ -101,10 +120,21 @@ class SessionStore:
             "turns": [json.loads(r[0]) for r in rows],
         }
 
-    def run_turn(self, session_id: str, step: Any) -> dict:
-        """Advance the conversation with ``step(state) -> (new_state, record)`` and persist both."""
+    def run_turn(self, session_id: str, step: Any, expected_turns: Optional[int] = None) -> dict:
+        """Advance the conversation with ``step(state) -> (new_state, record)`` and persist both.
+
+        ``expected_turns`` is how many turns the client showed; ``None`` skips the check.
+        Raises ``UnknownSession`` (no such conversation), ``StaleConversation`` (the count
+        differs from the stored turns; ``step`` did not run) or ``ConcurrentTurn`` (the state
+        changed, or the conversation was deleted, while ``step`` ran).
+        """
         with self._lock, closing(self._connect()) as db:
             previous = self._state_row(db, session_id)
+            if expected_turns is not None:
+                stored = db.execute("SELECT COUNT(*) FROM turns WHERE session_id = ?",
+                                    (session_id,)).fetchone()[0]
+                if stored != expected_turns:
+                    raise StaleConversation(session_id, expected_turns, stored)
             state, record = step(decode_state(previous))
             with db:
                 updated = db.execute(

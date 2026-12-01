@@ -187,50 +187,72 @@ def send(message: str) -> bool:
     """Send ``message`` and show its turn; True when the turn came back.
 
     On a failure the message and a notice stay in ``failed_send``, tied to this conversation,
-    so the page can offer to resend it: ``st.chat_input`` does not give the text back. A 409
-    means another tab moved the conversation on, so its turns are reloaded; a 404 means it is
-    gone, so a new one starts. After a timeout the API may still save the turn, so nothing is
-    resent on its own. A turn whose id does not follow the last one shown reveals such a turn,
-    and the whole history is reloaded. The first message also stores the conversation; when
-    that fails there is no conversation yet, so «Actualizar» has nothing to show.
+    so the page can offer to resend it: ``st.chat_input`` does not give the text back. The
+    request says how many turns this tab shows. A 409 means the API refused the message without
+    running it, because this tab did not show every turn (another tab, or a turn saved after a
+    timeout): the turns are reloaded and the message waits for «Reenviar»; when the reload
+    fails, the API's own text is shown. A 404 means the conversation is gone, so a new one
+    starts. After a timeout the API may still save the turn, so nothing is resent on its own.
+    The first message also stores the conversation; when that fails there is no conversation
+    yet, so «Actualizar» has nothing to show. When the message resends one that may have been
+    saved and the reload after a 409 shows its turn saved since, it is not offered again; a
+    resend that fails without a reload (an error, no connection) keeps that mark. Any other
+    message the reload finds is another tab's turn, so this one still waits for «Reenviar».
     """
     try:
         session_id = stored_session_id()
     except requests.RequestException as error:
-        remember_failure(message, failure_notice(error), timed_out=False)
+        remember_failure(message, failure_notice(error), maybe_saved=False)
         return False
+    turns_shown = len(st.session_state.history)
+    failed = st.session_state.get("failed_send")
+    resends_maybe_saved = (failed is not None and failed["maybe_saved"] and failed["session_id"] == session_id
+                           and failed["message"] == message)
     try:
-        record = api("POST", f"/sessions/{session_id}/messages", json={"message": message})
+        record = api(
+            "POST",
+            f"/sessions/{session_id}/messages",
+            json={"message": message, "expected_turns": turns_shown},
+        )
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
         notice = failure_notice(error)
-        if status == 409:
-            reload_history(session_id)
-            notice = "La conversación avanzó en otra pestaña y la recargué. Revisala antes de reenviar."
+        reloaded = status == 409 and reload_history(session_id)
+        if reloaded and resends_maybe_saved and answered_since(message, failed["turns_before"]):
+            st.session_state.pop("failed_send")
+            return False
+        if reloaded:
+            notice = ("La conversación tenía turnos que esta pestaña no mostraba y la recargué. "
+                      "Revisala antes de reenviar tu mensaje.")
         elif status == 404:
             start_session(st.session_state.user_id)
             notice = "Esa conversación ya no existe; empecé una nueva."
         elif timed_out(error):
             notice += " El turno puede seguir en curso: tocá «Actualizar» para ver si se guardó antes de reenviarlo."
-        remember_failure(message, notice, timed_out(error))
+        still_unknown = resends_maybe_saved and not reloaded and status != 404
+        remember_failure(message, notice, maybe_saved=timed_out(error) or still_unknown)
         return False
     st.session_state.pop("failed_send", None)
-    history = st.session_state.history
-    in_order = record["turn"]["turn_id"] == len(history) + 1
-    if in_order or not reload_history(session_id):
-        history.append(record)
+    st.session_state.history.append(record)
     return True
 
 
-def remember_failure(message: str, notice: str, timed_out: bool) -> None:
+def remember_failure(message: str, notice: str, maybe_saved: bool) -> None:
     """Keep ``message`` in ``failed_send`` for the conversation shown, to offer it again.
 
-    ``turns_before`` is how many turns were shown then, so «Actualizar» looks for the message's
-    turn only among the ones the API saved afterwards: the same text may be an earlier turn.
+    ``maybe_saved`` says the API may have saved the message's turn after all (a timeout, or a
+    resend of one that failed before anyone could tell). ``turns_before`` is how many turns were
+    shown then, so «Actualizar» and the next resend look for the message's turn only among the
+    ones the API saved afterwards: the same text may be an earlier turn.
     """
     st.session_state.failed_send = {"session_id": st.session_state.session_id, "message": message,
-                                    "notice": notice, "timed_out": timed_out,
+                                    "notice": notice, "maybe_saved": maybe_saved,
                                     "turns_before": len(st.session_state.history)}
+
+
+def answered_since(message: str, turns_before: int) -> bool:
+    """Whether a turn shown after the first ``turns_before`` answered ``message``."""
+    return any(saved["turn"]["user_input"] == message for saved in st.session_state.history[turns_before:])
 
 
 def keep_typed() -> None:
@@ -261,7 +283,7 @@ def stop_without_api() -> None:
     st.error(f"No responde la API en {API_URL}. Iniciala con `python run.py`.")
     typed = st.session_state.pop("typed", None)
     if typed and "session_id" in st.session_state:
-        remember_failure(typed, f"No responde la API en {API_URL}.", timed_out=False)
+        remember_failure(typed, f"No responde la API en {API_URL}.", maybe_saved=False)
     failed = st.session_state.get("failed_send")
     if failed and failed["session_id"] == st.session_state.get("session_id"):
         st.caption("Tu mensaje no se envió; vas a poder reenviarlo cuando la API responda:")
@@ -273,11 +295,16 @@ def stop_without_api() -> None:
 def render_failed_send() -> None:
     """The message of this conversation whose turn did not come back, its notice and «Reenviar».
 
-    After a timeout «Actualizar» shows what the API saved; if the message's turn is among the
-    turns saved since the failure, there is nothing left to resend.
+    When the API may have saved the message's turn after all (``maybe_saved``), «Actualizar»
+    shows what it saved. Once the turns shown include the message's turn among those saved
+    since the failure (after «Actualizar», or the conversation reopened from the sidebar),
+    there is nothing left to resend.
     """
     failed = st.session_state.get("failed_send")
     if not failed or failed["session_id"] != st.session_state.session_id:
+        return
+    if failed["maybe_saved"] and answered_since(failed["message"], failed["turns_before"]):
+        st.session_state.pop("failed_send")
         return
     st.error(failed["notice"], title="El mensaje no tuvo respuesta")
     st.code(failed["message"], language=None, wrap_lines=True)
@@ -286,11 +313,8 @@ def render_failed_send() -> None:
             with st.spinner("Pensando…"):
                 send(failed["message"])
             st.rerun()
-        if failed["timed_out"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
-            if reload_history(failed["session_id"]):
-                saved_since = st.session_state.history[failed["turns_before"]:]
-                if any(record["turn"]["user_input"] == failed["message"] for record in saved_since):
-                    st.session_state.pop("failed_send")
+        if failed["maybe_saved"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
+            reload_history(failed["session_id"])
             st.rerun()
 
 

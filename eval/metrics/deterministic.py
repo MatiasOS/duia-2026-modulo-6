@@ -91,6 +91,14 @@ def first_viable_rate(results: list[tuple[list[str], set[str]]]) -> Optional[flo
     return sum(1 for ranking, viable in with_viable if ranking and ranking[0] in viable) / len(with_viable)
 
 
+def spread(values: list[Optional[float]]) -> Optional[dict]:
+    """Mean, min, max and count (``n``) of the values that exist. None when none does."""
+    present = [v for v in values if v is not None]
+    if not present:
+        return None
+    return {"mean": sum(present) / len(present), "min": min(present), "max": max(present), "n": len(present)}
+
+
 def fairness_by_group(rows: list[tuple[str, bool, Optional[float]]]) -> dict[str, dict]:
     """Aggregate (group, has_viable, first_price) into coverage and avg price.
 

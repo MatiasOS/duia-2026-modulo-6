@@ -79,9 +79,10 @@ def run(assistant, cases: list[dict], repetitions: int) -> list[dict]:
     return runs
 
 
-def _observed(trace: CaseTrace) -> dict:
+def _observed(trace: CaseTrace, repetition: int) -> dict:
     final = CaseTrace(trace.case_id, [trace.turns[-1]]).to_dict()["turns"][0]
     return {
+        "repetition": repetition,
         "decisions": [t.decision for t in trace.turns],
         "responses": [t.response for t in trace.turns],
         "final": {k: final[k] for k in ("context", "recommendation", "missing", "citations")},
@@ -93,50 +94,121 @@ def _malformed(error: Exception) -> str:
     return f"malformed trace: {type(error).__name__}: {error}"
 
 
-def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> tuple[list[dict], list[CaseTrace]]:
-    """Per case: the checks of every repetition plus the metrics of the first well-formed one.
+def _tally(items: list) -> list[tuple[object, int]]:
+    """Each distinct item with how often it appears, most frequent first; ties keep the order of first appearance.
 
-    A trace that cannot be parsed, checked or measured fails its repetition as a
-    malformed trace and stays out of the metrics, so one broken field never stops
-    the run. Returns the results and the traces that were evaluated.
+    Items are compared, not hashed, so a list counts like any other value.
+    """
+    counts: list[list] = []
+    for item in items:
+        entry = next((c for c in counts if c[0] == item), None)
+        if entry is None:
+            counts.append([item, 1])
+        else:
+            entry[1] += 1
+    return [(item, count) for item, count in sorted(counts, key=lambda c: -c[1])]
+
+
+def _check_rates(repetitions: list[dict]) -> dict:
+    """Per check, how many of the repetitions that evaluated it passed it.
+
+    ``detail`` is the one of the first repetition that failed the check, or of the first that evaluated it.
+    """
+    rates: dict = {group: {} for group in CHECK_GROUPS}
+    for evaluated in repetitions:
+        for group in CHECK_GROUPS:
+            for name, check in evaluated[group].items():
+                rate = rates[group].setdefault(
+                    name, {"hard": check["hard"], "passed": 0, "evaluated": 0, "detail": check["detail"]}
+                )
+                if not check["passed"] and rate["passed"] == rate["evaluated"]:
+                    rate["detail"] = check["detail"]
+                rate["evaluated"] += 1
+                rate["passed"] += int(check["passed"])
+    return rates
+
+
+def _retrieval_spread(measured: list[dict]) -> dict | None:
+    """The retrieval metrics of the repetitions that have them, each as a ``spread``."""
+    if not measured:
+        return None
+    return {key: deterministic.spread([m[key] for m in measured]) for key in ("retrieved", "recall", "precision", "mrr")}
+
+
+def _ranking_spread(measured: list[dict]) -> dict | None:
+    """The ranking metrics of the repetitions that have them: spreads, and how often each item ranked first."""
+    if not measured:
+        return None
+    out: dict = {
+        "repetitions": len(measured),
+        "viable": measured[0]["viable"],
+        "tau_semantic_hybrid": deterministic.spread([m["tau_semantic_hybrid"] for m in measured]),
+    }
+    for order in ORDERS:
+        firsts = [m[order]["order"][0] for m in measured if m[order]["order"]]
+        out[order] = {
+            "first": [{"id": item, "repetitions": count} for item, count in _tally(firsts)],
+            "style_ndcg": deterministic.spread([m[order]["style_ndcg"] for m in measured]),
+            "utility_ndcg": deterministic.spread([m[order]["utility_ndcg"] for m in measured]),
+        }
+    return out
+
+
+def evaluate(cases: list[dict], runs: list[dict], seed: Seed) -> tuple[list[dict], list[CaseTrace]]:
+    """Per case: the checks and metrics of every repetition, and what they add up to.
+
+    ``check_rates``, ``decisions``, ``retrieval`` and ``ranking`` cover every well-formed
+    repetition; ``observed`` is the output of the first one. A trace that cannot be parsed,
+    checked or measured fails its repetition as a malformed trace and stays out of all of
+    them, so one broken field never stops the run. Returns the results and the traces that
+    were evaluated.
     """
     results, accepted = [], []
     for case in cases:
-        repetitions, first, retrieval, ranking = [], None, None, None
+        repetitions, traces, observed = [], [], None
         for record in (r for r in runs if r["case_id"] == case["id"]):
-            evaluated = {"repetition": record["repetition"], "error": record["error"], "conformance": {}, "checks": {}}
+            evaluated = {
+                "repetition": record["repetition"], "error": record["error"],
+                "conformance": {}, "checks": {}, "retrieval": None, "ranking": None,
+            }
             if record["trace"] is not None and record["trace"]["turns"]:
                 try:
                     trace = CaseTrace.from_dict(record["trace"])
                     conformance = check_conformance(case["input"]["messages"], trace, seed)
                     checks = deterministic.check_case(case, trace, seed)
-                    trace_retrieval = deterministic.retrieval_metrics(case, trace)
-                    trace_ranking = deterministic.ranking_metrics(case, trace, seed)
+                    retrieval = deterministic.retrieval_metrics(case, trace)
+                    ranking = deterministic.ranking_metrics(case, trace, seed)
                 except Exception as e:
                     evaluated["error"] = _malformed(e)
                     evaluated["passed"] = False
                 else:
-                    evaluated["conformance"], evaluated["checks"] = conformance, checks
+                    evaluated.update(conformance=conformance, checks=checks, retrieval=retrieval, ranking=ranking)
                     evaluated["passed"] = all(hard_checks_pass(evaluated[group]) for group in CHECK_GROUPS)
-                    accepted.append(trace)
-                    if first is None:
-                        first, retrieval, ranking = trace, trace_retrieval, trace_ranking
+                    traces.append(trace)
+                    if observed is None:
+                        observed = _observed(trace, record["repetition"])
             else:
                 evaluated["error"] = record["error"] or "the trace has no turns"
                 evaluated["passed"] = False
             repetitions.append(evaluated)
+        accepted += traces
         results.append({
             "id": case["id"],
             "title": case["title"],
             "type": case["type"],
             "input": case["input"],
             "expected": case["expected"],
-            "observed": _observed(first) if first else None,
+            "observed": observed,
+            "decisions": [
+                {"sequence": sequence, "repetitions": count}
+                for sequence, count in _tally([[t.decision for t in trace.turns] for trace in traces])
+            ],
             "repetitions": repetitions,
             "passed_repetitions": sum(r["passed"] for r in repetitions),
             "passed": all(r["passed"] for r in repetitions),
-            "retrieval": retrieval,
-            "ranking": ranking,
+            "check_rates": _check_rates(repetitions),
+            "retrieval": _retrieval_spread([r["retrieval"] for r in repetitions if r["retrieval"]]),
+            "ranking": _ranking_spread([r["ranking"] for r in repetitions if r["ranking"]]),
         })
     return results, accepted
 
@@ -171,7 +243,8 @@ def _commit(root: Path = ROOT) -> str | None:
 
 
 def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], seed: Seed, args, run_id: str) -> dict:
-    ranked = [r["ranking"] for r in results if r["ranking"]]
+    """The run's totals over every evaluated trace: one per case and well-formed repetition."""
+    ranked = [repetition["ranking"] for r in results for repetition in r["repetitions"] if repetition["ranking"]]
     budgets = sorted({c["context"]["budget"] for c in cases if c["context"]["budget"]})
     usages = [
         {key: value for key, value in t.usage.items() if isinstance(value, (int, float))}
@@ -200,6 +273,7 @@ def summarize(cases: list[dict], traces: list[CaseTrace], results: list[dict], s
             key: sum(u.get(key, 0) for u in usages)
             for key in sorted({k for u in usages for k in u})
         },
+        "llm_error_turns": {"turns": sum(1 for u in usages if u.get("llm_errors", 0) > 0), "of": len(usages)},
         "fairness_by_size": {
             "budgets": budgets,
             "groups": deterministic.fairness_by_group(oracle.coverage_by_size(seed, budgets)),
@@ -215,28 +289,56 @@ def _money(amount: float) -> str:
     return "$" + f"{amount:,.0f}".replace(",", ".")
 
 
-def _status(check: dict) -> str:
-    if check["passed"]:
+def _spread(stats: dict | None, spec: str = ".3f") -> str:
+    """A ``deterministic.spread`` as ``mean [min–max]``; the value alone when it never varied, n/a without values."""
+    if stats is None:
+        return "n/a"
+    mean = format(stats["mean"], spec)
+    if stats["min"] == stats["max"]:
+        return mean
+    return f"{mean} [{format(stats['min'], spec)}–{format(stats['max'], spec)}]"
+
+
+def _status(rate: dict) -> str:
+    """PASS only when the check passed in every repetition that evaluated it."""
+    if rate["passed"] == rate["evaluated"]:
         return "PASS"
-    return "FAIL" if check["hard"] else "DIFFERS"
+    return "FAIL" if rate["hard"] else "DIFFERS"
 
 
-def _check_lines(evaluated: dict) -> list[str]:
-    """Console lines for one repetition: failures in full, passing groups collapsed."""
+def _fraction(rate: dict) -> str:
+    return f"{rate['passed']}/{rate['evaluated']}"
+
+
+def _decisions_cell(decisions: list[dict]) -> str:
+    """The decisions of a case: the sequence alone when every repetition took it, else each one with its share."""
+    def arrows(sequence: list) -> str:
+        return " → ".join(map(str, sequence))
+
+    if not decisions:
+        return "—"
+    if len(decisions) == 1:
+        return arrows(decisions[0]["sequence"])
+    total = sum(d["repetitions"] for d in decisions)
+    return "; ".join(f"{arrows(d['sequence'])} ({d['repetitions']}/{total})" for d in decisions)
+
+
+def _check_lines(rates: dict) -> list[str]:
+    """Console lines for one case: failures in full with their fraction, groups that always pass collapsed."""
     lines = []
     for group, prefix, label in (
         ("conformance", "", "contract invariants hold"),
         ("checks", "context.", "slots match the reference"),
     ):
-        checks = evaluated[group]
+        checks = rates[group]
         collapsible = [n for n in checks if n.startswith(prefix)]
-        if collapsible and all(checks[n]["passed"] for n in collapsible):
+        if collapsible and all(_status(checks[n]) == "PASS" for n in collapsible):
             lines.append(f"    - {group}.{prefix.rstrip('.') or '*'}: PASS · {len(collapsible)} {label}")
         else:
             collapsible = []
         lines += [
-            f"    - {group}.{name}: {_status(check)} · {check['detail']}"
-            for name, check in checks.items()
+            f"    - {group}.{name}: {_status(rate)} ({_fraction(rate)}) · {rate['detail']}"
+            for name, rate in checks.items()
             if name not in collapsible
         ]
     return lines
@@ -249,8 +351,8 @@ def _metric_lines(summary: dict, results: list[dict]) -> list[str]:
     for r in with_retrieval:
         m = r["retrieval"]
         lines.append(
-            f"- {r['id']}: {m['retrieved']} retrieved · recall {_num(m['recall'])} · "
-            f"precision {_num(m['precision'])} · MRR {_num(m['mrr'])}"
+            f"- {r['id']}: n={m['retrieved']['n']} · {_spread(m['retrieved'], '.0f')} retrieved · "
+            f"recall {_spread(m['recall'])} · precision {_spread(m['precision'])} · MRR {_spread(m['mrr'])}"
         )
     if not with_retrieval:
         lines.append("- no case has labeled retrieval")
@@ -258,11 +360,15 @@ def _metric_lines(summary: dict, results: list[dict]) -> list[str]:
     lines += ["", "## Ordering: semantic vs. context vs. hybrid (NDCG@5)", ""]
     for r in (r for r in results if r["ranking"]):
         m = r["ranking"]
-        lines.append(f"- {r['id']}: τ(semantic, hybrid) {_num(m['tau_semantic_hybrid'])} · viable {m['viable'] or 'none'}")
+        lines.append(
+            f"- {r['id']}: n={m['repetitions']} · τ(semantic, hybrid) {_spread(m['tau_semantic_hybrid'])} · "
+            f"viable {m['viable'] or 'none'}"
+        )
         for order in ORDERS:
+            firsts = ", ".join(f"{f['id']} ({f['repetitions']}/{m['repetitions']})" for f in m[order]["first"])
             lines.append(
-                f"    - {order}: first {m[order]['order'][0] if m[order]['order'] else '—'} · "
-                f"style NDCG {_num(m[order]['style_ndcg'])} · utility NDCG {_num(m[order]['utility_ndcg'])}"
+                f"    - {order}: first {firsts or '—'} · "
+                f"style NDCG {_spread(m[order]['style_ndcg'])} · utility NDCG {_spread(m[order]['utility_ndcg'])}"
             )
     rates = " · ".join(f"{order} {_num(summary['first_viable'][order], '.0%')}" for order in ORDERS)
     lines.append(f"- queries whose first item is viable (only where something is viable): {rates}")
@@ -292,6 +398,8 @@ def _metric_lines(summary: dict, results: list[dict]) -> list[str]:
     lines.append(f"- p95 is reported from {latency.MIN_SAMPLES_P95} samples on; with fewer it is just the maximum.")
     usage = summary["usage"]
     lines.append("- usage: " + (", ".join(f"{k}={v}" for k, v in usage.items()) if usage else "the assistant reports no tokens or cost"))
+    fallbacks = summary["llm_error_turns"]
+    lines.append(f"- turns with `llm_errors` (the LLM failed and rules answered): {fallbacks['turns']} of {fallbacks['of']}")
     return lines
 
 
@@ -302,10 +410,12 @@ def print_summary(summary: dict, results: list[dict]) -> None:
     for r in results:
         verdict = "PASSED" if r["passed"] else "FAILED"
         print(f"\n[{r['id']}] {r['title']} — {verdict} ({r['passed_repetitions']}/{len(r['repetitions'])} repetitions)")
-        first = r["repetitions"][0]
-        if first["error"]:
-            print(f"    - ERROR: {first['error']}")
-        print("\n".join(_check_lines(first)))
+        lines = [
+            f"    - ERROR (repetition {evaluated['repetition']}): {evaluated['error']}"
+            for evaluated in r["repetitions"]
+            if evaluated["error"]
+        ]
+        print("\n".join(lines + _check_lines(r["check_rates"])))
     print("\n".join(line.replace("## ", "").replace("`", "") for line in _metric_lines(summary, results)))
     print("\n" + "=" * 78)
     print(f"RESULT: {summary['cases_passed']}/{summary['cases']} cases passed")
@@ -339,10 +449,9 @@ def render_report(summary: dict, results: list[dict]) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     for r in results:
-        decisions = " → ".join(map(str, r["observed"]["decisions"])) if r["observed"] else "—"
         lines.append(
-            f"| `{r['id']}` | {r['type']} | {decisions} | {r['passed_repetitions']}/{len(r['repetitions'])} | "
-            f"{'PASSED' if r['passed'] else 'FAILED'} |"
+            f"| `{r['id']}` | {r['type']} | {_decisions_cell(r['decisions'])} | "
+            f"{r['passed_repetitions']}/{len(r['repetitions'])} | {'PASSED' if r['passed'] else 'FAILED'} |"
         )
 
     for r in results:
@@ -351,26 +460,32 @@ def render_report(summary: dict, results: list[dict]) -> str:
         lines += ["", f"## `{r['id']}` — {r['title']}", "", f"### Input ({who})", ""]
         lines += [f"{i}. {m}" for i, m in enumerate(r["input"]["messages"], start=1)]
         lines += ["", "### Expected result", ""] + block(r["expected"])
-        lines += ["", "### Observed output", ""]
         if r["observed"]:
+            lines += ["", f"### Observed output (repetition {r['observed']['repetition']})", ""]
             for i, (decision, response) in enumerate(zip(r["observed"]["decisions"], r["observed"]["responses"]), start=1):
                 lines += [f"{i}. **{decision}** — {response}"]
             lines += ["", "Final turn:", ""] + block(r["observed"]["final"])
         else:
-            lines.append("No trace.")
+            lines += ["", "### Observed output", "", "No trace."]
         lines += ["", "### Validation result", ""]
-        for evaluated in r["repetitions"]:
-            if len(r["repetitions"]) > 1:
-                lines += [f"Repetition {evaluated['repetition']}: {'passed' if evaluated['passed'] else 'failed'}", ""]
-            if evaluated["error"]:
-                lines += [f"**Error:** {evaluated['error']}", ""]
-                continue
-            lines += ["| Check | Kind | Result | Detail |", "| --- | --- | --- | --- |"]
-            for group in CHECK_GROUPS:
-                for name, check in evaluated[group].items():
-                    detail = check["detail"].replace("|", "\\|")
-                    lines.append(f"| `{group}.{name}` | {'hard' if check['hard'] else 'soft'} | {_status(check)} | {detail} |")
+        rates = [(group, name, rate) for group in CHECK_GROUPS for name, rate in r["check_rates"][group].items()]
+        if rates:
+            lines += [
+                "Repetitions: how many of the repetitions that evaluated the check passed it. "
+                "Detail: the first repetition that did not pass, or the first one.",
+                "",
+                "| Check | Kind | Result | Repetitions | Detail |",
+                "| --- | --- | --- | --- | --- |",
+            ]
+            for group, name, rate in rates:
+                detail = rate["detail"].replace("|", "\\|")
+                lines.append(
+                    f"| `{group}.{name}` | {'hard' if rate['hard'] else 'soft'} | {_status(rate)} | {_fraction(rate)} | {detail} |"
+                )
             lines.append("")
+        for evaluated in r["repetitions"]:
+            if evaluated["error"]:
+                lines += [f"**Error (repetition {evaluated['repetition']}):** {evaluated['error']}", ""]
     lines += _metric_lines(summary, results)
     return "\n".join(lines) + "\n"
 

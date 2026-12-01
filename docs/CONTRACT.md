@@ -69,7 +69,7 @@ Todo lo que afirma `context` tiene que estar dicho en `messages`: un caso que de
 | `total_duration_ms` | float | duración del turno según el agente |
 | `retrieval_query` | str | *(opcional)* la consulta que se envió al retriever |
 | `candidates` | list[Candidate] | *(opcional)* puntajes y viabilidad por candidato |
-| `usage` | dict | *(opcional)* `input_tokens`, `output_tokens`, `cost_usd` |
+| `usage` | dict | *(opcional)* `input_tokens`, `output_tokens`, `cost_usd`; `llm_errors` cuenta las llamadas al LLM que fallaron en el turno. El benchmark suma cada clave numérica y cuenta los turnos con `llm_errors` mayor que cero: en esos respondieron las reglas |
 | `measured_duration_ms` | float | **lo escribe el harness**: duración real del turno |
 
 `CaseTrace` agrupa los turnos de un caso (`case_id`, `turns`) y lleva `meta`, un dict opcional con los metadatos de la corrida (modelo, temperatura, versión y hash de prompts). El harness lo copia de `describe()`, si el asistente lo tiene. El benchmark depende de una sola clave: `admin_overrides`, la lista de secciones del panel de administración cuyo valor difiere del código. Si `describe()` la informa no vacía, `run_benchmark.py` no corre (exit code 2, sin escribir nada) salvo con `--allow-admin-overrides`, y en ese caso el reporte marca la corrida.

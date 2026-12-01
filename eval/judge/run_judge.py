@@ -140,7 +140,7 @@ def judge_client(config: dict) -> JudgeClient:
         raise SystemExit("JUDGE_API_KEY is not set: put it in .env (see .env.example)")
     from openai import OpenAI
 
-    client = OpenAI(base_url=config["judge_base_url"], api_key=api_key, max_retries=5)
+    client = OpenAI(base_url=config["judge_base_url"] or "https://api.openai.com/v1", api_key=api_key, max_retries=5)
     served = sorted(m.id for m in client.models.list().data)
     if config["judge_model"] not in served:
         raise SystemExit(f"judge model {config['judge_model']!r} is not served by the provider; served: {served}")
@@ -225,13 +225,17 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
 def _cell(score: Optional[dict], computes: bool) -> str:
     if not computes:
         return "-"
-    if score is None or score["value"] is None:
+    if score is None:
+        return "not run"
+    if score["value"] is None:
         return "n/a"
     return f"{score['value']:.2f}"
 
 
 def _mean_cell(scores: list[dict]) -> str:
     values = [s["value"] for s in scores if s["value"] is not None]
+    if not scores:
+        return "not run"
     return f"{sum(values) / len(values):.2f} (n={len(values)})" if values else "n/a"
 
 
@@ -261,7 +265,8 @@ def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
         "## Semantic metrics",
         "",
         f"Judge model `{config['judge_model']}` at `{config['judge_base_url'] or 'OpenAI'}` · {versions}. "
-        "n/a means the metric had no input or its backend failed (the reason is listed under the case); "
+        "n/a means the metric had no input or its backend failed (the reason is listed under the case, "
+        "prefixed with error: when the backend failed); not run means the backend produced no score; "
         "- means the backend does not compute the metric.",
         "",
         "### By stage",
@@ -304,7 +309,7 @@ def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
             row = by_metric[metric]
             lines.append(f"| {metric} | " + " | ".join(_cell(row.get(b), b in names) for b in backends.BACKENDS) + " |")
             reasons += [
-                f"- {metric} / {b}: {' '.join(str(row[b]['reason']).split())}"
+                f"- {metric} / {b}: {'error: ' if row[b]['error'] else ''}{' '.join(str(row[b]['reason']).split())}"
                 for b in backends.BACKENDS
                 if b in row and row[b]["value"] is None and row[b]["reason"]
             ]
@@ -424,7 +429,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     llm = client.llm("custom")
     status = 0
     if args.calibrate:
-        result = {**judge.calibrate(llm), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
+        result = {**judge.calibrate(client.llm("calibration")), "config": config, "date": time.strftime("%Y-%m-%d %H:%M:%S")}
         output = RESULTS / "judge" / f"calibration-{time.strftime('%Y%m%d-%H%M%S')}.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

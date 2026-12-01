@@ -98,7 +98,7 @@ def _custom(metric: str, trace: CaseTrace, case: dict, verdicts: Optional[dict])
     if metric == "faithfulness":
         grounded = (verdicts or {}).get("grounded_answer")
         if grounded is None:
-            return Score(None, "the judge gave no verdict")
+            return Score(None, "the judge gave no verdict", error=True)
         answer = grounded["verdict"]
         if answer == "na":
             return Score(None, "the judge answered na")
@@ -127,10 +127,13 @@ def compute(
 
     ``custom`` needs no scorer: it reads the judge's ``verdicts`` or the
     deterministic checks. ``ragas`` and ``deepeval`` call ``scorer`` with their
-    own input. Exceptions from the scorer propagate; the caller isolates them.
+    own input. ``context_precision`` and ``context_recall`` are n/a for every backend on a case
+    without ``relevant_contexts``. Exceptions from the scorer propagate; the caller isolates them.
     """
     if backend not in METRIC_BACKENDS.get(metric, []):
         raise ValueError(f"{backend} does not compute {metric}")
+    if metric in ("context_precision", "context_recall") and not case["expected"].get("relevant_contexts"):
+        return Score(None, "the case has no relevant_contexts")
     if backend == "custom":
         return _custom(metric, trace, case, verdicts)
     if metric in CONTEXT_METRICS and not judge.build_evidence(trace.turns[-1]):

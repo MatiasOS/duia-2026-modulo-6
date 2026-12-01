@@ -198,7 +198,7 @@ class ConfigurationTest(unittest.TestCase):
             client = run_judge.judge_client(CONFIG)
         self.assertEqual(client.model, "gpt-4.1-mini")
         self.assertEqual(constructor.call_args.kwargs["max_retries"], 5)
-        self.assertIsNone(constructor.call_args.kwargs["base_url"])
+        self.assertEqual(constructor.call_args.kwargs["base_url"], "https://api.openai.com/v1")
 
     def test_check_says_whether_the_key_is_set_without_printing_it(self):
         os.environ["JUDGE_API_KEY"] = "fake-key-value"
@@ -417,7 +417,9 @@ class MetricsRunTest(unittest.TestCase):
                     elif (backend, metric) == ("deepeval", "tool_correctness"):
                         if score["reason"] is None:
                             self.assertIsNotNone(score["value"], label)
-                    elif score["reason"] != "no retrieved contexts" and "expected_tools" not in str(score["reason"]):
+                    elif not score["error"] and score["value"] is None:
+                        self.assertTrue(score["reason"], label)
+                    else:
                         self.assertIsNone(score["value"], label)
                         self.assertIn("response_format json_schema is not supported", score["reason"], label)
         typical = saved["metrics"]["scores"]["typical_case"]
@@ -425,6 +427,48 @@ class MetricsRunTest(unittest.TestCase):
         self.assertIsNotNone(typical["tool_correctness"]["deepeval"]["value"])
         self.assertIsNone(typical["answer_relevancy"]["ragas"]["value"])
         self.assertEqual(status, 1)
+
+    def test_a_framework_that_cannot_be_built_leaves_error_cells_and_the_others_their_values(self):
+        def deepeval_missing(backend, _client):
+            if backend == "deepeval":
+                raise ImportError("no module named deepeval")
+            return lambda _metric, _inputs: 0.75
+
+        status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=deepeval_missing)
+        scores = self.saved()["metrics"]["scores"]["typical_case"]
+        for metric in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "tool_correctness"):
+            if "deepeval" in scores[metric]:
+                cell = scores[metric]["deepeval"]
+                self.assertIsNone(cell["value"])
+                self.assertTrue(cell["error"])
+                self.assertIn("ImportError", cell["reason"])
+        self.assertEqual(scores["faithfulness"]["ragas"]["value"], 0.75)
+        self.assertEqual(scores["faithfulness"]["custom"]["value"], 1.0)
+        self.assertEqual(status, 1)
+
+    def test_the_report_prefixes_backend_errors_and_says_a_backend_did_not_run(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results, framework=lambda b, _c: (_ for _ in ()).throw(RuntimeError("429 slow")))
+        report = (self.results / "r1" / "judge.md").read_text(encoding="utf-8")
+        self.assertIn("- faithfulness / ragas: error: RuntimeError: 429 slow", report)
+        self.assertIn("- context_recall / custom: the case has no relevant_contexts", report)
+        self.assertNotIn("custom: error", report)
+
+    def test_a_backend_that_never_ran_reads_not_run(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        saved = self.saved()
+        for by_metric in saved["metrics"]["scores"].values():
+            for by_b in by_metric.values():
+                by_b.pop("deepeval", None)
+        lines = run_judge.semantic_section(saved["metrics"], CONFIG)
+        stage_row = next(line for line in lines if line.startswith("| tools | tool_correctness"))
+        self.assertTrue(stage_row.startswith("| tools | tool_correctness | - | not run | 1.00 (n="), stage_row)
+        case_row = next(line for line in lines if line.startswith("| tool_correctness |") and "vs" not in line)
+        self.assertIn("not run", case_row)
+        self.assertNotIn("n/a", stage_row)
+
+    def test_calibrating_and_judging_one_run_charge_calibration_apart(self):
+        run_main(["--calibrate", "--run-id", "r1"], judge_reply, self.results)
+        self.assertEqual(self.saved()["metrics"]["usage"]["custom"]["calls"], len(self.cases))
 
     def test_an_interrupted_run_keeps_the_finished_stages(self):
         def interrupted(backend, _client):

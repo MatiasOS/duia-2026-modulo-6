@@ -50,7 +50,11 @@ class Custom(unittest.TestCase):
         na = score(verdict("na"))
         self.assertIsNone(na.value)
         self.assertIn("na", na.reason)
-        self.assertIsNone(score(None).value)
+        missing = score(None)
+        self.assertIsNone(missing.value)
+        self.assertEqual(missing.reason, "the judge gave no verdict")
+        self.assertTrue(missing.error)
+        self.assertFalse(na.error)
 
     def test_custom_context_metrics_are_the_id_precision_and_recall(self):
         expected = deterministic.retrieval_metrics(self.case, self.trace)
@@ -89,6 +93,21 @@ class Frameworks(unittest.TestCase):
             self.assertEqual(backends.compute("answer_relevancy", backend, trace, case, scorer=spy).value, 0.75)
             self.assertEqual(len(spy.calls), 1)
 
+    def test_without_relevant_contexts_the_context_metrics_are_na_for_every_backend_and_the_scorer_is_not_called(self):
+        for case_id in ("missing_data", "insufficient_evidence"):
+            case, trace = cases()[case_id], mock_trace(case_id)
+            for backend in ("ragas", "deepeval"):
+                spy = SpyScorer()
+                for metric in ("context_precision", "context_recall"):
+                    score = backends.compute(metric, backend, trace, case, scorer=spy)
+                    self.assertIsNone(score.value, (case_id, backend, metric))
+                    self.assertEqual(score.reason, "the case has no relevant_contexts")
+                    self.assertFalse(score.error)
+                self.assertEqual(spy.calls, [])
+                for metric in ("faithfulness", "answer_relevancy"):
+                    self.assertEqual(backends.compute(metric, backend, trace, case, scorer=spy).value, 0.75)
+                self.assertEqual([m for m, _ in spy.calls], ["faithfulness", "answer_relevancy"])
+
     def test_each_framework_gets_its_own_input(self):
         case, trace = cases()["typical_case"], mock_trace("typical_case")
         ragas, deepeval = SpyScorer(), SpyScorer()
@@ -110,6 +129,23 @@ class Frameworks(unittest.TestCase):
         self.assertIsNone(score.value)
         self.assertTrue(score.error)
         self.assertIn("no score", score.reason)
+
+
+class ScoreBackend(unittest.TestCase):
+    def test_a_builder_that_raises_makes_every_score_an_error(self):
+        all_cases = cases()
+        traces = [mock_trace(case_id) for case_id in all_cases]
+
+        def build():
+            raise ImportError("no module named ragas")
+
+        scores = backends.score_backend("ragas", traces, all_cases, {}, build)
+        expected = [m for m, names in backends.METRIC_BACKENDS.items() if "ragas" in names]
+        self.assertEqual(set(scores), set(all_cases))
+        for by_metric in scores.values():
+            self.assertEqual(list(by_metric), expected)
+            for score in by_metric.values():
+                self.assertEqual(score, backends.Score(None, "ImportError: no module named ragas", error=True))
 
 
 if __name__ == "__main__":

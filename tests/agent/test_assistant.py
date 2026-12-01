@@ -1080,6 +1080,17 @@ class OptionChoiceAfterAskChangeTest(unittest.TestCase):
         self.assertEqual((turn.decision, state["locked_products"]), ("recommend", {}))
         self.assertNotIn("Mantengo tu selección", turn.response)
 
+    def test_naming_a_sku_the_ask_change_listed_fixes_it(self):
+        state, turn = self.assistant.run_turn(self.assistant.new_state(None), TWO_JACKETS_REQUEST)
+        self.assertEqual(turn.decision, "recommend")
+        state, turn = self.assistant.run_turn(state, "¿Y si bajo el presupuesto a $150.000?")
+        self.assertEqual(turn.decision, "ask_change")
+        state, _ = self.assistant.run_turn(state, "Me quedo con el SAC-0451")
+        self.assertEqual(state["locked_products"], {"jacket": "SAC-0451"})
+        state, turn = self.assistant.run_turn(state, "Subo a $200.000")
+        self.assertEqual(turn.decision, "recommend")
+        self.assertIn("Mantengo tu selección", turn.response)
+
     def test_a_clarify_between_the_recommendation_and_the_choice_keeps_the_options(self):
         state, _ = self.assistant.run_turn(self.assistant.new_state(None), TWO_JACKETS_REQUEST)
         second = state["last_options"][1][0]["id"]

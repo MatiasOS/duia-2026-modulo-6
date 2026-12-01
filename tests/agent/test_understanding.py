@@ -148,6 +148,20 @@ class RulesTest(unittest.TestCase):
                 reading = rules.read_answer(answer, pending)
                 self.assertEqual((reading.sizes, reading.budget), (sizes, budget))
 
+    def test_skus_dates_and_long_numbers_are_not_a_budget(self):
+        """Pending questions read every message: a SKU, a year or a phone-like number is no budget (issue #43, G11)."""
+        full = ["event", "jacket_size", "budget"]
+        for message, pending, sizes in (
+                ("Dale, me quedo con el SAC-1005", ["budget"], {}),
+                ("Casamiento de noche el 12/12/2026, talle 50", full, {"jacket": 50}),
+                ("Casamiento de noche en diciembre de 2026, saco talle 50", full, {"jacket": 50}),
+                ("50 y 1155667788", ["jacket_size", "budget"], None)):
+            with self.subTest(message=message):
+                result = understand(message, RequestContext(), {}, "", False, pending=pending)
+                self.assertIsNone(result.context.budget)
+                if sizes is not None:
+                    self.assertEqual(result.context.sizes, sizes)
+
     def test_a_size_alone_or_an_amount_alone_answers_only_its_question(self):
         both = ["jacket_size", "budget"]
         for answer, sizes, budget in (("50", {"jacket": 50}, None), ("300 mil", {}, 300000), ("50 mil", {}, 50000)):

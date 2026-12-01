@@ -131,7 +131,7 @@ class LLMReader:
         """The reading of ``message`` and the call's usage: ``input_tokens``, ``output_tokens`` and ``retries``.
 
         The usage has the keys ``Generator.answer_with_context`` reports. A reply the schema
-        rejects raises its parsing error.
+        rejects raises its parsing error, and one that fills nothing raises ``ValueError``.
         """
         prompt = EXTRACTION_PROMPT.format(
             colors=", ".join(sorted(rules.CATALOG_COLORS)),

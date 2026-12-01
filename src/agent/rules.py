@@ -299,7 +299,7 @@ def _wishes(message: str, reading: Reading) -> None:
 
 
 AMOUNT = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?")
-"""A number with optional thousand separators, and an optional "mil" or "k"."""
+"""A number with optional thousand separators, and an optional "mil" or "k"; ``_amount_anywhere`` filters the matches."""
 
 
 def _answer_words(text: str) -> str:
@@ -311,8 +311,19 @@ def _answer_words(text: str) -> str:
 
 
 def _amount_anywhere(text: str) -> Optional[tuple[re.Match, int]]:
-    """The first amount in ``text`` (1000 or more) with its match, or None: "50 y 300 mil" -> 300000."""
+    """The first amount in ``text`` (1000 or more) with its match, or None: "50 y 300 mil" -> 300000.
+
+    A number glued to a SKU code or a date (preceded by "-", "/" or a letter, or followed by "/")
+    is no amount, and a bare number counts only with 5 to 8 digits: the cheapest product costs
+    35.900, and nine digits are a phone number.
+    """
     for found in AMOUNT.finditer(text):
+        before = text[found.start() - 1] if found.start() else ""
+        after = text[found.end():found.end() + 1]
+        if before in ("-", "/") or before.isalpha() or after == "/":
+            continue
+        if found.group(1).isdigit() and not found.group(2) and not 5 <= len(found.group(1)) <= 8:
+            continue
         amount = parse_money(found.group(0))
         if amount and amount >= 1000:
             return found, amount

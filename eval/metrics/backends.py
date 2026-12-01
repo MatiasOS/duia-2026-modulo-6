@@ -139,6 +139,61 @@ def compute(
         return Score(None, "the case has no expected_tools")
     inputs = ragas_row(case, trace) if backend == "ragas" else deepeval_case(case, trace)
     value = scorer(metric, inputs)
+    if value is None:
+        return Score(None, f"{backend} returned no score", error=True)
     if isinstance(value, float) and math.isnan(value):
         return Score(None, f"{backend} returned NaN", error=True)
     return Score(value)
+
+
+def score_backend(
+    backend: str,
+    traces: list[CaseTrace],
+    cases: dict[str, dict],
+    verdicts: dict[str, Optional[dict]],
+    build: Callable[[], Optional[Scorer]],
+) -> dict[str, dict[str, Score]]:
+    """Every metric ``backend`` computes on every trace: case id -> metric -> Score.
+
+    ``build`` makes the scorer (None for ``custom``). When it raises, every score is an error
+    carrying ``"<Type>: <message>"``; so is a ``compute`` call that raises, and the loop goes on.
+    ``verdicts`` maps a case id to the judge's verdicts, None for a case the judge never reached.
+    ``KeyboardInterrupt`` is not an ``Exception`` and propagates.
+    """
+    metrics = [m for m, names in METRIC_BACKENDS.items() if backend in names]
+
+    def failed(error: Exception) -> Score:
+        return Score(None, f"{type(error).__name__}: {error}", error=True)
+
+    try:
+        scorer = build()
+    except Exception as e:
+        return {t.case_id: {m: failed(e) for m in metrics} for t in traces}
+    scores: dict[str, dict[str, Score]] = {}
+    for trace in traces:
+        by_metric = scores.setdefault(trace.case_id, {})
+        for metric in metrics:
+            try:
+                by_metric[metric] = compute(
+                    metric, backend, trace, cases[trace.case_id], scorer=scorer, verdicts=verdicts.get(trace.case_id)
+                )
+            except Exception as e:
+                by_metric[metric] = failed(e)
+    return scores
+
+
+def scores_for_comparison(
+    scores: dict[str, dict[str, dict[str, Score]]], case_ids: list[str]
+) -> dict[str, dict[str, list[Optional[float]]]]:
+    """The input of ``compare.compare_scores``: metric -> backend -> one value per case id, None for n/a.
+
+    ``scores`` is case id -> metric -> backend -> Score. A backend appears under a metric only when
+    some case holds a score of it, so a backend that has not run yet is not compared.
+    """
+    out: dict[str, dict[str, list[Optional[float]]]] = {}
+    for metric, names in METRIC_BACKENDS.items():
+        for backend in names:
+            present = [scores.get(case_id, {}).get(metric, {}).get(backend) for case_id in case_ids]
+            if any(score is not None for score in present):
+                out.setdefault(metric, {})[backend] = [None if s is None else s.value for s in present]
+    return out

@@ -3,6 +3,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from dataclasses import asdict
@@ -33,6 +34,24 @@ class RunCleanupTest(unittest.TestCase):
         self.assertTrue(output.exists())
         inner.doCleanups()
         self.assertFalse(output.exists())
+
+
+class FrameworkImportTest(unittest.TestCase):
+    def test_the_benchmark_imports_neither_framework(self):
+        output = tempfile.mkdtemp(prefix="benchmark-")
+        self.addCleanup(shutil.rmtree, output, ignore_errors=True)
+        script = (
+            "import sys\n"
+            "from eval import run_benchmark\n"
+            f"code = run_benchmark.main(['--output', {output!r}, '--run-id', 't'])\n"
+            "print(sorted(m for m in sys.modules if m.split('.')[0] in ('ragas', 'deepeval')))\n"
+            "raise SystemExit(code)\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip().splitlines()[-1], "[]")
 
 
 def null_response(turn: Turn) -> None:

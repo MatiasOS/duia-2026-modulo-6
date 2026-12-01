@@ -104,6 +104,13 @@ class Frameworks(unittest.TestCase):
         self.assertTrue(score.error)
         self.assertIn("NaN", score.reason)
 
+    def test_a_scorer_without_a_score_is_an_error(self):
+        case, trace = cases()["typical_case"], mock_trace("typical_case")
+        score = backends.compute("answer_relevancy", "ragas", trace, case, scorer=SpyScorer(None))
+        self.assertIsNone(score.value)
+        self.assertTrue(score.error)
+        self.assertIn("no score", score.reason)
+
 
 if __name__ == "__main__":
     unittest.main()

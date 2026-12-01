@@ -14,7 +14,9 @@ from eval.judge import judge, run_judge
 from eval.mock_assistant import assistant as mock_assistant
 from eval.run_benchmark import load_cases
 from eval.judge.client import JudgeClient
+from eval.metrics import frameworks
 from eval.tests.doubles import FakeOpenAI, FlakyLLM
+from eval.tests.test_frameworks import FakeEmbeddings
 from eval.tests.test_code_language import SPANISH, words
 
 CONFIG = {
@@ -46,14 +48,27 @@ def write_traces(results: Path, run_id: str, cases: list[dict], meta: dict | Non
     (results / run_id / "traces.json").write_text(json.dumps(runs), encoding="utf-8")
 
 
-def run_main(argv: list[str], llm, results: Path) -> int:
-    """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` behind the judge client."""
-    client = JudgeClient(FakeOpenAI(lambda request: llm(request["messages"][0]["content"])), "gpt-4.1-mini", 0, 4096)
-    with mock.patch.object(run_judge, "RESULTS", results), \
-            mock.patch.object(run_judge, "_load_dotenv"), \
-            mock.patch.object(run_judge, "settings", return_value=CONFIG), \
-            mock.patch.object(run_judge, "judge_client", return_value=client), \
-            contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+def stub_scorer(_backend: str, _client: JudgeClient):
+    """A framework scorer that gives every metric 0.75."""
+    return lambda _metric, _inputs: 0.75
+
+
+def run_main(argv: list[str], llm, results: Path, framework=stub_scorer, openai=None) -> int:
+    """``run_judge.main(argv)`` on ``results``, with ``CONFIG`` as settings and ``llm`` behind the judge client.
+
+    ``framework`` replaces ``framework_scorer`` (None keeps the real one); ``openai`` replaces the fake provider.
+    """
+    openai = openai or FakeOpenAI(lambda request: llm(request["messages"][0]["content"]))
+    client = JudgeClient(openai, "gpt-4.1-mini", 0, 4096)
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(mock.patch.object(run_judge, "RESULTS", results))
+        stack.enter_context(mock.patch.object(run_judge, "_load_dotenv"))
+        stack.enter_context(mock.patch.object(run_judge, "settings", return_value=CONFIG))
+        stack.enter_context(mock.patch.object(run_judge, "judge_client", return_value=client))
+        if framework is not None:
+            stack.enter_context(mock.patch.object(run_judge, "framework_scorer", framework))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         return run_judge.main(argv)
 
 
@@ -342,6 +357,118 @@ class JudgeRunTest(unittest.TestCase):
         self.assertEqual(result["agent"]["models"], ["qwen/a"])
 
 
+class MetricsRunTest(unittest.TestCase):
+    def setUp(self):
+        self.results = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.results)
+        env = mock.patch.dict(os.environ, {"AGENT_MODEL": "meta-llama/llama-4-scout-17b"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.cases = load_cases()
+        write_traces(self.results, "r1", self.cases)
+
+    def saved(self) -> dict:
+        return json.loads((self.results / "r1" / "judge.json").read_text(encoding="utf-8"))
+
+    def test_every_case_is_scored_by_every_backend(self):
+        status = run_main(["--run-id", "r1"], judge_reply, self.results)
+        metrics = self.saved()["metrics"]
+        faithfulness = metrics["scores"]["typical_case"]["faithfulness"]
+        self.assertEqual({b: s["value"] for b, s in faithfulness.items()}, {"ragas": 0.75, "deepeval": 0.75, "custom": 1.0})
+        self.assertNotIn("custom", metrics["scores"]["typical_case"]["answer_relevancy"])
+        self.assertEqual(len(metrics["comparison"]["faithfulness"]), 3)
+        self.assertEqual(metrics["usage"]["custom"]["calls"], len(self.cases))
+        self.assertEqual(status, 0)
+
+    def test_a_failing_metric_is_na_with_its_reason_and_the_run_finishes(self):
+        def ragas_fails(backend, _client):
+            def score(metric, _inputs):
+                if backend == "ragas" and metric == "context_recall":
+                    raise RuntimeError("429 Too Many Requests")
+                return 0.75
+            return score
+
+        status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=ragas_fails)
+        scores = self.saved()["metrics"]["scores"]["typical_case"]["context_recall"]
+        self.assertIsNone(scores["ragas"]["value"])
+        self.assertTrue(scores["ragas"]["error"])
+        self.assertIn("429", scores["ragas"]["reason"])
+        self.assertEqual(scores["deepeval"]["value"], 0.75)
+        self.assertEqual(status, 1)
+        self.assertIn("429 Too Many Requests", (self.results / "r1" / "judge.md").read_text(encoding="utf-8"))
+
+    def test_a_provider_without_json_schema_leaves_the_verdicts_and_na_framework_metrics(self):
+        def reply(request: dict) -> str:
+            if "response_format" in request:
+                raise RuntimeError("response_format json_schema is not supported")
+            return judge_reply(request["messages"][0]["content"])
+
+        with mock.patch.object(frameworks, "local_embeddings", FakeEmbeddings):
+            status = run_main(["--run-id", "r1"], judge_reply, self.results, framework=None, openai=FakeOpenAI(reply))
+        saved = self.saved()
+        self.assertTrue(all(item["verdicts"] for item in saved["judged"]))
+        for case_id, by_metric in saved["metrics"]["scores"].items():
+            for metric, by_backend in by_metric.items():
+                for backend, score in by_backend.items():
+                    label = (case_id, metric, backend)
+                    if backend == "custom":
+                        if score["value"] is None:
+                            self.assertFalse(score["error"], label)
+                    elif (backend, metric) == ("deepeval", "tool_correctness"):
+                        if score["reason"] is None:
+                            self.assertIsNotNone(score["value"], label)
+                    elif score["reason"] != "no retrieved contexts" and "expected_tools" not in str(score["reason"]):
+                        self.assertIsNone(score["value"], label)
+                        self.assertIn("response_format json_schema is not supported", score["reason"], label)
+        typical = saved["metrics"]["scores"]["typical_case"]
+        self.assertIsNotNone(typical["faithfulness"]["custom"]["value"])
+        self.assertIsNotNone(typical["tool_correctness"]["deepeval"]["value"])
+        self.assertIsNone(typical["answer_relevancy"]["ragas"]["value"])
+        self.assertEqual(status, 1)
+
+    def test_an_interrupted_run_keeps_the_finished_stages(self):
+        def interrupted(backend, _client):
+            def score(_metric, _inputs):
+                if backend == "deepeval":
+                    raise KeyboardInterrupt
+                return 0.75
+            return score
+
+        with self.assertRaises(KeyboardInterrupt):
+            run_main(["--run-id", "r1"], judge_reply, self.results, framework=interrupted)
+        saved = self.saved()
+        self.assertTrue(saved["judged"])
+        backends_seen = {b for by_metric in saved["metrics"]["scores"].values() for by_b in by_metric.values() for b in by_b}
+        self.assertEqual(backends_seen, {"ragas", "custom"})
+        self.assertEqual(saved["metrics"]["scores"]["typical_case"]["faithfulness"]["ragas"]["value"], 0.75)
+
+    def test_the_report_reads_by_stage_case_usage_and_agreement(self):
+        run_main(["--run-id", "r1"], judge_reply, self.results)
+        report = (self.results / "r1" / "judge.md").read_text(encoding="utf-8")
+        for text in (
+            "## Semantic metrics",
+            "| Stage | Metric | ragas | deepeval | custom |",
+            "| retriever |",
+            "#### `typical_case`",
+            "| Backend | Calls |",
+            "ragas vs deepeval",
+        ):
+            self.assertIn(text, report)
+
+    def test_a_trace_without_its_case_is_na_with_the_reason(self):
+        write_traces(self.results, "r2", self.cases[:1])
+        path = self.results / "r2" / "traces.json"
+        runs = json.loads(path.read_text(encoding="utf-8"))
+        runs[0]["trace"]["case_id"] = "gone"
+        path.write_text(json.dumps(runs), encoding="utf-8")
+        status = run_main(["--run-id", "r2"], judge_reply, self.results)
+        saved = json.loads((self.results / "r2" / "judge.json").read_text(encoding="utf-8"))
+        score = saved["metrics"]["scores"]["gone"]["faithfulness"]["ragas"]
+        self.assertIsNone(score["value"])
+        self.assertIn("KeyError", score["reason"])
+        self.assertEqual(status, 1)
+
+
 class RenderLanguageTest(unittest.TestCase):
     def setUp(self):
         self.results = Path(tempfile.mkdtemp())
@@ -353,6 +480,20 @@ class RenderLanguageTest(unittest.TestCase):
             result = run_judge.judge_run("r1", judge_reply, CONFIG)
         result["judged"].append({"case_id": result["judged"][0]["case_id"], "input": {}, "verdicts": None, "error": "the judge returned no JSON"})
         result["error"] = "RuntimeError: 503 Service Unavailable"
+        case_id = result["judged"][0]["case_id"]
+        result["metrics"] = {
+            "scores": {case_id: {
+                "faithfulness": {
+                    "ragas": {"value": None, "reason": "RuntimeError: 429 Too Many Requests", "error": True},
+                    "deepeval": {"value": 0.5, "reason": None, "error": False},
+                    "custom": {"value": 1.0, "reason": None, "error": False},
+                },
+                "answer_relevancy": {"ragas": {"value": 0.7, "reason": None, "error": False}},
+            }},
+            "usage": {"custom": {"calls": 2, "prompt_tokens": 20, "completion_tokens": 10, "cost_usd": None}},
+            "comparison": {"faithfulness": [{"pair": "deepeval vs custom", "n": 1, "mad": 0.5, "pearson": None}]},
+            "versions": {"ragas": "0.4.4", "deepeval": "4.3.4"},
+        }
         text = run_judge.render(result)
         self.assertEqual(words(text) & SPANISH, set())
         self.assertEqual([w for w in words(text) if not w.isascii()], [])
@@ -360,6 +501,9 @@ class RenderLanguageTest(unittest.TestCase):
             f"# LLM judge · run `{result['run_id']}`",
             "| Case | " + " | ".join(judge.CRITERIA) + " |",
             "## Reasons",
+            "## Semantic metrics",
+            "| Stage | Metric | ragas | deepeval | custom |",
+            "429 Too Many Requests",
             "**Incomplete run:**",
             "Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.",
         ):

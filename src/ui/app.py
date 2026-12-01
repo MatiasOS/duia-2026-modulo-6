@@ -14,16 +14,17 @@ from __future__ import annotations
 import os
 import time
 
+import pandas as pd
 import requests
 import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 API_MESSAGE_MAX_CHARS = 2000
 DECISION_LABEL = {
-    "recommend": ("✅ Recomendación", "green"),
-    "ask_change": ("⚠️ Pide un cambio", "orange"),
-    "clarify": ("❓ Pide un dato", "blue"),
-    "no_evidence": ("🚫 Sin evidencia", "red"),
+    "recommend": ("Recomendación", "green"),
+    "ask_change": ("Pide un cambio", "orange"),
+    "clarify": ("Pide un dato", "blue"),
+    "no_evidence": ("Sin evidencia", "red"),
 }
 SLOT_LABEL = {
     "event": "Evento", "season": "Temporada", "sizes": "Talles", "budget": "Presupuesto",
@@ -44,13 +45,22 @@ def table(labels: list, rows: list) -> list:
     return [dict(zip(labels, values)) for values in rows]
 
 
+def priced(labels: list, rows: list):
+    """Rows for st.dataframe whose «Precio» column stays numeric and reads as money.
+
+    Sorting by a header compares the numbers, so «$95.000» goes before «$280.000»; a missing price
+    is an empty cell.
+    """
+    return pd.DataFrame(table(labels, rows)).style.format(money, subset=["Precio"], na_rep="")
+
+
 def image_url(path) -> str:
     """Uploaded images are served by the API (/images/...); public URLs are used as they are."""
     return f"{API_URL}{path}" if str(path).startswith("/images/") else str(path)
 
 
 def money(amount) -> str:
-    return "$" + f"{int(amount):,}".replace(",", ".") if amount is not None else "—"
+    return "$" + f"{int(amount):,}".replace(",", ".") if amount is not None else ""
 
 
 def api(method: str, path: str, **kwargs):
@@ -288,7 +298,7 @@ def stop_without_api() -> None:
     if failed and failed["session_id"] == st.session_state.get("session_id"):
         st.caption("Tu mensaje no se envió; vas a poder reenviarlo cuando la API responda:")
         st.code(failed["message"], language=None, wrap_lines=True)
-    st.button("Reintentar", key="retry", icon=":material/refresh:")
+    st.button("Reintentar", key="retry")
     st.stop()
 
 
@@ -309,11 +319,11 @@ def render_failed_send() -> None:
     st.error(failed["notice"], title="El mensaje no tuvo respuesta")
     st.code(failed["message"], language=None, wrap_lines=True)
     with st.container(horizontal=True):
-        if st.button("Reenviar", key="resend", type="primary", icon=":material/send:"):
+        if st.button("Reenviar", key="resend", type="primary"):
             with st.spinner("Pensando…"):
                 send(failed["message"])
             st.rerun()
-        if failed["maybe_saved"] and st.button("Actualizar", key="refresh", icon=":material/refresh:"):
+        if failed["maybe_saved"] and st.button("Actualizar", key="refresh"):
             reload_history(failed["session_id"])
             st.rerun()
 
@@ -328,48 +338,61 @@ def render_context(context: dict) -> None:
             value = ", ".join(f"{g}: {s}" for g, s in (value or {}).items()) or None
         elif slot == "own_garments":
             value = ", ".join(value or []) or None
-        rows.append((label, value if value not in (None, "") else "—"))
+        rows.append((label, value if value not in (None, "") else "sin dato"))
     st.table(table(["Dato", "Valor"], rows))
+
+
+def render_option(title: str, total: int, items: list[dict], tile_width: int):
+    """One outfit option as a bordered card: its title and total, then one tile per garment.
+
+    Each item has ``id``, ``size`` and ``price``, and may have a ``name`` and an ``image``. The
+    tiles keep ``tile_width`` and sit side by side from the left, wrapping on a narrow screen; a
+    garment without an image keeps its tile, with «Sin imagen» in place of the picture. The card
+    is returned so the caller can add rows to it.
+    """
+    card = st.container(border=True)
+    with card:
+        with st.container(horizontal=True, horizontal_alignment="distribute"):
+            st.markdown(f"**{title}**", width="content")
+            st.markdown(f"**{money(total)}**", width="content")
+        with st.container(horizontal=True, gap="small"):
+            for item in items:
+                with st.container(width=tile_width):
+                    if item.get("image"):
+                        st.image(image_url(item["image"]), width="stretch", alt=item.get("name") or item["id"])
+                    else:
+                        with st.container(border=True, height=tile_width * 4 // 3,
+                                          horizontal_alignment="center", vertical_alignment="center"):
+                            st.caption("Sin imagen", width="content")
+                    st.markdown(item.get("name") or item["id"])
+                    st.caption(f"{item['id']} · talle {item['size']}  \n{money(item['price'])}")
+    return card
 
 
 def render_turn(record: dict) -> None:
     turn, details = record["turn"], record["details"]
     label, color = DECISION_LABEL.get(turn["decision"], (turn["decision"], "gray"))
-    st.markdown(f":{color}-badge[{label}]  ·  turno {turn['turn_id']}  ·  {turn['total_duration_ms']:.0f} ms")
+    st.markdown(f":{color}-badge[{label}] :gray[turno {turn['turn_id']} · {turn['total_duration_ms']:.0f} ms]")
     st.markdown(turn["response"])
 
     rec = turn.get("recommendation")
     if rec and rec["products"]:
         names = details.get("products", {})
-        pictures = [(names.get(p["id"], {}).get("image"), p) for p in rec["products"]]
-        pictures = [(image, p) for image, p in pictures if image]
-        if pictures:
-            columns = st.columns(min(len(pictures), 4))
-            for column, (image, p) in zip(columns, pictures):
-                with column:
-                    st.image(image_url(image), width=220,
-                             caption=f"{p['id']} · {names[p['id']].get('name', '')} · {money(p['price'])}")
+        recommended = [{**p, "name": names.get(p["id"], {}).get("name"), "image": names.get(p["id"], {}).get("image")}
+                       for p in rec["products"]]
+        with render_option("Opción 1 · recomendada", rec["total"], recommended, tile_width=180):
+            st.caption(f"Prendas propias: {', '.join(rec['own_garments']) or 'ninguna'}")
+            st.dataframe(
+                priced(["ID", "Producto", "Talle", "Stock", "Precio"], [
+                    (p["id"], p["name"] or "", str(p["size"]), p["stock"], p["price"]) for p in recommended
+                ]),
+                hide_index=True, width="stretch",
+            )
         others = details.get("options", [])[1:]
         if others:
             st.markdown("**Otras opciones**")
             for number, combo in enumerate(others, start=2):
-                columns = st.columns(max(len(combo), 1) + 1)
-                with columns[0]:
-                    st.markdown(f"Opción {number}<br>**{money(sum(p['price'] for p in combo))}**",
-                                unsafe_allow_html=True)
-                for column, p in zip(columns[1:], combo):
-                    with column:
-                        if p.get("image"):
-                            st.image(image_url(p["image"]), width=140)
-                        st.caption(f"{p['id']} · {p['name']} · talle {p['size']} · {money(p['price'])}")
-        st.dataframe(
-            table(["ID", "Producto", "Talle", "Stock", "Precio"], [
-                (p["id"], names.get(p["id"], {}).get("name", ""), str(p["size"]), p["stock"], money(p["price"]))
-                for p in rec["products"]
-            ]),
-            hide_index=True, width="stretch",
-        )
-        st.caption(f"Total {money(rec['total'])} · prendas propias incluidas: {', '.join(rec['own_garments']) or '—'}")
+                render_option(f"Opción {number}", sum(p["price"] for p in combo), combo, tile_width=120)
     elif rec and rec.get("blocked_by"):
         st.warning(f"Restricción que bloquea: **{rec['blocked_by']}**")
 
@@ -400,7 +423,7 @@ def render_turn(record: dict) -> None:
             cited = set(turn.get("citations", []))
             st.dataframe(
                 table(["Citada", "ID", "Tipo", "Score", "Texto"], [
-                    ("✔" if c["id"] in cited else "", c["id"], c["kind"], round(c["score"] or 0, 3), c["text"])
+                    ("Sí" if c["id"] in cited else "", c["id"], c["kind"], round(c["score"] or 0, 3), c["text"])
                     for c in turn.get("retrieved_contexts", [])
                 ]),
                 hide_index=True, width="stretch",
@@ -409,9 +432,9 @@ def render_turn(record: dict) -> None:
             calls = turn.get("tool_calls", [])
             if calls:
                 st.dataframe(
-                    table(["Herramienta", "SKU", "Talle", "Stock", "Precio"], [
+                    priced(["Herramienta", "SKU", "Talle", "Stock", "Precio"], [
                         (c["name"], c["arguments"].get("sku"), str(c["arguments"].get("size")),
-                         c["result"].get("stock"), money(c["result"].get("price")))
+                         c["result"].get("stock"), c["result"].get("price"))
                         for c in calls
                     ]),
                     hide_index=True, width="stretch",
@@ -431,7 +454,7 @@ def render_turn(record: dict) -> None:
                 )
                 st.dataframe(
                     table(["ID", "Viable", "Incumple", "Semántico", "Contexto", "Perfil", "Híbrido"], [
-                        (c["id"], "✔" if c["viable"] else "✘", ", ".join(c["violations"]), c["semantic_score"],
+                        (c["id"], "Sí" if c["viable"] else "No", ", ".join(c["violations"]), c["semantic_score"],
                          c["context_score"], c["profile_score"], c["hybrid_score"])
                         for c in turn.get("candidates", [])
                     ]),
@@ -450,7 +473,7 @@ def render_turn(record: dict) -> None:
                 st.caption("Uso del LLM: " + ", ".join(f"{k}={v}" for k, v in turn["usage"].items()))
 
 
-st.set_page_config(page_title="Asistente de vestuario", page_icon="🤵", layout="wide",
+st.set_page_config(page_title="Asistente de vestuario", layout="wide",
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 if not wait_for_api(5):
     with st.spinner(f"Esperando la API en {API_URL} (la primera carga del modelo de embeddings tarda)…"):
@@ -459,7 +482,7 @@ if not wait_for_api(5):
         stop_without_api()
 
 texts = server_info().get("assistant", {})
-st.title("🤵 " + texts.get("name", "Asistente de vestuario"))
+st.title(texts.get("name", "Asistente de vestuario"))
 st.caption(texts.get("description", ""))
 
 info = server_info()
@@ -499,7 +522,7 @@ def profile_label(option: str) -> str:
 
 
 with st.sidebar:
-    if st.button("➕ Nueva conversación", width="stretch", type="primary"):
+    if st.button("Nueva conversación", width="stretch", type="primary"):
         start_session(None if st.session_state.profile == NEW_USER else st.session_state.profile)
         st.rerun()
 
@@ -515,30 +538,30 @@ with st.sidebar:
     if "session_id" not in st.session_state or st.session_state.get("user_id") != user_id:
         start_session(user_id)
 
-    st.subheader("Conversaciones")
+    st.subheader(":gray[Conversaciones]")
     saved = conversations()
     if not saved:
         st.caption("Todavía no hay conversaciones guardadas.")
-    for item in saved[:30]:
-        title = item["title"] if len(item["title"]) <= 48 else item["title"][:47] + "…"
-        who = item["user_id"] or "nuevo"
-        current = item["session_id"] == st.session_state.get("session_id")
-        if st.button(f"{title}\n\n{who} · {item['turns']} mensajes · {ago(item['updated_at'])}",
-                     key=f"open-{item['session_id']}", width="stretch",
-                     type="secondary", disabled=current, help="Conversación abierta" if current else "Retomar"):
-            st.session_state.open_session = item["session_id"]
-            st.rerun()
+    with st.container(key="conversation-list", gap="small"):
+        for item in saved[:30]:
+            title = item["title"] if len(item["title"]) <= 48 else item["title"][:47] + "…"
+            who = item["user_id"] or "nuevo"
+            current = item["session_id"] == st.session_state.get("session_id")
+            if st.button(f"{title}\n\n:gray[{who} · {item['turns']} mensajes · {ago(item['updated_at'])}]",
+                         key=f"open-{item['session_id']}", width="stretch",
+                         type="secondary", disabled=current, help="Conversación abierta" if current else "Retomar"):
+                st.session_state.open_session = item["session_id"]
+                st.rerun()
     st.caption("Se guardan solas: también podés recargar la página o reiniciar `run.py` sin perderlas.")
 
-    st.divider()
-    st.subheader("Entradas preparadas")
+    st.subheader(":gray[Entradas preparadas]")
     st.caption("Corre la conversación completa, mensaje por mensaje, con su perfil.")
-    for scenario in scenarios():
-        if st.button(scenario["title"], key=f"scenario-{scenario['id']}", width="stretch"):
-            st.session_state.pending_scenario = scenario
-            st.rerun()
+    with st.container(key="scenario-list", gap="small"):
+        for scenario in scenarios():
+            if st.button(scenario["title"], key=f"scenario-{scenario['id']}", width="stretch"):
+                st.session_state.pending_scenario = scenario
+                st.rerun()
 
-    st.divider()
     llm = info.get("llm")
     if llm == "groq":
         st.success(f"LLM: Groq · `{info.get('agent_model')}`")
@@ -553,23 +576,24 @@ if st.session_state.get("user_id") is not None:
 else:
     st.caption("Cliente: **nuevo, sin historial**")
 
-for index, record in enumerate(st.session_state.history):
-    with st.chat_message("user"):
-        st.markdown(record["turn"]["user_input"])
-    with st.chat_message("assistant", avatar="🤵"):
-        render_turn(record)
-        if index == len(st.session_state.history) - 1:
-            details = record.get("details", {})
-            product_options = {item["id"]: item for combo in details.get("options", []) for item in combo}
-            locked = set(details.get("locked_products", {}).values())
-            remaining = [item for sku, item in product_options.items() if sku not in locked]
-            if remaining:
-                choice = st.selectbox("Prenda para mantener en el conjunto", remaining,
-                                      format_func=lambda item: f"{item['id']} · {item['name']}",
-                                      key=f"keep-product-{index}")
-                if st.button("Mantener esta prenda", key=f"keep-{index}"):
-                    send(f"Me quedo con {choice['id']}")
-                    st.rerun()
+with st.container(key="chat-history"):
+    for index, record in enumerate(st.session_state.history):
+        with st.chat_message("user"):
+            st.markdown(record["turn"]["user_input"])
+        with st.container(key=f"assistant-turn-{index}"):
+            render_turn(record)
+            if index == len(st.session_state.history) - 1:
+                details = record.get("details", {})
+                product_options = {item["id"]: item for combo in details.get("options", []) for item in combo}
+                locked = set(details.get("locked_products", {}).values())
+                remaining = [item for sku, item in product_options.items() if sku not in locked]
+                if remaining:
+                    choice = st.selectbox("Prenda para mantener en el conjunto", remaining,
+                                          format_func=lambda item: f"{item['id']} · {item['name']}",
+                                          key=f"keep-product-{index}")
+                    if st.button("Mantener esta prenda", key=f"keep-{index}"):
+                        send(f"Me quedo con {choice['id']}")
+                        st.rerun()
 
 render_failed_send()
 

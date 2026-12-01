@@ -1,0 +1,63 @@
+h1, h2, h3, h4 {
+  letter-spacing: -0.011em;
+}
+
+.st-key-conversation-list button,
+.st-key-scenario-list button {
+  justify-content: flex-start;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  padding: 0.375rem 0.5rem;
+  min-height: 0;
+}
+
+.st-key-conversation-list button:hover,
+.st-key-scenario-list button:hover {
+  border-color: transparent;
+  background: rgba(128, 128, 128, 0.12);
+  color: inherit;
+}
+
+.st-key-conversation-list button > div,
+.st-key-scenario-list button > div {
+  justify-content: flex-start;
+}
+
+.st-key-conversation-list button:disabled,
+.st-key-conversation-list button:disabled:hover {
+  border-color: transparent;
+  background: rgba(128, 128, 128, 0.16);
+  color: inherit;
+  opacity: 1;
+  cursor: default;
+}
+
+.st-key-conversation-list button p,
+.st-key-scenario-list button p {
+  margin: 0;
+  text-align: left;
+}
+
+.st-key-conversation-list button p + p {
+  font-size: 0.75rem;
+}
+
+.st-key-chat-history img {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+
+[data-testid="stSidebarHeader"] {
+  height: 2.25rem;
+  margin-bottom: 0.25rem;
+}
+
+@media (min-width: 768px) {
+  [data-testid="stMainBlockContainer"],
+  [data-testid="stBottomBlockContainer"] {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}

@@ -141,7 +141,7 @@ class ChatPageSessionTest(unittest.TestCase):
         page = self.send(self.open_page(), "hola")
         self.assertEqual(len(self.created()), 1)
         page.selectbox(key="profile").select_index(NEW_USER_OPTION).run()
-        next(button for button in page.sidebar.button if button.label.startswith("➕")).click().run()
+        next(button for button in page.sidebar.button if button.label == "Nueva conversación").click().run()
         self.assertFalse(page.exception)
         self.assertEqual(len(self.created()), 1)
         self.assertNotIn("chat", page.query_params)
@@ -149,7 +149,7 @@ class ChatPageSessionTest(unittest.TestCase):
     def test_a_new_conversation_leaves_the_stored_one_and_its_address_behind(self):
         """With the same profile, «Nueva conversación» is what starts the next conversation."""
         page = self.send(self.open_page(), "hola")
-        next(button for button in page.sidebar.button if button.label.startswith("➕")).click().run()
+        next(button for button in page.sidebar.button if button.label == "Nueva conversación").click().run()
         self.assertFalse(page.exception)
         self.assertNotIn("chat", page.query_params)
         self.assertEqual([m for m in page.chat_message if m.name == "user"], [])

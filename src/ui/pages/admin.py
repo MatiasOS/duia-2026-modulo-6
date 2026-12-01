@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+import math
 import os
 from typing import Any
 
@@ -23,13 +24,15 @@ OCCASION_LABEL = {
     "night_wedding": "casamiento de noche", "day_wedding": "casamiento de día", "cocktail": "cóctel",
     "office": "oficina", "outdoor": "aire libre", "casual": "casual", "formal": "formal",
 }
+RULE_EDITORS = ("colors", "months", "sizes")
+"""The editors of the Reglas tab, all saved by «Guardar reglas»."""
 SECTION_TITLE = {
     "llm": "Modelo de lenguaje", "assistant": "Textos del asistente", "prompts": "Prompts",
     "replies": "Respuestas fijas", "retrieval": "Recuperación (RAG)", "ranking": "Ranking", "recommendations": "Recomendaciones",
     "rules": "Reglas",
 }
 
-st.set_page_config(page_title="Administración · Asistente de vestuario", page_icon="🛠️", layout="wide",
+st.set_page_config(page_title="Administración · Asistente de vestuario", layout="wide",
                    menu_items={"Get Help": None, "Report a bug": None, "About": None})
 
 
@@ -78,10 +81,12 @@ def fetch(path: str) -> Any | None:
     return None
 
 
-def run(action, success: str) -> None:
+def run(action, success: str, editors: tuple[str, ...] = ()) -> None:
     """Call the API, then show the result (errors from the validator, one per line).
 
-    The message is kept across the rerun that refreshes every tab with the saved data.
+    The message is kept across the rerun that refreshes every tab with the saved data. A success
+    clears the rows added with «Agregar fila» to ``editors``, the tables whose data the action
+    saved or reloaded; the other tables keep theirs.
     """
     try:
         with st.spinner("Guardando y aplicando…"):
@@ -94,6 +99,8 @@ def run(action, success: str) -> None:
     except requests.RequestException as error:
         st.error(failure_notice(error))
         return
+    for key in editors:
+        st.session_state.get("blank_rows", {}).pop(key, None)
     st.session_state.flash = (success, (result or {}).get("warnings", []))
     st.rerun()
 
@@ -106,19 +113,58 @@ def stock_text(stock: dict) -> str:
     return ";".join(f"{size}:{units}" for size, units in stock.items())
 
 
-def pending_table_edits() -> bool:
-    """True when the products table holds edits that were not saved.
+def pending_edits(key: str) -> bool:
+    """True when the editor ``key`` holds edits that were not saved.
 
-    A dynamic ``st.data_editor`` is identified by its data, so a catalog change made from another
-    tab turns it into a new widget and its edits are lost.
+    An ``st.data_editor`` is identified by its data, so new data (a catalog change made from another
+    tab, or a row added with «Agregar fila») turns it into a new widget and its edits are lost.
     """
-    state = st.session_state.get("products_editor") or {}
-    return any(state.get(key) for key in ("edited_rows", "added_rows", "deleted_rows"))
+    state = st.session_state.get(key) or {}
+    return any(state.get(name) for name in ("edited_rows", "added_rows", "deleted_rows"))
+
+
+def add_blank_row(key: str) -> None:
+    """Count one more blank row for the editor ``key``: the «Agregar fila» callback."""
+    blank_rows = st.session_state.setdefault("blank_rows", {})
+    blank_rows[key] = blank_rows.get(key, 0) + 1
+
+
+def editable_table(frame: pd.DataFrame, key: str, **editor_kwargs) -> pd.DataFrame:
+    """An editor whose columns sort by clicking their header, with «Agregar fila» above it.
+
+    Streamlit sorts an editor only while it cannot add rows (``num_rows="delete"``), so the button
+    adds them: each click puts a blank row at the top of the table, in sight, and the rows come back
+    in their original order with the new ones last. New data makes a new editor, which drops the
+    unsaved edits, so the button waits while the table has any; it is drawn after the editor
+    registers, so a save that replaced the editor enables it at once. A successful save clears the
+    blank rows of the tables it saved (``run``).
+    """
+    slot = st.container()
+    blank = st.session_state.get("blank_rows", {}).get(key, 0)
+    if blank:
+        start = int(frame.index.max()) + 1 if len(frame) else 0
+        added = pd.DataFrame([dict.fromkeys(frame.columns)] * blank, index=range(start, start + blank))
+        frame = pd.concat([added, frame])
+    edited = st.data_editor(frame, num_rows="delete", key=key, **editor_kwargs)
+    pending = pending_edits(key)
+    slot.button("Agregar fila", key=f"add-row-{key}", disabled=pending, on_click=add_blank_row, args=(key,),
+                help="Guardá los cambios de la tabla antes de agregar una fila" if pending else None)
+    return edited.sort_index()
+
+
+def filled(rows: list[dict]) -> list[dict]:
+    """``rows`` without the ones left entirely blank, such as a row added and never typed in."""
+    def blank(value) -> bool:
+        if isinstance(value, (list, tuple)):
+            return not value
+        return value is None or (isinstance(value, float) and math.isnan(value)) or str(value).strip() == ""
+
+    return [row for row in rows if not all(blank(value) for value in row.values())]
 
 
 def unsaved_edits_warning() -> None:
     """Warn that an action in the Imágenes and Importar tabs reloads the catalog."""
-    if pending_table_edits():
+    if pending_edits("products_editor"):
         st.warning("Hay cambios sin guardar en la tabla de productos (pestaña Catálogo). Guardalos primero: "
                    "subir una imagen, usar una URL o importar recarga el catálogo y los descarta.")
 
@@ -138,7 +184,7 @@ def bounded(label: str, value: int | float, low: int | float, high: int | float 
     return shown
 
 
-st.title("🛠️ Administración")
+st.title("Administración")
 st.caption(f"Catálogo, guías de estilo, imágenes y configuración del asistente. API: {API_URL}")
 
 try:
@@ -180,9 +226,10 @@ products = data["products"]
 
 with tabs[0]:
     st.subheader("Productos")
-    st.caption("Editá las celdas, agregá filas al final o borralas (seleccioná la fila y Suprimir). El stock se escribe "
-               "como talle:unidades separados por punto y coma, por ejemplo 48:1;50:3. Al guardar se valida todo, "
-               "se guarda una copia del catálogo anterior en storage/backups y se reconstruyen la base y el índice.")
+    st.caption("Editá las celdas, agregá filas con «Agregar fila» o borralas (seleccioná la fila y Suprimir). Hacé clic "
+               "en un encabezado para ordenar. El stock se escribe como talle:unidades separados por punto y coma, por "
+               "ejemplo 48:1;50:3. Al guardar se valida todo, se guarda una copia del catálogo anterior en "
+               "storage/backups y se reconstruyen la base y el índice.")
     frame = pd.DataFrame([
         {"preview": image_url(p.get("image", "")), "id": p["id"], "type": p["type"], "name": p["name"],
          "color_name": p["color_name"], "color": p["color"], "price": p["price"], "stock": stock_text(p["stock"]),
@@ -190,8 +237,8 @@ with tabs[0]:
          "description": p["description"]}
         for p in products
     ])
-    edited = st.data_editor(
-        frame, num_rows="dynamic", hide_index=True, width="stretch", key="products_editor",
+    edited = editable_table(
+        frame, "products_editor", hide_index=True, width="stretch",
         column_config={
             "preview": st.column_config.ImageColumn("Imagen", width="small"),
             "id": st.column_config.TextColumn("ID", help="SAC-#### para sacos, CAM-#### para camisas", required=True),
@@ -210,12 +257,13 @@ with tabs[0]:
         },
         disabled=["preview"],
     )
-    if st.button("💾 Guardar catálogo y reconstruir", type="primary"):
-        rows = edited.drop(columns=["preview"]).fillna("").to_dict("records")
+    if st.button("Guardar catálogo y reconstruir", type="primary"):
+        rows = filled(edited.drop(columns=["preview"]).fillna("").to_dict("records"))
         for row in rows:
             row["price"] = int(row["price"]) if str(row["price"]).strip() not in ("", "nan") else ""
         run(lambda: api("PUT", "/admin/catalog/products", json={"products": rows}),
-            f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.")
+            f"Catálogo guardado: {len(rows)} productos. La base y el índice RAG se reconstruyeron.",
+            editors=("products_editor",))
 
 with tabs[1]:
     unsaved_edits_warning()
@@ -237,12 +285,14 @@ with tabs[1]:
             if upload is not None and st.button("Subir imagen"):
                 content_type = upload.type if upload.type != "image/jpg" else "image/jpeg"
                 payload = {"content_type": content_type, "data_base64": base64.b64encode(upload.getvalue()).decode()}
-                run(lambda: api("POST", f"/admin/catalog/products/{sku}/image", json=payload), "Imagen subida.")
+                run(lambda: api("POST", f"/admin/catalog/products/{sku}/image", json=payload), "Imagen subida.",
+                    editors=("products_editor",))
             url = st.text_input("…o URL pública", value=current.get("image", "") if
                                 str(current.get("image", "")).startswith("http") else "")
             if st.button("Usar esta URL") and url:
                 updated = [dict(p, image=url) if p["id"] == sku else p for p in products]
-                run(lambda: api("PUT", "/admin/catalog/products", json={"products": updated}), "Imagen actualizada.")
+                run(lambda: api("PUT", "/admin/catalog/products", json={"products": updated}), "Imagen actualizada.",
+                    editors=("products_editor",))
         with_images = [p for p in products if p.get("image")]
         if with_images:
             st.divider()
@@ -256,15 +306,15 @@ with tabs[2]:
     st.caption("Reglas cortas de una o dos oraciones. Son la evidencia del RAG: si el evento del usuario no se "
                "parece a ninguna guía, el asistente responde que no tiene evidencia.")
     guides = pd.DataFrame(data["guides"])
-    edited_guides = st.data_editor(
-        guides, num_rows="dynamic", hide_index=True, width="stretch", key="guides_editor",
+    edited_guides = editable_table(
+        guides, "guides_editor", hide_index=True, width="stretch",
         column_config={"id": st.column_config.TextColumn("ID", help="GUIA-##", required=True),
                        "text": st.column_config.TextColumn("Texto", width="large", required=True)},
     )
-    if st.button("💾 Guardar guías y reconstruir", type="primary"):
-        rows = edited_guides.fillna("").to_dict("records")
+    if st.button("Guardar guías y reconstruir", type="primary"):
+        rows = filled(edited_guides.fillna("").to_dict("records"))
         run(lambda: api("PUT", "/admin/catalog/guides", json={"guides": rows}),
-            f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.")
+            f"Guías guardadas: {len(rows)}. El índice RAG se reconstruyó.", editors=("guides_editor",))
 
 with tabs[3]:
     unsaved_edits_warning()
@@ -287,29 +337,31 @@ with tabs[3]:
                 st.error(f"No se pudo mostrar la vista previa: {error}")
             if st.button("Importar", type="primary"):
                 run(lambda: api("POST", "/admin/catalog/import", json={"csv": text, "mode": mode}),
-                    "Importación aplicada. La base y el índice RAG se reconstruyeron.")
+                    "Importación aplicada. La base y el índice RAG se reconstruyeron.", editors=("products_editor",))
     st.divider()
     st.subheader("Exportar")
     csv_text = fetch("/admin/catalog/export")
     if csv_text is not None:
-        st.download_button("⬇️ Descargar catálogo actual (CSV)", csv_text,
+        st.download_button("Descargar catálogo actual (CSV)", csv_text,
                            file_name="catalog.csv", mime="text/csv")
 
 effective, default_values, changed = info["effective"], info["defaults"], set(info["changed"])
 
 
 def section_header(section: str) -> None:
-    mark = " · modificado" if section in changed else ""
+    mark = " :orange-badge[modificado]" if section in changed else ""
     st.markdown(f"#### {SECTION_TITLE[section]}{mark}")
 
 
 def reset_button(section: str) -> None:
     if section in changed and st.button("Restaurar valores por defecto", key=f"reset-{section}"):
-        run(lambda: api("DELETE", f"/admin/settings/{section}"), "Valores por defecto restaurados.")
+        run(lambda: api("DELETE", f"/admin/settings/{section}"), "Valores por defecto restaurados.",
+            editors=RULE_EDITORS if section == "rules" else ())
 
 
 def save(section: str, values: dict) -> None:
-    run(lambda: api("PUT", f"/admin/settings/{section}", json=values), "Configuración guardada y aplicada.")
+    run(lambda: api("PUT", f"/admin/settings/{section}", json=values), "Configuración guardada y aplicada.",
+        editors=RULE_EDITORS if section == "rules" else ())
 
 
 with tabs[4]:
@@ -420,20 +472,20 @@ with tabs[5]:
     rules = effective["rules"]
     left, right = st.columns(2)
     with left:
-        colors = st.data_editor(pd.DataFrame(sorted(rules["color_words"].items()), columns=["word", "color"]),
-                                num_rows="dynamic", hide_index=True, key="colors",
+        colors = editable_table(pd.DataFrame(sorted(rules["color_words"].items()), columns=["word", "color"]),
+                                "colors", hide_index=True,
                                 column_config={"word": "Palabra del usuario", "color": "Color del catálogo"})
-        months = st.data_editor(pd.DataFrame(sorted(rules["season_months"].items()), columns=["month", "season"]),
-                                num_rows="dynamic", hide_index=True, key="months",
+        months = editable_table(pd.DataFrame(sorted(rules["season_months"].items()), columns=["month", "season"]),
+                                "months", hide_index=True,
                                 column_config={"month": "Mes",
                                                "season": st.column_config.SelectboxColumn("Temporada", options=["summer", "winter"])})
     with right:
-        sizes = st.data_editor(pd.DataFrame(sorted(rules["size_words"].items()), columns=["word", "size"]),
-                               num_rows="dynamic", hide_index=True, key="sizes",
+        sizes = editable_table(pd.DataFrame(sorted(rules["size_words"].items()), columns=["word", "size"]),
+                               "sizes", hide_index=True,
                                column_config={"word": "Palabra del usuario", "size": "Talle de camisa"})
         events = st.text_area("Palabras de otros eventos (una por línea)", "\n".join(rules["other_event_words"]),
                               height=260)
-    if st.button("💾 Guardar reglas", type="primary"):
+    if st.button("Guardar reglas", type="primary"):
         def pairs(frame, key, value):
             return {str(r[key]).strip(): str(r[value]).strip() for r in frame.fillna("").to_dict("records")
                     if str(r[key]).strip() and str(r[value]).strip()}

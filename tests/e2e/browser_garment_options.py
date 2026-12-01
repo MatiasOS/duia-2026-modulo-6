@@ -25,7 +25,7 @@ def main():
         def send(message, count):
             chat.fill(message)
             chat.press("Enter")
-            expect(page.get_by_test_id("stChatMessage")).to_have_count(2 * count, timeout=180000)
+            expect(page.locator('[class*="st-key-assistant-turn-"]')).to_have_count(count, timeout=180000)
             session = re.search(r"[?&]chat=([^&]+)", page.url)[1]
             response = page.request.get(f"{args.api}/sessions/{session}")
             assert response.ok

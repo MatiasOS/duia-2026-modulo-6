@@ -36,3 +36,8 @@ h1, h2, h3, h4 {
 .st-key-conversation-list button p + p {
   font-size: 0.75rem;
 }
+
+.st-key-chat-history img {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}

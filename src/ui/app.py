@@ -576,23 +576,24 @@ if st.session_state.get("user_id") is not None:
 else:
     st.caption("Cliente: **nuevo, sin historial**")
 
-for index, record in enumerate(st.session_state.history):
-    with st.chat_message("user"):
-        st.markdown(record["turn"]["user_input"])
-    with st.container():
-        render_turn(record)
-        if index == len(st.session_state.history) - 1:
-            details = record.get("details", {})
-            product_options = {item["id"]: item for combo in details.get("options", []) for item in combo}
-            locked = set(details.get("locked_products", {}).values())
-            remaining = [item for sku, item in product_options.items() if sku not in locked]
-            if remaining:
-                choice = st.selectbox("Prenda para mantener en el conjunto", remaining,
-                                      format_func=lambda item: f"{item['id']} · {item['name']}",
-                                      key=f"keep-product-{index}")
-                if st.button("Mantener esta prenda", key=f"keep-{index}"):
-                    send(f"Me quedo con {choice['id']}")
-                    st.rerun()
+with st.container(key="chat-history"):
+    for index, record in enumerate(st.session_state.history):
+        with st.chat_message("user"):
+            st.markdown(record["turn"]["user_input"])
+        with st.container():
+            render_turn(record)
+            if index == len(st.session_state.history) - 1:
+                details = record.get("details", {})
+                product_options = {item["id"]: item for combo in details.get("options", []) for item in combo}
+                locked = set(details.get("locked_products", {}).values())
+                remaining = [item for sku, item in product_options.items() if sku not in locked]
+                if remaining:
+                    choice = st.selectbox("Prenda para mantener en el conjunto", remaining,
+                                          format_func=lambda item: f"{item['id']} · {item['name']}",
+                                          key=f"keep-product-{index}")
+                    if st.button("Mantener esta prenda", key=f"keep-{index}"):
+                        send(f"Me quedo con {choice['id']}")
+                        st.rerun()
 
 render_failed_send()
 

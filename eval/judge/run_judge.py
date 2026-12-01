@@ -66,7 +66,7 @@ def settings() -> dict:
         "judge_base_url": os.environ.get("JUDGE_BASE_URL") or None,
         "judge_model": os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
         "judge_temperature": float(os.environ.get("JUDGE_TEMPERATURE") or 0),
-        "judge_max_tokens": int(os.environ.get("JUDGE_MAX_TOKENS") or 4096),
+        "judge_max_tokens": int(os.environ["JUDGE_MAX_TOKENS"]) if os.environ.get("JUDGE_MAX_TOKENS") else None,
         "version": judge.VERSION,
     }
 

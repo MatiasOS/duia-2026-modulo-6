@@ -171,6 +171,11 @@ class ConfigurationTest(unittest.TestCase):
         self.assertIsNone(config["judge_base_url"])
         self.assertEqual(config["judge_model"], "gpt-4.1-mini")
 
+    def test_the_token_cap_is_unset_unless_configured(self):
+        self.assertIsNone(run_judge.settings()["judge_max_tokens"])
+        os.environ["JUDGE_MAX_TOKENS"] = "512"
+        self.assertEqual(run_judge.settings()["judge_max_tokens"], 512)
+
     def test_the_default_judge_is_of_another_family_than_the_agent(self):
         self.assertIsNone(run_judge.check_independence(run_judge.DEFAULT_JUDGE_MODEL, run_judge.DEFAULT_AGENT_MODEL))
         with self.assertRaises(SystemExit):

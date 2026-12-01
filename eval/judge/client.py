@@ -22,11 +22,12 @@ https://developers.openai.com/api/docs/models/gpt-4.1-mini. A model absent here 
 class JudgeClient:
     """Sends single-message prompts through an OpenAI-compatible client and counts the tokens per backend."""
 
-    def __init__(self, openai_client: Any, model: str, temperature: float, max_tokens: int) -> None:
+    def __init__(self, openai_client: Any, model: str, temperature: float, max_tokens: Optional[int] = None) -> None:
         self._client = openai_client
         self.model = model
         self._temperature = temperature
         self._max_tokens = max_tokens
+        """Sent as ``max_tokens`` only when set: OpenAI's reasoning models reject that parameter."""
         self._usage: dict[str, dict] = {}
 
     def complete(self, prompt: str, backend: str, schema: Optional[type[BaseModel]] = None) -> str:
@@ -38,9 +39,10 @@ class JudgeClient:
         request: dict[str, Any] = {
             "model": self.model,
             "temperature": self._temperature,
-            "max_tokens": self._max_tokens,
             "messages": [{"role": "user", "content": prompt}],
         }
+        if self._max_tokens is not None:
+            request["max_tokens"] = self._max_tokens
         if schema is not None:
             request["response_format"] = {
                 "type": "json_schema",

@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import time
 
+import pandas as pd
 import requests
 import streamlit as st
 
@@ -42,6 +43,15 @@ PROFILE_HELP = (
 def table(labels: list, rows: list) -> list:
     """Rows for st.dataframe from column labels (Spanish, for the reader) and value tuples."""
     return [dict(zip(labels, values)) for values in rows]
+
+
+def priced(labels: list, rows: list):
+    """Rows for st.dataframe whose «Precio» column stays numeric and reads as money.
+
+    Sorting by a header compares the numbers, so «$95.000» goes before «$280.000»; a missing price
+    is an empty cell.
+    """
+    return pd.DataFrame(table(labels, rows)).style.format({"Precio": money}, na_rep="")
 
 
 def image_url(path) -> str:
@@ -373,8 +383,8 @@ def render_turn(record: dict) -> None:
         with render_option("Opción 1 · recomendada", rec["total"], recommended, tile_width=180):
             st.caption(f"Prendas propias: {', '.join(rec['own_garments']) or 'ninguna'}")
             st.dataframe(
-                table(["ID", "Producto", "Talle", "Stock", "Precio"], [
-                    (p["id"], p["name"] or "", str(p["size"]), p["stock"], money(p["price"])) for p in recommended
+                priced(["ID", "Producto", "Talle", "Stock", "Precio"], [
+                    (p["id"], p["name"] or "", str(p["size"]), p["stock"], p["price"]) for p in recommended
                 ]),
                 hide_index=True, width="stretch",
             )
@@ -422,9 +432,9 @@ def render_turn(record: dict) -> None:
             calls = turn.get("tool_calls", [])
             if calls:
                 st.dataframe(
-                    table(["Herramienta", "SKU", "Talle", "Stock", "Precio"], [
+                    priced(["Herramienta", "SKU", "Talle", "Stock", "Precio"], [
                         (c["name"], c["arguments"].get("sku"), str(c["arguments"].get("size")),
-                         c["result"].get("stock"), money(c["result"].get("price")))
+                         c["result"].get("stock"), c["result"].get("price"))
                         for c in calls
                     ]),
                     hide_index=True, width="stretch",

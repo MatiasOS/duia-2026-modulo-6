@@ -103,6 +103,17 @@ def warnings(block) -> str:
     return "\n".join(w.value for w in block.warning)
 
 
+def editor_calls(data_editor: mock.Mock, key: str) -> list:
+    """The calls to the wrapped ``st.data_editor`` that drew the editor ``key``, oldest first."""
+    return [call for call in data_editor.call_args_list if call.kwargs.get("key") == key]
+
+
+def saved_products(api: FakeAdminApi) -> list[str]:
+    """The ids the page sent in its last catalog save."""
+    body = [body for method, path, body in api.sent if (method, path) == ("PUT", "/admin/catalog/products")][-1]
+    return [product["id"] for product in body["products"]]
+
+
 def rules_tab_drawn(at: AppTest) -> bool:
     """The Reglas tab is the last thing the page draws: it shows the page ran to the end."""
     return any(area.label.startswith("Palabras de otros eventos") for area in at.text_area)
@@ -309,6 +320,45 @@ class AdminPageTest(unittest.TestCase):
                     self.assertIn("cambios sin guardar", warnings(at.tabs[tab]))
                 for tab in (0, 2):
                     self.assertNotIn("cambios sin guardar", warnings(at.tabs[tab]))
+
+    def test_every_editable_table_sorts_by_its_header(self):
+        with mock.patch.object(st, "data_editor", wraps=st.data_editor) as editor:
+            self.open_page()
+        self.assertEqual(sorted(call.kwargs["key"] for call in editor.call_args_list),
+                         ["colors", "guides_editor", "months", "products_editor", "sizes"])
+        self.assertEqual({call.kwargs["num_rows"] for call in editor.call_args_list}, {"delete"})
+
+    def test_agregar_fila_adds_a_blank_products_row(self):
+        with mock.patch.object(st, "data_editor", wraps=st.data_editor) as editor:
+            at = self.open_page()
+            at.button(key="add-row-products_editor").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(editor_calls(editor, "products_editor")[-1].args[0]), len(PRODUCTS) + 1)
+
+    def test_agregar_fila_waits_for_unsaved_edits(self):
+        self.assertFalse(self.open_page().button(key="add-row-products_editor").disabled)
+        pending = {"edited_rows": {0: {"name": "Otro"}}, "added_rows": [], "deleted_rows": []}
+        self.assertTrue(self.open_page(pending).button(key="add-row-products_editor").disabled)
+
+    def test_a_blank_row_is_not_saved_and_the_table_resets_after_saving(self):
+        with mock.patch.object(st, "data_editor", wraps=st.data_editor) as editor:
+            at = self.open_page()
+            at.button(key="add-row-products_editor").click().run()
+            at = click(at, "Guardar catálogo y reconstruir")
+        self.assertFalse(at.exception)
+        self.assertEqual(saved_products(self.api), [p["id"] for p in PRODUCTS])
+        self.assertEqual(len(editor_calls(editor, "products_editor")[-1].args[0]), len(PRODUCTS))
+
+    def test_only_the_filled_one_of_two_added_rows_is_saved(self):
+        at = self.open_page()
+        at.button(key="add-row-products_editor").click().run()
+        at.button(key="add-row-products_editor").click().run()
+        at.session_state["products_editor"] = {
+            "edited_rows": {2: {"id": "SAC-0002", "type": "jacket", "name": "Saco gris"}},
+            "added_rows": [], "deleted_rows": []}
+        at = click(at.run(), "Guardar catálogo y reconstruir")
+        self.assertFalse(at.exception)
+        self.assertEqual(saved_products(self.api), ["SAC-0001", "CAM-0001", "SAC-0002"])
 
     def test_no_warning_without_pending_table_edits(self):
         for state in (None, {"edited_rows": {}, "added_rows": [], "deleted_rows": []}):

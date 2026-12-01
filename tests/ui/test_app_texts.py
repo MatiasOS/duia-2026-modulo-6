@@ -9,6 +9,7 @@ import unittest
 from dataclasses import asdict
 from unittest import mock
 
+import pandas as pd
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
@@ -132,3 +133,15 @@ class ChatPageTextsTest(unittest.TestCase):
         at = self.open_saved({}, recommendation=recommended(TROUSER_A))
         self.assertIn("PAN-1", shown(at))
         self.assertIn("Sin imagen", shown(at))
+
+    def test_prices_sort_as_numbers(self):
+        at = self.open_saved({"products": {"PAN-1": TROUSER_A}}, recommendation=recommended(TROUSER_A),
+                             tool_calls=[ToolCall(name="check_stock", arguments={"sku": "PAN-1", "size": 42},
+                                                  result={"stock": 3, "price": 100000}),
+                                         ToolCall(name="check_stock", arguments={"sku": "PAN-9", "size": 42},
+                                                  result={"stock": 0, "price": None})])
+        priced_tables = [frame.value for frame in at.dataframe if "Precio" in frame.value.columns]
+        self.assertEqual(len(priced_tables), 2)
+        for table in priced_tables:
+            self.assertTrue(pd.api.types.is_numeric_dtype(table["Precio"]), table["Precio"].tolist())
+        self.assertNotIn("\u2014", page_texts(at))

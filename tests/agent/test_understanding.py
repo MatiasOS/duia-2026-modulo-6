@@ -70,9 +70,26 @@ class RulesTest(unittest.TestCase):
                 self.assertIsNone(rules.read(message).wants_shirt)
 
     def test_a_negated_purchase_verb_asks_for_nothing(self):
-        for message, garment in (("No necesito comprar zapatos", "shoes"), ("No compro un pantalón", "trousers")):
+        for message, garment in (("No necesito comprar zapatos", "shoes"), ("No quiero comprar un pantalón", "trousers")):
             with self.subTest(message=message):
                 self.assertNotIn(garment, rules.read(message).wants)
+
+    def test_a_negated_request_for_another_one_asks_for_nothing(self):
+        self.assertIsNone(rules.read("No quiero otra camisa").wants_shirt)
+        self.assertIsNone(rules.read("no me muestres otras camisas").wants_shirt)
+        self.assertIsNone(rules.read("No me cambies la camisa").wants_shirt)
+        for message, garment in (("No quiero otro pantalón", "trousers"), ("No necesito otros zapatos", "shoes")):
+            with self.subTest(message=message):
+                self.assertNotIn(garment, rules.read(message).wants)
+
+    def test_a_no_that_is_not_the_verbs_still_asks(self):
+        self.assertEqual(rules.option_focus("no gracias cambiame la camisa"), "shirt")
+        self.assertEqual(rules.option_focus("no mejor cambiame el saco"), "jacket")
+        self.assertIs(rules.read("no gracias busco una camisa").wants_shirt, True)
+        for message in ("¿Tenés otra camisa?", "Cambiame la camisa por una blanca", "mostrame otras camisas",
+                        "quiero cambiar la camisa", "no cambies el saco, cambiame la camisa"):
+            with self.subTest(message=message):
+                self.assertEqual(rules.option_focus(message), "shirt")
 
     def test_money_in_words(self):
         self.assertEqual(rules.read("puedo subir hasta 140 mil").budget, 140000)
@@ -417,6 +434,11 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertEqual(second.context.own_garments, still_owned)
                 self.assertNotIn(bought, second.own_descriptions)
                 self.assertEqual(requested_types(second.context), searched)
+
+    def test_refusing_another_pair_keeps_the_trousers_theirs(self):
+        first = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
+        second = follow(first, "No quiero otro pantalón")
+        self.assertEqual(second.context.own_garments, ["trousers", "shoes"])
 
     def test_asking_for_trousers_or_shoes_the_user_had_without_a_size_buys_them(self):
         first = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)

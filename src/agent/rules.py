@@ -269,10 +269,14 @@ NAMED = (r"\b(?:mi|mis|tengo|tenes|con|para|estos\s+son|estas\s+son|los\s+tengo|
 """Right before a garment noun: the user only names it, as theirs or as the match for another one."""
 
 
+NEGATION = r"\bno\s+(?:(?:me|te|le|lo|la|los|las|se|quiero|queres|quiere|necesito|necesitas|hace\s+falta)\s+)*"
+"""A "no" and the clitics or want verbs it may stand before ("no me", "no quiero"): it negates the verb that follows."""
+
+
 def _asks_to_buy(before: str) -> bool:
     """Whether ``before`` holds a purchase verb that "no" does not negate ("no quiero cambiar" asks for nothing)."""
     for verb in re.finditer(PURCHASE, before):
-        if not re.search(r"\bno\s+(?:\w+\s+)?$", before[:verb.start()]):
+        if not re.search(rf"{NEGATION}$", before[:verb.start()]):
             return True
     return False
 
@@ -506,8 +510,9 @@ def declining_clauses(message: str) -> list[str]:
 
 
 def option_focus(message: str) -> Optional[str]:
-    """The garment the user asks another option of; "no quiero cambiar la camisa" asks for none."""
-    text = re.sub(r"\bno\s+(?:\w+\s+)?cambi\w+", " ", plain(message))
+    """The garment the user asks another option of; "no quiero otra camisa" asks for none."""
+    text = re.sub(rf"{NEGATION}(?:(?:cambi|muestr|mostr)\w*\s+(?:(?:otr[oa]s?|distint[oa]s?)\s+)?"
+                  r"|(?:otr[oa]s?|distint[oa]s?)\s+)", " ", plain(message))
     for garment, noun in GARMENT_NOUNS:
         if re.search(rf"\b(?:opciones?\s+de\s+|alternativas?\s+de\s+"
                      rf"|(?:otr[oa]s?|distint[oa]s?)\s+color(?:es)?\s+(?:de|para)\s+(?:(?:el|la|los|las)\s+)?"

@@ -110,7 +110,7 @@ class ChatPageTextsTest(unittest.TestCase):
         self.assertEqual([message.name for message in at.chat_message], ["user"])
         self.assertIn("Opciones", shown(at))
 
-    def test_a_missing_context_value_reads_sin_dato(self):
+    def test_a_missing_context_value_reads_as_no_data(self):
         at = self.open_saved({})
         self.assertIn("sin dato", at.table[0].value["Valor"].tolist())
 

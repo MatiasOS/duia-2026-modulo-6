@@ -2,8 +2,9 @@
 
 This is one of the two readers of ``understand_request`` (the other is the LLM in
 ``understanding.py``). It is precise on formats ("talle 50", "$280.000",
-"enero") and blind to paraphrase; the LLM is the opposite. The agent merges both
-and validates the result (``understanding.merge``).
+"enero") and blind to paraphrase; the LLM is the opposite.
+The agent checks each reading against the message (``understanding.validate``) and then
+combines both (``understanding.combine``).
 
 The users write in Spanish, so the patterns are Spanish. They are values, not
 names: every identifier stays in English (AGENTS.md, rule 9).
@@ -297,18 +298,48 @@ def _wishes(message: str, reading: Reading) -> None:
                     reading.wants[garment] = True
 
 
+AMOUNT = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?")
+"""A number with optional thousand separators, and an optional "mil" or "k"; ``_amount_anywhere`` filters the matches."""
+
+
+def _answer_words(text: str) -> str:
+    """The words of a short answer: punctuation and filler ("talle de", "uso", "es") removed."""
+    text = re.sub(r"[¿?¡!.,]", " ", text).strip()
+    words = re.sub(r"\b(?:talle|de|la|el|una|un|camisa|saco|uso|es|en|para|mi|seria|sería|pantalon|zapatos|"
+                   r"calzo|numero|calzado)\b", " ", text).split()
+    return " ".join(words)
+
+
+def _amount_anywhere(text: str) -> Optional[tuple[re.Match, int]]:
+    """The first amount in ``text`` (1000 or more) with its match, or None: "50 y 300 mil" -> 300000.
+
+    A number glued to a SKU code or a date (preceded by "-", "/" or a letter, or followed by "/")
+    is no amount, and a bare number counts only with 5 to 8 digits: the cheapest product costs
+    35.900, and nine digits are a phone number.
+    """
+    for found in AMOUNT.finditer(text):
+        before = text[found.start() - 1] if found.start() else ""
+        after = text[found.end():found.end() + 1]
+        if before in ("-", "/") or before.isalpha() or after == "/":
+            continue
+        if found.group(1).isdigit() and not found.group(2) and not 5 <= len(found.group(1)) <= 8:
+            continue
+        amount = parse_money(found.group(0))
+        if amount and amount >= 1000:
+            return found, amount
+    return None
+
+
 def read_answer(message: str, pending: list) -> Reading:
     """A short reply to the question the assistant just asked: "m", "50", "300 mil".
 
     Out of context these are ambiguous ("m" is a letter, "50" could be anything), so
     they are read only against ``pending``, the slots the last turn asked for. Numbers fill
-    the pending numeric sizes in order: "50", or "50 y 44" for two.
+    the pending numeric sizes in order: "50", or "50 y 44" for two. With the budget pending,
+    an amount anywhere ("50 y 300 mil") is the budget and the numbers around it are the sizes.
     """
     reading = Reading()
-    text = re.sub(r"[¿?¡!.,]", " ", plain(message)).strip()
-    words = re.sub(r"\b(?:talle|de|la|el|una|un|camisa|saco|uso|es|en|para|mi|seria|sería|pantalon|zapatos|"
-                   r"calzo|numero|calzado)\b", " ", text).split()
-    answer = " ".join(words)
+    answer = _answer_words(plain(message))
     if "shirt_size" in pending:
         letter = re.fullmatch(r"(xxl|xl|xs|s|m|l)", answer.replace("2xl", "xxl"))
         if letter:
@@ -320,13 +351,15 @@ def read_answer(message: str, pending: list) -> Reading:
     size_answer = answer
     if reading.budget is not None:
         size_answer = re.split(r"\$|\b(?:hasta|maximo|tope|presupuesto|gastar|tengo)\b", answer, maxsplit=1)[0]
+    elif "budget" in pending:
+        text = plain(message)
+        found = _amount_anywhere(text)
+        if found:
+            match, reading.budget = found
+            size_answer = _answer_words(text[:match.start()] + " " + text[match.end():])
     numbers = re.findall(r"\b(\d{2})\b", size_answer) if not re.search(r"\d{3}|mil|k\b", size_answer) else []
     for garment, number in zip(numeric, numbers):
         reading.sizes[garment] = int(number)
-    if "budget" in pending and reading.budget is None and not numbers:
-        amount = parse_money(answer)
-        if amount and amount >= 1000:
-            reading.budget = amount
     return reading
 
 

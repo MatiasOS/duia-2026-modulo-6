@@ -1,13 +1,22 @@
 """understand_request: the rules, the validation of the LLM reading and the accumulated context."""
 import re
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
-from eval.contract import RequestContext
+from pydantic import ValidationError
+
+from eval.contract import RequestContext, Turn
 from src.agent import rules
 from src.agent.ranking import requested_types
 from src.agent.understanding import (EXTRACTION_PROMPT, LLMReader, Understanding, _schema, apply, combine, understand,
                                      validate)
+from src.rag.retriever import build_query
+
+try:
+    import langgraph  # noqa: F401
+except ImportError:  # pragma: no cover
+    langgraph = None
 
 NIGHT_WEDDING = RequestContext(event="night_wedding", season="summer", sizes={"jacket": 50}, budget=280000)
 """What a first message like "casamiento de noche en enero, talle 50, hasta $280.000" leaves understood."""
@@ -30,7 +39,7 @@ class FixedReader:
         self.slots = slots
 
     def read(self, message, context, last_reply=""):
-        return rules.Reading(**self.slots)
+        return rules.Reading(**self.slots), {}
 
 
 class RulesTest(unittest.TestCase):
@@ -123,6 +132,43 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(rules.read_answer("250 mil", ["budget"]).budget, 250000)
         self.assertEqual(rules.read_answer("m", []).sizes, {})
 
+    def test_a_size_and_an_amount_answer_both_pending_questions(self):
+        """A reply to «¿qué talle de saco usás y cuánto querés gastar?» (issue #43, G11)."""
+        both = ["jacket_size", "budget"]
+        for answer, pending, sizes, budget in (
+                ("50 y 300 mil", both, {"jacket": 50}, 300000),
+                ("50 y 300k", both, {"jacket": 50}, 300000),
+                ("50 y 300.000", both, {"jacket": 50}, 300000),
+                ("50, 300 mil", both, {"jacket": 50}, 300000),
+                ("300 mil y 50", both, {"jacket": 50}, 300000),
+                ("50 y 1000000", both, {"jacket": 50}, 1000000),
+                ("50 y 44 y 300 mil", ["jacket_size", "trousers_size", "budget"],
+                 {"jacket": 50, "trousers": 44}, 300000)):
+            with self.subTest(answer=answer):
+                reading = rules.read_answer(answer, pending)
+                self.assertEqual((reading.sizes, reading.budget), (sizes, budget))
+
+    def test_skus_dates_and_long_numbers_are_not_a_budget(self):
+        """Pending questions read every message: a SKU, a year or a phone-like number is no budget (issue #43, G11)."""
+        full = ["event", "jacket_size", "budget"]
+        for message, pending, sizes in (
+                ("Dale, me quedo con el SAC-1005", ["budget"], {}),
+                ("Casamiento de noche el 12/12/2026, talle 50", full, {"jacket": 50}),
+                ("Casamiento de noche en diciembre de 2026, saco talle 50", full, {"jacket": 50}),
+                ("50 y 1155667788", ["jacket_size", "budget"], None)):
+            with self.subTest(message=message):
+                result = understand(message, RequestContext(), {}, "", False, pending=pending)
+                self.assertIsNone(result.context.budget)
+                if sizes is not None:
+                    self.assertEqual(result.context.sizes, sizes)
+
+    def test_a_size_alone_or_an_amount_alone_answers_only_its_question(self):
+        both = ["jacket_size", "budget"]
+        for answer, sizes, budget in (("50", {"jacket": 50}, None), ("300 mil", {}, 300000), ("50 mil", {}, 50000)):
+            with self.subTest(answer=answer):
+                reading = rules.read_answer(answer, both)
+                self.assertEqual((reading.sizes, reading.budget), (sizes, budget))
+
     def test_wanting_or_dropping_a_shirt(self):
         self.assertTrue(rules.read("busco saco y camisa").wants_shirt)
         self.assertFalse(rules.read("mejor sin camisa").wants_shirt)
@@ -211,6 +257,24 @@ class GarmentsTest(unittest.TestCase):
 
 
 class CombineTest(unittest.TestCase):
+    def test_own_garments_keep_the_rules_order_then_the_models_additions(self):
+        """The order reaches the retrieval query, so it cannot depend on PYTHONHASHSEED (issue #43, G10)."""
+        by_rules = rules.Reading(own_garments={"shirt": "camisa blanca", "trousers": "pantalón negro"})
+        by_llm = rules.Reading(own_garments={"shoes": "zapatos negros", "jacket": "saco gris",
+                                             "trousers": "pantalón negro de vestir"})
+        merged, _ = combine(by_rules, by_llm)
+        self.assertEqual(list(merged.own_garments), ["shirt", "trousers", "shoes", "jacket"])
+        self.assertEqual(merged.own_garments["trousers"], "pantalón negro de vestir")
+
+    def test_the_retrieval_query_lists_the_own_garments_in_a_fixed_order(self):
+        message = "Casamiento de noche. Busco un saco talle 50 para mi pantalón negro y mis zapatos Oxford negros."
+        by_llm = rules.Reading(own_garments={"trousers": "pantalón negro", "shoes": "zapatos Oxford negros"})
+        merged, _ = combine(rules.read(message), by_llm)
+        result = apply(RequestContext(), merged, {}, "", False)
+        own = [result.own_descriptions[g] for g in result.context.own_garments]
+        self.assertEqual(build_query(result.context, "", own),
+                         "saco para casamiento de noche con pantalón negro y zapatos Oxford negros")
+
     def test_rules_win_on_formats_and_the_llm_fills_the_gaps(self):
         by_rules = rules.Reading(budget=280000, sizes={"jacket": 50})
         by_llm = rules.Reading(budget=28000, sizes={"jacket": 50, "shirt": "M"}, event="night_wedding")
@@ -234,6 +298,12 @@ class AccumulationTest(unittest.TestCase):
         self.assertEqual(second.context.event, "night_wedding")
         self.assertEqual(second.context.sizes, {"jacket": 50})
         self.assertEqual(second.context.budget, 230000)
+
+    def test_a_size_and_an_amount_after_the_size_and_budget_question_fill_both(self):
+        previous = RequestContext(event="night_wedding", season="summer")
+        result = understand("50 y 300 mil", previous, {}, "", False, pending=["jacket_size", "budget"],
+                            wanted={"jacket": True})
+        self.assertEqual((result.context.sizes, result.context.budget), ({"jacket": 50}, 300000))
 
     def test_the_answer_to_day_or_night_completes_a_pending_wedding(self):
         first = understand("Tengo una boda el sábado", RequestContext(), {}, "", False)
@@ -388,7 +458,7 @@ class EventAcrossTurnsTest(unittest.TestCase):
 
         class Reader:
             def read(self, *args):
-                return rules.Reading(event="other", event_text="cóctel")
+                return rules.Reading(event="other", event_text="cóctel"), {}
 
         u = understand("La fiesta ahora es un cóctel", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
         self.assertEqual((u.context.event, rules.occasion_of(u.event_text)), ("other", "cocktail"))
@@ -435,7 +505,7 @@ class EventAcrossTurnsTest(unittest.TestCase):
     def test_the_rules_keep_the_event_when_the_llm_reads_a_generic_one(self):
         class Reader:
             def read(self, *args):
-                return rules.Reading(event="other", event_text="fiesta")
+                return rules.Reading(event="other", event_text="fiesta"), {}
 
         u = understand("La fiesta es en enero, ¿llegan a tiempo?", NIGHT_WEDDING, {}, "", False, llm_reader=Reader())
         self.assertEqual(u.context.event, "night_wedding")
@@ -498,13 +568,19 @@ def limit(wait):
                           f"Used 199412, Requested 1104. Please try again in {wait}. Need more tokens?")
 
 
+class ScriptedRaw:
+    """The raw message ChatGroq returns next to the parsed reading: its token usage."""
+
+    usage_metadata = {"input_tokens": 812, "output_tokens": 47, "total_tokens": 859}
+
+
 class ScriptedLLM:
     """Stands in for ChatGroq's structured output: each call raises the next error or fills the schema with the next dict."""
 
     def __init__(self, *script):
         self.script, self.calls = list(script), 0
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, include_raw=False):
         outer = self
 
         class Structured:
@@ -513,7 +589,14 @@ class ScriptedLLM:
                 step = outer.script.pop(0)
                 if isinstance(step, Exception):
                     raise step
-                return schema(**step)
+                if not include_raw:
+                    return None if step is None else schema(**step)
+                if step is None:
+                    return {"raw": ScriptedRaw(), "parsed": None, "parsing_error": None}
+                try:
+                    return {"raw": ScriptedRaw(), "parsed": schema(**step), "parsing_error": None}
+                except ValidationError as exc:
+                    return {"raw": ScriptedRaw(), "parsed": None, "parsing_error": exc}
 
         return Structured()
 
@@ -529,10 +612,24 @@ class LLMReaderTest(unittest.TestCase):
 
     def test_a_short_wait_is_slept_and_the_message_read_again(self):
         sleeps, llm = [], ScriptedLLM(limit("1.55s"), {"event": "night_wedding"})
-        reading = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
+        reading, _ = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
         self.assertEqual(reading.event, "night_wedding")
         self.assertEqual(len(sleeps), 1)
         self.assertAlmostEqual(sleeps[0], 2.05)
+
+    def test_a_reading_reports_the_tokens_and_the_retries_of_its_call(self):
+        sleeps, llm = [], ScriptedLLM(limit("1.55s"), {"event": "night_wedding"})
+        reading, usage = LLMReader(llm, sleep=sleeps.append).read("Casamiento de noche", RequestContext())
+        self.assertEqual(reading.event, "night_wedding")
+        self.assertEqual(usage, {"input_tokens": 812, "output_tokens": 47, "retries": 1})
+
+    def test_a_reply_the_schema_rejects_raises_its_parsing_error(self):
+        with self.assertRaises(ValidationError):
+            LLMReader(ScriptedLLM({"event": "brunch"})).read("Un brunch", RequestContext())
+
+    def test_a_reply_that_fills_nothing_raises(self):
+        with self.assertRaises(ValueError):
+            LLMReader(ScriptedLLM(None)).read("Casamiento de noche", RequestContext())
 
 
 class ExtractionSchemaTest(unittest.TestCase):
@@ -568,6 +665,43 @@ class ExtractionSchemaTest(unittest.TestCase):
         llm = ScriptedLLM({"buy": ["jacket"]})
         result = understand(message, RequestContext(), {}, "", False, llm_reader=LLMReader(llm))
         self.assertIs(result.wanted.get("jacket"), True)
+
+
+class ExtractionUsageTest(unittest.TestCase):
+    """The extraction call's tokens reach the turn's usage, next to ``llm_calls`` (issue #43, G15)."""
+
+    def test_the_extraction_tokens_reach_the_understanding(self):
+        llm = ScriptedLLM({"event": "night_wedding", "budget": 250000})
+        result = understand("Casamiento de noche, tengo 250 mil", RequestContext(), {}, "", False,
+                            llm_reader=LLMReader(llm))
+        self.assertEqual(result.llm_usage, {"input_tokens": 812, "output_tokens": 47, "retries": 0})
+
+    @unittest.skipIf(langgraph is None, "langgraph is not installed")
+    def test_a_clarify_turn_reports_the_extraction_tokens(self):
+        turn, _ = self.clarify_turn(ScriptedLLM({"budget": 250000}))
+        self.assertEqual(turn.decision, "clarify")
+        self.assertEqual(turn.usage, {"llm_calls": 1, "input_tokens": 812, "output_tokens": 47, "retries": 0})
+
+    @unittest.skipIf(langgraph is None, "langgraph is not installed")
+    def test_a_clarify_turn_whose_extraction_the_schema_rejects_counts_an_llm_error(self):
+        turn, result = self.clarify_turn(ScriptedLLM({"event": "brunch"}))
+        self.assertEqual(turn.decision, "clarify")
+        self.assertEqual(turn.usage, {"llm_calls": 1, "llm_errors": 1})
+        self.assertTrue(result["details"]["llm_error"].startswith("ValidationError"))
+
+    @staticmethod
+    def clarify_turn(llm):
+        """«Busco un saco, tengo 250 mil» on a new conversation, through the whole graph: no event, so it asks."""
+        from src.agent.graph import TurnGraph
+
+        graph = TurnGraph(SimpleNamespace(llm_reader=LLMReader(llm), stock_db=SimpleNamespace(product=lambda sku: {})))
+        conversation = {
+            "context": RequestContext(), "own_descriptions": {}, "event_text": "", "wedding_pending": False,
+            "wants_shirt": False, "excluded_colors": [], "locked_products": {}, "last_options": [],
+        }
+        message = "Busco un saco, tengo 250 mil"
+        turn = Turn(turn_id=1, user_input=message)
+        return turn, graph.run(conversation, message, turn)
 
 
 if __name__ == "__main__":

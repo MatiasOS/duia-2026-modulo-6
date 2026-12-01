@@ -257,6 +257,10 @@ class OutfitAssistant:
         """Run one turn of the graph on a copy of ``state``; return the new state and the trace.
 
         Turns run one at a time: the vector store and the embedder are shared.
+
+        The options a recommendation showed stay in ``last_options`` for «elijo la opción 2» until
+        another recommendation replaces them or an ``ask_change`` drops them, since they no longer
+        meet the new constraints; a ``clarify`` keeps them.
         """
         state = copy.deepcopy(state)
         state["turn"] += 1
@@ -285,6 +289,8 @@ class OutfitAssistant:
         state["scoped_colors"] = details.get("scoped_colors", {})
         if details.get("options"):
             state["last_options"] = details["options"]
+        elif turn.decision == "ask_change":
+            state["last_options"] = []
         for shown in result.get("details", {}).get("shown", []):
             if shown not in state["shown"]:
                 state["shown"].append(shown)

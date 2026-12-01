@@ -29,12 +29,12 @@ TWO_OUTFITS = [[{"id": "SAC-1"}, {"id": "CAM-1"}], [{"id": "SAC-2"}, {"id": "CAM
 
 
 def understand_turn(message: str, last_options: list, excluded_colors: tuple = (), locked: dict | None = None,
-                    color: str | None = None) -> dict:
+                    color: str | None = None, last_reply: str = "") -> dict:
     """Run ``understand_request`` on ``message`` after a turn that offered ``last_options``.
 
     The conversation so far: a night wedding, jacket 50 and shirt M, up to $280.000, with the
     jacket ``color`` asked, the jacket colors in ``excluded_colors`` rejected and the products in
-    ``locked`` chosen.
+    ``locked`` chosen. ``last_reply`` is the assistant's last answer.
     """
     from src.agent.graph import TurnGraph
 
@@ -44,7 +44,7 @@ def understand_turn(message: str, last_options: list, excluded_colors: tuple = (
                                   color=color),
         "own_descriptions": {}, "event_text": "", "wedding_pending": False, "wants_shirt": True,
         "excluded_colors": list(excluded_colors), "locked_products": dict(locked or {}),
-        "last_options": last_options,
+        "last_options": last_options, "last_reply": last_reply,
     }
     state = {"message": message, "conversation": conversation, "turn": Turn(turn_id=2, user_input=message),
              "usage": {}, "details": {}}
@@ -127,6 +127,13 @@ class ChoiceTest(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertEqual(understand_turn(message, options)["details"]["locked_products"], locked)
 
+    def test_a_jacket_the_last_reply_named_but_did_not_offer_is_not_chosen_by_name(self):
+        """The reply named an excluded jacket ("El más parecido…, queda afuera"); "el saco" is still the only one offered."""
+        reply = ("Te propongo SAC-1 con CAM-1 o CAM-2. El más parecido a tu pedido, SAC-2 (Saco lino verde), "
+                 "queda afuera: supera tu presupuesto.")
+        update = understand_turn("Me quedo con el saco", ONE_JACKET, last_reply=reply)
+        self.assertEqual(update["details"]["locked_products"], {"jacket": "SAC-1"})
+
 
 @unittest.skipIf(langgraph is None, "langgraph is not installed")
 class NoCandidatesTest(unittest.TestCase):
@@ -155,7 +162,7 @@ class InventedEventTest(unittest.TestCase):
 
         class Reader:
             def read(self, *args):
-                return rules.Reading(event="other", event_text="saludo")
+                return rules.Reading(event="other", event_text="saludo"), {}
 
         graph = TurnGraph(SimpleNamespace(llm_reader=Reader(), stock_db=SimpleNamespace(product=PRODUCTS.__getitem__)))
         conversation = {

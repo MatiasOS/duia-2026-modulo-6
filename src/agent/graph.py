@@ -164,6 +164,8 @@ class TurnGraph:
             usage["llm_calls"] = usage.get("llm_calls", 0) + 1
             if result.llm_error:
                 usage["llm_errors"] = usage.get("llm_errors", 0) + 1
+            for key, value in result.llm_usage.items():
+                usage[key] = usage.get(key, 0) + value
         details = {**state["details"], "understood_from": result.sources, "llm_error": result.llm_error,
                    "excluded_colors": result.excluded_colors, "optional_shirt": result.optional_shirt,
                    "option_focus": focus, "locked_products": locked, "scoped_colors": scoped_colors}
@@ -180,7 +182,11 @@ class TurnGraph:
         option number ("elijo la opción 2") or by naming the garment in a clause that chooses
         ("vamos con el saco mezcla lino negro"; ``rules.choice_clauses``). A clause that rejects,
         asks for another or asks a question chooses nothing, not even a SKU it names
-        (``rules.declining_clauses``). A jacket in a rejected color is never fixed by naming the
+        (``rules.declining_clauses``). A SKU the last reply named can be chosen by its code even when
+        it showed no options (an ``ask_change``); option numbers and garment names resolve only
+        against the options shown and the products already fixed, since a reply also names
+        products it left out.
+        A jacket in a rejected color is never fixed by naming the
         garment, and one fixed in an earlier turn is released when its color is rejected.
         """
         context = understanding.context
@@ -195,7 +201,9 @@ class TurnGraph:
             locked.pop(explicit_focus, None)
         previous = conversation.get("last_options") or conversation.get("details", {}).get("options", [])
         products = {}
-        for sku in {item["id"] for combo in previous for item in combo} | set(locked.values()):
+        offered = {item["id"] for combo in previous for item in combo} | set(locked.values())
+        listed = set(re.findall(SKU, conversation.get("last_reply", "").upper()))
+        for sku in offered | listed:
             try:
                 products[sku] = self.a.stock_db.product(sku)
             except UnknownProductError:
@@ -219,7 +227,8 @@ class TurnGraph:
                 for garment, noun in rules.GARMENT_NOUNS:
                     if garment == explicit_focus or not re.search(noun, clause):
                         continue
-                    candidates = [sku for sku in products if products[sku]["type"] == garment and sku not in rejected]
+                    candidates = [sku for sku in products
+                                  if sku in offered and products[sku]["type"] == garment and sku not in rejected]
                     named = [sku for sku in candidates if rules.plain(products[sku]["name"]) in clause]
                     if len(named) == 1:
                         choices.extend(named)

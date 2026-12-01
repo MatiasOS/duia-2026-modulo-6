@@ -85,7 +85,7 @@ Hay más entradas en la página: cambio de preferencia (color verde y $230.000),
 
 Otras formas de acceso:
 
-- **API**: en <http://localhost:8000>, `POST /sessions` crea la conversación y `POST /sessions/{id}/messages` envía cada mensaje. Con `expected_turns` (cuántos turnos tenía a la vista quien escribe), la API responde 409 sin correr el turno si la conversación ya tiene otra cantidad; sin ese campo, el mensaje se agrega al final. `GET /scenarios` devuelve las entradas preparadas.
+- **API**: en <http://localhost:8000>, `POST /sessions` crea la conversación y `POST /sessions/{id}/messages` envía cada mensaje. Con `expected_turns` (cuántos turnos tenía a la vista quien escribe), la API responde 409 sin correr el turno si la conversación ya tiene otra cantidad; sin ese campo, el mensaje se agrega al final. `GET /scenarios` devuelve las entradas preparadas. La documentación interactiva (Swagger UI) está en <http://localhost:8000/docs>; la página carga sus archivos desde un CDN, así que sin conexión a internet se ve en blanco.
 - **Terminal, sin servidor**: `python -m src.demo` corre todas las entradas preparadas, `python -m src.demo success problem` corre algunas y `python -m src.demo --chat` abre un chat interactivo.
 
 Para repetir la prueba de selección en Chrome, con la app abierta y Playwright instalado en el entorno de pruebas:

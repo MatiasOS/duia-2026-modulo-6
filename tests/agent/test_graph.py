@@ -230,5 +230,19 @@ class LexicalBackupTest(unittest.TestCase):
                          {"GUIA-05": 0.6, "GUIA-18": 0.5, "GUIA-07": 0.4, "GUIA-15": 0.2, "SAC-1": 0.3})
 
 
+@unittest.skipIf(langgraph is None, "langgraph is not installed")
+class ClarifyQuestionsTest(unittest.TestCase):
+    def test_every_question_is_for_a_slot_the_graph_asks(self):
+        """``clarify`` receives the slots of ``TurnGraph.missing_slots``: a question for another slot is never
+        shown, and a slot without a question is asked with nothing to say."""
+        from src.admin import settings as admin_settings
+        from src.agent.graph import TurnGraph
+
+        every_garment = {"jacket": True, "shirt": True, "trousers": True, "shoes": True}
+        asked = {*TurnGraph.missing_slots(RequestContext()),
+                 *TurnGraph.missing_slots(RequestContext(), wanted=every_garment)}
+        self.assertEqual(set(admin_settings.defaults()["replies"]["questions"]), asked)
+
+
 if __name__ == "__main__":
     unittest.main()

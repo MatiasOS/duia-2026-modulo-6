@@ -51,7 +51,7 @@ def priced(labels: list, rows: list):
     Sorting by a header compares the numbers, so «$95.000» goes before «$280.000»; a missing price
     is an empty cell.
     """
-    return pd.DataFrame(table(labels, rows)).style.format({"Precio": money}, na_rep="")
+    return pd.DataFrame(table(labels, rows)).style.format(money, subset=["Precio"], na_rep="")
 
 
 def image_url(path) -> str:

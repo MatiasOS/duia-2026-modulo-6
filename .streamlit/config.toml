@@ -1,0 +1,22 @@
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+codeFontSize = "0.8125rem"
+baseFontSize = 14
+headingFontSizes = ["1.5rem", "1.25rem", "1.0625rem", "0.9375rem", "0.875rem", "0.8125rem"]
+headingFontWeights = [600, 600, 600, 600, 500, 500]
+baseRadius = "6px"
+buttonRadius = "6px"
+linkUnderline = false
+paddingTop = "1.5rem"
+
+[theme.sidebar]
+headingFontSizes = ["1rem", "0.875rem", "0.75rem", "0.75rem", "0.75rem", "0.75rem"]
+headingFontWeights = 500
+paddingTop = "1rem"
+
+[theme.light]
+showWidgetBorder = true
+
+[theme.dark]
+showWidgetBorder = true

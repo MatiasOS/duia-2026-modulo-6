@@ -80,6 +80,18 @@ class RulesTest(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertIsNone(rules.read(message).wants_shirt)
 
+    def test_a_polite_verb_asks_only_for_the_garment_right_after_it(self):
+        self.assertEqual(rules.read("Me gustaría un saco").wants, {"jacket": True})
+        for message, wants in (
+                ("Quisiera un saco talle 50 para un casamiento, tengo pantalón negro y zapatos marrones",
+                 {"jacket": True}),
+                ("Me gustaría un saco para un casamiento, tengo pantalón negro y zapatos marrones", {"jacket": True}),
+                ("Dame una mano, tengo pantalón negro y zapatos marrones", {})):
+            with self.subTest(message=message):
+                reading = rules.read(message)
+                self.assertEqual(reading.wants, wants)
+                self.assertEqual(reading.own_garments, {"trousers": "pantalón negro", "shoes": "zapatos marrones"})
+
     def test_a_negated_purchase_verb_asks_for_nothing(self):
         for message, garment in (("No necesito comprar zapatos", "shoes"), ("No quiero comprar un pantalón", "trousers")):
             with self.subTest(message=message):
@@ -300,6 +312,20 @@ class GarmentsTest(unittest.TestCase):
                 self.assertEqual(reading.own_garments, {})
                 self.assertIs(reading.wants_shirt, True)
 
+    def test_trousers_and_shoes_listed_without_a_request_are_the_users(self):
+        for message, own in (
+                ("Tengo un pantalón negro, unos zapatos marrones y busco saco 50",
+                 {"trousers": "pantalón negro", "shoes": "zapatos marrones"}),
+                ("Para el casamiento ya tengo: un pantalón negro, unos zapatos negros",
+                 {"trousers": "pantalón negro", "shoes": "zapatos negros"}),
+                ("Unos zapatos negros tengo", {"shoes": "zapatos negros"}),
+                ("Un pantalón negro", {"trousers": "pantalón negro"})):
+            with self.subTest(message=message):
+                reading = rules.read(message)
+                self.assertEqual(reading.own_garments, own)
+                self.assertNotIn("trousers", reading.wants)
+                self.assertNotIn("shoes", reading.wants)
+
     def test_a_copula_does_not_end_the_description_of_an_owned_garment(self):
         for message, own in (("Saco 50, mi pantalón es gris", {"trousers": "pantalón gris"}),
                              ("La camisa que tengo es celeste", {"shirt": "camisa celeste"}),
@@ -507,6 +533,25 @@ class OwnedOrBoughtTest(unittest.TestCase):
         second = follow(first, "No quiero otro pantalón")
         self.assertEqual(second.context.own_garments, ["trousers", "shoes"])
 
+    @unittest.skipIf(langgraph is None, "langgraph is not installed")
+    def test_trousers_and_shoes_the_user_has_beside_a_jacket_request_stay_theirs(self):
+        from src.agent.graph import TurnGraph
+
+        for message in (
+                "Casamiento de noche en enero. Tengo un pantalón negro, unos zapatos marrones y busco saco 50, "
+                "hasta 300 mil",
+                "Casamiento de noche en enero. Me gustaría un saco talle 50, tengo pantalón negro y zapatos marrones, "
+                "hasta 300 mil",
+                "Casamiento de noche en enero. Quisiera un saco talle 50, tengo pantalón negro y zapatos marrones, "
+                "hasta 300 mil",
+                "Casamiento de noche en enero. Saco talle 50, hasta 300 mil. Mostrame opciones, tengo pantalón gris "
+                "y zapatos negros"):
+            with self.subTest(message=message):
+                result = understand(message, RequestContext(), {}, "", False)
+                self.assertEqual(result.context.own_garments, ["trousers", "shoes"])
+                self.assertEqual(requested_types(result.context), ["jacket"])
+                self.assertEqual(TurnGraph.missing_slots(result.context, result.wants_shirt, result.wanted), [])
+
     def test_refusing_shoes_like_the_users_keeps_them_theirs(self):
         first = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
         second = follow(first, "No quiero zapatos marrones")
@@ -563,10 +608,19 @@ class OwnedOrBoughtTest(unittest.TestCase):
                                  (ASKS_FOR_A_SHIRT, "No quiero camisa blanca, gracias"),
                                  (ASKS_FOR_SHOES, "No quiero zapatos marrones"),
                                  (ASKS_FOR_A_SHIRT, "No necesito la camisa, ya tengo otra"),
-                                 (ASKS_FOR_A_SHIRT, "No quiero la camisa, mostrame otro saco")):
+                                 (ASKS_FOR_A_SHIRT, "No quiero la camisa, mostrame otro saco"),
+                                 (ASKS_FOR_A_SHIRT, "Mejor sin camisa, mostrame otra opción"),
+                                 (ASKS_FOR_A_SHIRT, "Sin camisa, mostrame otras opciones"),
+                                 (ASKS_FOR_A_SHIRT, "No quiero camisa, dame otra combinación"),
+                                 (ASKS_FOR_A_SHIRT, "Mejor sin camisa, otra alternativa"),
+                                 (ASKS_FOR_A_SHIRT, "Sin camisa. ¿Tenés el saco en otro color?"),
+                                 (ASKS_FOR_SHOES, "Sin zapatos, mostrame otro modelo"),
+                                 (ASKS_FOR_SHOES, "Sin zapatos, mostrame otra opción")):
             with self.subTest(message=message):
                 first = understand(opening, RequestContext(), {}, "", False)
                 self.assertEqual(requested_types(follow(first, message).context), ["jacket"])
+        first = understand(ASKS_FOR_A_SHIRT, RequestContext(), {}, "", False)
+        self.assertIs(follow(first, "No quiero el saco, mostrame otra opción").wanted["jacket"], False)
 
     def test_asking_for_a_sized_shirt_the_user_had_searches_it(self):
         for message in ("Mejor sumame una camisa M", "talle M"):
@@ -856,7 +910,7 @@ class ExtractionSchemaTest(unittest.TestCase):
 
     def test_a_jacket_the_model_reads_as_a_purchase_is_wanted(self):
         """The rules miss a purchase without a purchase verb; the model's reading fills it."""
-        message = "Para la boda pienso estrenar un saco"
+        message = "Para la boda me gustaría estrenar un saco"
         self.assertFalse(understand(message, RequestContext(), {}, "", False).wanted.get("jacket"))
         llm = ScriptedLLM({"buy": ["jacket"]})
         result = understand(message, RequestContext(), {}, "", False, llm_reader=LLMReader(llm))

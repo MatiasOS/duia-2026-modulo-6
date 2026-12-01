@@ -212,9 +212,15 @@ GARMENT_NOUNS = (
 )
 """Garment nouns, to tell which garment a numeric size belongs to ("pantalón talle 44")."""
 PURCHASE = (
-    r"\b(?:busco|buscando|necesito|quiero|quisiera|me\s+gustaria|comprar|sumar|suma(?:me|le)?|agregar|agrega(?:me|le)?"
-    r"|mostrame|dame|tambien|ademas|me\s+faltan?|elijo|prefiero|vamos\s+con|me\s+quedo\s+con)\b"
+    r"\b(?:busco|buscando|necesito|quiero|comprar|sumar|suma(?:me|le)?|agregar|agrega(?:me|le)?|tambien|ademas"
+    r"|me\s+faltan?|elijo|prefiero|vamos\s+con|me\s+quedo\s+con)\b"
 )
+POLITE_REQUEST = r"\b(?:mostrame|dame|quisiera|me\s+gustaria)\s+(?:(?:el|la|los|las|un|una|unos|unas|otr[oa]s?)\s+)?$"
+"""Right before a garment noun: a polite request for it ("mostrame una camisa", "me gustaría un saco").
+
+These verbs ask only for the garment right after them: in "me gustaría un saco, tengo zapatos marrones"
+the shoes are the user's.
+"""
 
 
 def _garment_before(clause: str, position: int):
@@ -276,14 +282,23 @@ DROP = r"\b(?:sin|no\s+(?:quiero|necesito|hace\s+falta))\s+"
 DROPPED = rf"{DROP}(?:{ARTICLE})?$"
 """Right before a garment noun: the user does without it ("sin camisa", "no quiero el pantalón")."""
 REJECTED_ONE = rf"{DROP}(?:el|la|los|las)\s+$"
-"""Right before a garment noun and a color: the user rejects the one shown ("no quiero la camisa celeste")."""
+"""Right before a garment noun: a drop with a definite article, which may reject only the one shown.
+
+It does when a color follows the noun ("no quiero la camisa celeste") or the clause asks for
+another one ("no quiero la camisa, mostrame otra").
+"""
 NAMED = (r"\b(?:mi|mis|tengo|tenes|con|para|estos\s+son|estas\s+son|los\s+tengo|ya\s+tengo)\s+"
          rf"(?:{ARTICLE})?$")
 """Right before a garment noun: the user only names it, as theirs or as the match for another one."""
 STOCK_QUESTION = r"\b(?:tenes|tienen|hay)\s+(?:(?:un|una|unos|unas|algun|alguna|algunos|algunas)\s+)?$"
 """Right before a garment noun in a question: the user asks the store for it ("¿tenés camisas?", "¿hay alguna camisa?")."""
-LIST_ITEM = r"(?:^[\s¿¡]*|,\s*|\b(?:y|por ahora|por el momento)\s+)"
-"""What opens an item of a list of garments: the clause start, a comma, "y", "por ahora", "por el momento"."""
+ADDED = r"\b(?:y|por ahora|por el momento)\s+"
+"""Words that add a garment to the request: "y", "por ahora", "por el momento"."""
+LIST_ITEM = rf"(?:^[\s¿¡]*|,\s*|{ADDED})"
+"""What opens an item of a list of the garments the store sells: the clause start, a comma or an ``ADDED`` word.
+
+Trousers and shoes in a list are usually the user's ("tengo un pantalón negro, unos zapatos marrones").
+"""
 
 
 NEGATION = r"\bno\s+(?:(?:me|te|le|lo|la|los|las|se|quiero|queres|quiere|necesito|necesitas|hace\s+falta)\s+)*"
@@ -291,22 +306,24 @@ NEGATION = r"\bno\s+(?:(?:me|te|le|lo|la|los|las|se|quiero|queres|quiere|necesit
 
 
 def _asks_to_buy(before: str) -> bool:
-    """Whether ``before`` holds a purchase verb that "no" does not negate ("no quiero cambiar" asks for nothing)."""
-    for verb in re.finditer(PURCHASE, before):
+    """Whether ``before`` holds a purchase verb, or ends in a ``POLITE_REQUEST``, that "no" does not negate.
+
+    "No quiero cambiar" and "no me gustaría una" ask for nothing.
+    """
+    for verb in (*re.finditer(PURCHASE, before), *re.finditer(POLITE_REQUEST, before)):
         if not re.search(rf"{NEGATION}$", before[:verb.start()]):
             return True
     return False
 
 
-def _asks_for_another(after: str, garment: str) -> bool:
-    """Whether ``after``, the text that follows a dropped garment, asks for another one of it ("mostrame otra").
+def _asks_for_another(rest: str) -> bool:
+    """Whether ``rest``, the clause after a dropped garment, asks for another one: a stand-alone "otra" ("mostrame otra").
 
-    "Otro" before another garment's noun ("mostrame otro saco"), negated ("no quiero otra") or owned
+    "Otra" before a word ("otra opción", "otro saco", "otra vez"), negated ("no quiero otra") or owned
     ("ya tengo otra") does not.
     """
-    others = "|".join(noun for name, noun in GARMENT_NOUNS if name != garment)
-    for found in re.finditer(rf"\botr[oa]s?\b(?!\s+(?:{others}))", after):
-        if not re.search(rf"(?:{NEGATION}|\btengo\s+)$", after[:found.start()]):
+    for found in re.finditer(r"\botr[oa]s?(?=\s*(?:[^\w\s]|$))", rest):
+        if not re.search(rf"(?:{NEGATION}|\btengo\s+)$", rest[:found.start()]):
             return True
     return False
 
@@ -315,29 +332,29 @@ def _wish(text: str, garment: str) -> Optional[bool]:
     """What the plain ``text`` says about a garment: True asked for, False dropped, None only named or absent.
 
     Each time the noun appears, the words before it in its clause decide. A purchase verb that is
-    not negated, an item of a list (the clause start, a comma, "y", "por ahora", "por el momento")
-    with an indefinite article, or the noun opening the clause ask for it; a list item without the
-    article does so only for the garments the store sells ("saco 50, camisa", "saco 50 y camisa"),
-    and so does a stock question ("¿tenés camisas?"). "mi", "tengo", "con", "para" and the like
-    right before it only name it. "sin" or "no quiero" right before it drop it. The drop rejects
-    only the one shown, and still asks for the garment, when a definite article and a color frame
-    the noun ("no quiero la camisa celeste") or the message asks for another one ("no quiero la
-    camisa, mostrame otra"). A bare noun and a color ("sin camisa blanca") drop it unless the text
-    asks for the garment elsewhere; any other drop wins.
+    not negated, a ``POLITE_REQUEST`` right before it, "y" / "por ahora" / "por el momento" with an
+    indefinite article, or the noun opening the clause ask for it. For the garments the store sells
+    a list item asks too, with or without the article: the clause start, a comma, or "y" ("una
+    camisa también", "saco 50, camisa", "saco 50 y camisa"), and so does a stock question ("¿tenés
+    camisas?"). "mi", "tengo", "con", "para" and the like right before it only name it. "sin" or "no
+    quiero" right before it drop it. A drop with a definite article rejects only the one shown, and
+    still asks for the garment, when a color follows the noun ("no quiero la camisa celeste") or the
+    clause asks for another one ("no quiero la camisa, mostrame otra"). A bare noun and a color ("sin
+    camisa blanca") drop it unless the text asks for the garment elsewhere; any other drop wins.
     """
     noun = dict(GARMENT_NOUNS)[garment]
     colors = "|".join(re.escape(word) for word in sorted(COLOR_WORDS, key=len, reverse=True))
     sold = garment in OWNED_SOLD_GARMENT_PATTERNS
-    article = r"(?:(?:un|unos|una)\s+)" + ("?" if sold else "")
+    item = rf"{LIST_ITEM}(?:(?:un|unos|una)\s+)?$" if sold else rf"{ADDED}(?:un|unos|una)\s+$"
     wish, dropped = None, False
     for clause in re.finditer(r"[^.;!?\n]+", text):
         question = "¿" in clause[0] or text.startswith("?", clause.end())
         for found in re.finditer(noun, clause[0]):
             before = clause[0][:found.start()]
-            after = text[clause.start() + found.end():]
+            rest = clause[0][found.end():]
             if re.search(DROPPED, before):
-                colored = re.match(rf"\s+(?:{colors})", after)
-                if (colored and re.search(REJECTED_ONE, before)) or _asks_for_another(after, garment):
+                colored = re.match(rf"\s+(?:{colors})", rest)
+                if re.search(REJECTED_ONE, before) and (colored or _asks_for_another(rest)):
                     wish = True
                 elif colored:
                     dropped = True
@@ -347,7 +364,7 @@ def _wish(text: str, garment: str) -> Optional[bool]:
                 wish = True
             elif re.search(NAMED, before):
                 continue
-            elif _asks_to_buy(before) or not before.strip() or re.search(rf"{LIST_ITEM}{article}$", before):
+            elif _asks_to_buy(before) or not before.strip() or re.search(item, before):
                 wish = True
     return False if dropped and not wish else wish
 

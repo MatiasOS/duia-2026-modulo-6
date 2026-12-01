@@ -332,6 +332,33 @@ def render_context(context: dict) -> None:
     st.table(table(["Dato", "Valor"], rows))
 
 
+def render_option(title: str, total: int, items: list[dict], tile_width: int):
+    """One outfit option as a bordered card: its title and total, then one tile per garment.
+
+    Each item has ``id``, ``size`` and ``price``, and may have a ``name`` and an ``image``. The
+    tiles keep ``tile_width`` and sit side by side from the left, wrapping on a narrow screen; a
+    garment without an image keeps its tile, with «Sin imagen» in place of the picture. The card
+    is returned so the caller can add rows to it.
+    """
+    card = st.container(border=True)
+    with card:
+        with st.container(horizontal=True, horizontal_alignment="distribute"):
+            st.markdown(f"**{title}**", width="content")
+            st.markdown(f"**{money(total)}**", width="content")
+        with st.container(horizontal=True, gap="small"):
+            for item in items:
+                with st.container(width=tile_width):
+                    if item.get("image"):
+                        st.image(image_url(item["image"]), width="stretch", alt=item.get("name") or item["id"])
+                    else:
+                        with st.container(border=True, height=tile_width * 4 // 3,
+                                          horizontal_alignment="center", vertical_alignment="center"):
+                            st.caption("Sin imagen", width="content")
+                    st.markdown(item.get("name") or item["id"])
+                    st.caption(f"{item['id']} · talle {item['size']}  \n{money(item['price'])}")
+    return card
+
+
 def render_turn(record: dict) -> None:
     turn, details = record["turn"], record["details"]
     label, color = DECISION_LABEL.get(turn["decision"], (turn["decision"], "gray"))
@@ -341,35 +368,21 @@ def render_turn(record: dict) -> None:
     rec = turn.get("recommendation")
     if rec and rec["products"]:
         names = details.get("products", {})
-        pictures = [(names.get(p["id"], {}).get("image"), p) for p in rec["products"]]
-        pictures = [(image, p) for image, p in pictures if image]
-        if pictures:
-            columns = st.columns(min(len(pictures), 4))
-            for column, (image, p) in zip(columns, pictures):
-                with column:
-                    st.image(image_url(image), width=220,
-                             caption=f"{p['id']} · {names[p['id']].get('name', '')} · {money(p['price'])}")
+        recommended = [{**p, "name": names.get(p["id"], {}).get("name"), "image": names.get(p["id"], {}).get("image")}
+                       for p in rec["products"]]
+        with render_option("Opción 1 · recomendada", rec["total"], recommended, tile_width=180):
+            st.caption(f"Prendas propias: {', '.join(rec['own_garments']) or 'ninguna'}")
+            st.dataframe(
+                table(["ID", "Producto", "Talle", "Stock", "Precio"], [
+                    (p["id"], p["name"] or "", str(p["size"]), p["stock"], money(p["price"])) for p in recommended
+                ]),
+                hide_index=True, width="stretch",
+            )
         others = details.get("options", [])[1:]
         if others:
             st.markdown("**Otras opciones**")
             for number, combo in enumerate(others, start=2):
-                columns = st.columns(max(len(combo), 1) + 1)
-                with columns[0]:
-                    st.markdown(f"Opción {number}<br>**{money(sum(p['price'] for p in combo))}**",
-                                unsafe_allow_html=True)
-                for column, p in zip(columns[1:], combo):
-                    with column:
-                        if p.get("image"):
-                            st.image(image_url(p["image"]), width=140)
-                        st.caption(f"{p['id']} · {p['name']} · talle {p['size']} · {money(p['price'])}")
-        st.dataframe(
-            table(["ID", "Producto", "Talle", "Stock", "Precio"], [
-                (p["id"], names.get(p["id"], {}).get("name", ""), str(p["size"]), p["stock"], money(p["price"]))
-                for p in rec["products"]
-            ]),
-            hide_index=True, width="stretch",
-        )
-        st.caption(f"Total {money(rec['total'])} · prendas propias incluidas: {', '.join(rec['own_garments']) or 'ninguna'}")
+                render_option(f"Opción {number}", sum(p["price"] for p in combo), combo, tile_width=120)
     elif rec and rec.get("blocked_by"):
         st.warning(f"Restricción que bloquea: **{rec['blocked_by']}**")
 

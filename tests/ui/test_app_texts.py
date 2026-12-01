@@ -12,12 +12,21 @@ from unittest import mock
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from eval.contract import Candidate, Context, Rankings, Recommendation, ToolCall, Turn
+from eval.contract import Candidate, Context, Product, Rankings, Recommendation, ToolCall, Turn
 from tests.ui.test_app_api_errors import PAGE, FakeApi, shown
 
 TROUSERS = Rankings(semantic=["PAN-1", "PAN-2"], context=["PAN-2", "PAN-1"], hybrid=["PAN-1", "PAN-2"])
 ICON = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]")
 """Emoji and pictographic symbols, ✔ and ✘ among them."""
+
+TROUSER_A = {"id": "PAN-1", "name": "Pantalón gris carbón", "size": 42, "price": 100000, "image": "https://x/a.jpg"}
+TROUSER_B = {"id": "PAN-2", "name": "Pantalón gris medio", "size": 42, "price": 104000, "image": ""}
+
+
+def recommended(*items: dict) -> Recommendation:
+    """The recommendation of ``items``, three units in stock each, with no garments of the user's."""
+    return Recommendation(products=[Product(id=i["id"], size=i["size"], stock=3, price=i["price"]) for i in items],
+                          own_garments=[], total=sum(i["price"] for i in items))
 
 
 def page_texts(at: AppTest) -> str:
@@ -103,3 +112,23 @@ class ChatPageTextsTest(unittest.TestCase):
     def test_a_missing_context_value_reads_sin_dato(self):
         at = self.open_saved({})
         self.assertIn("sin dato", at.table[0].value["Valor"].tolist())
+
+    def test_each_option_is_a_card_with_its_title_and_total(self):
+        at = self.open_saved({"products": {"PAN-1": TROUSER_A}, "options": [[TROUSER_A], [TROUSER_B]]},
+                             recommendation=recommended(TROUSER_A))
+        text = shown(at)
+        for expected in ("Opción 1 · recomendada", "$100.000", "Otras opciones", "Opción 2", "$104.000",
+                         "Prendas propias: ninguna"):
+            self.assertIn(expected, text)
+        self.assertNotIn("<br>", text)
+
+    def test_a_garment_without_image_keeps_its_tile(self):
+        at = self.open_saved({"products": {"PAN-1": TROUSER_A}, "options": [[TROUSER_A], [TROUSER_B]]},
+                             recommendation=recommended(TROUSER_A))
+        self.assertIn("Pantalón gris medio", shown(at))
+        self.assertIn("Sin imagen", shown(at))
+
+    def test_a_product_missing_from_the_details_still_shows_its_id(self):
+        at = self.open_saved({}, recommendation=recommended(TROUSER_A))
+        self.assertIn("PAN-1", shown(at))
+        self.assertIn("Sin imagen", shown(at))

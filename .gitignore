@@ -227,6 +227,9 @@ eval/results/*
 !eval/results/delivery/
 !eval/results/delivery-llm/
 !eval/results/v2-offline/
+!eval/results/final-offline/
+!eval/results/final-groq/
+!eval/results/judge/
 
 # Generated storage (SQLite stock base and Chroma index)
 storage/

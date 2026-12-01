@@ -580,7 +580,7 @@ with st.container(key="chat-history"):
     for index, record in enumerate(st.session_state.history):
         with st.chat_message("user"):
             st.markdown(record["turn"]["user_input"])
-        with st.container():
+        with st.container(key=f"assistant-turn-{index}"):
             render_turn(record)
             if index == len(st.session_state.history) - 1:
                 details = record.get("details", {})

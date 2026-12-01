@@ -37,13 +37,16 @@ def health():
     return json.load(urllib.request.urlopen(API + "/health"))
 
 
-def messages(page):
-    return page.locator('[data-testid="stChatMessage"]')
+REPLY = '[class*="st-key-assistant-turn-"]'
+"""An assistant turn: a keyed container in the chat history, not a chat message (it has no avatar)."""
 
 
-def wait_messages(page, n, timeout=180_000):
-    page.wait_for_function(
-        f"document.querySelectorAll('[data-testid=\"stChatMessage\"]').length >= {n}", timeout=timeout)
+def replies(page):
+    return page.locator(REPLY)
+
+
+def wait_turns(page, n, timeout=180_000):
+    page.wait_for_function(f"document.querySelectorAll('{REPLY}').length >= {n}", timeout=timeout)
     idle(page)
 
 
@@ -57,15 +60,15 @@ def idle(page, timeout=180_000):
     page.wait_for_timeout(800)
 
 
-def send(page, text, expect_count):
+def send(page, text, expect_turns):
     box = page.locator('[data-testid="stChatInputTextArea"]')
     box.fill(text)
     box.press("Enter")
-    wait_messages(page, expect_count)
+    wait_turns(page, expect_turns)
 
 
 def last_reply(page):
-    return messages(page).last.inner_text()
+    return replies(page).last.inner_text()
 
 
 def shot(page, name):
@@ -83,36 +86,36 @@ with sync_playwright() as p:
     check("chat carga con título y bienvenida", page.get_by_text("Contame para qué evento es").count() > 0)
 
     page.get_by_role("button", name="Caso exitoso: casamiento de noche en verano").click()
-    wait_messages(page, 6)
+    wait_turns(page, 3)
     shot(page, "02-chat-caso-exitoso")
     reply = last_reply(page)
     check("caso exitoso recomienda SAC-0388 + CAM-1102", "SAC-0388" in reply and "CAM-1102" in reply, reply[:120])
     check("separa prendas propias", "Lo que ya tenés" in reply)
 
-    send(page, "Mostrame otra opción", 8)
+    send(page, "Mostrame otra opción", 4)
     reply = last_reply(page)
     check("otra opción cambia el saco", "Te muestro otra opción" in reply and "SAC-0451" in reply, reply[:120])
     shot(page, "03-chat-otra-opcion")
 
     page.get_by_role("button", name="Nueva conversación").click()
     idle(page)
-    send(page, "Casamiento de noche en enero, saco talle 50 y camisa, hasta $300.000", 2)
+    send(page, "Casamiento de noche en enero, saco talle 50 y camisa, hasta $300.000", 1)
     reply = last_reply(page)
     check("pide talle de camisa", "talle de camisa" in reply, reply[:120])
-    send(page, "m", 4)
+    send(page, "m", 2)
     reply = last_reply(page)
     check("entiende 'm' como talle de camisa", "talle M" in reply and "Recomendación" in reply, reply[:120])
     shot(page, "04-chat-talle-m")
 
-    send(page, "y si es talle 54?", 6)
+    send(page, "y si es talle 54?", 3)
     reply = last_reply(page)
     check("talle sin stock ofrece talles disponibles", "sí hay" in reply, reply[:160])
     shot(page, "05-chat-talle-sin-stock")
 
     sidebar = page.locator('[data-testid="stSidebar"]')
     sidebar.get_by_role("button", name="Tengo un casamiento a la noche en enero").first.click()
-    wait_messages(page, 8)
-    check("retoma conversación anterior con un clic", messages(page).count() == 8, f"{messages(page).count()} mensajes")
+    wait_turns(page, 4)
+    check("retoma conversación anterior con un clic", replies(page).count() == 4, f"{replies(page).count()} turnos")
     shot(page, "06-chat-retomar")
 
     page.goto(UI + "/admin")
@@ -178,14 +181,14 @@ with sync_playwright() as p:
     idle(page)
     page.get_by_role("button", name="Nueva conversación").click()
     idle(page)
-    send(page, "Casamiento de noche en enero, saco talle 50 azul, hasta $250.000", 2)
-    imgs = page.locator('[data-testid="stChatMessage"] img[src*="/images/SAC-0388"]')
+    send(page, "Casamiento de noche en enero, saco talle 50 azul, hasta $250.000", 1)
+    imgs = page.locator(f'{REPLY} img[src*="/images/SAC-0388"]')
     loaded = imgs.count() and page.evaluate(
-        "Array.from(document.querySelectorAll('[data-testid=\"stChatMessage\"] img')).some(i => i.src.includes('/images/SAC-0388') && i.naturalWidth > 0)")
+        f"Array.from(document.querySelectorAll('{REPLY} img')).some(i => i.src.includes('/images/SAC-0388') && i.naturalWidth > 0)")
     check("el chat muestra la imagen del producto recomendado", loaded, last_reply(page)[:100])
     shot(page, "11-chat-con-imagen")
 
-    send(page, "mejor en terracota", 4)
+    send(page, "mejor en terracota", 2)
     reply = last_reply(page)
     check("recomienda el producto importado (color nuevo)", "SAC-0999" in reply, reply[:120])
     shot(page, "12-chat-producto-importado")

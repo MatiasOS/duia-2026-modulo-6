@@ -480,6 +480,20 @@ class OwnedOrBoughtTest(unittest.TestCase):
                 self.assertEqual(second.own_descriptions, {"shirt": "camisa blanca"})
                 self.assertEqual(requested_types(second.context), ["jacket"])
 
+    def test_rejecting_one_of_a_garment_not_asked_for_or_owned_changes_nothing(self):
+        asks_for_a_jacket = understand("Casamiento de noche en enero, saco talle 50, hasta $300.000",
+                                       RequestContext(), {}, "", False)
+        owns_trousers_and_shoes = understand(OWNS_TROUSERS_AND_SHOES, RequestContext(), {}, "", False)
+        for previous, message in ((asks_for_a_jacket, "No quiero la camisa blanca"),
+                                  (asks_for_a_jacket, "No quiero los zapatos marrones"),
+                                  (owns_trousers_and_shoes, "No quiero los zapatos marrones")):
+            with self.subTest(message=message, owned=previous.context.own_garments):
+                second = follow(previous, message)
+                self.assertEqual(second.context.own_garments, previous.context.own_garments)
+                self.assertNotEqual(second.wants_shirt, True)
+                self.assertNotEqual(second.wanted.get("shoes"), True)
+                self.assertEqual(requested_types(second.context), ["jacket"])
+
     def test_asking_for_a_shirt_the_user_had_without_a_size_buys_it(self):
         for message in ("Mejor sumame una camisa", "Agregame una camisa", "Quiero también una camisa"):
             with self.subTest(message=message):

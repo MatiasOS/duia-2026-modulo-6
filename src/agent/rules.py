@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Optional
 
 COLOR_WORDS = dict([
@@ -132,6 +133,11 @@ class Reading:
     """True: the user wants to buy a shirt; False: "sin camisa"."""
     wants: dict = field(default_factory=dict)
     """Trousers/shoes -> True (to buy) / False ("sin zapatos")."""
+    rejected_one: list = field(default_factory=list)
+    """Garments of which the user rejects only the one shown ("no quiero la camisa celeste").
+
+    Such a garment is neither asked for nor dropped, and the words describe the store's product, not one the user has.
+    """
     light_colors: bool = False
     """"algo claro": drop a dark color asked before."""
 
@@ -328,8 +334,16 @@ def _asks_for_another(rest: str) -> bool:
     return False
 
 
-def _wish(text: str, garment: str) -> Optional[bool]:
-    """What the plain ``text`` says about a garment: True asked for, False dropped, None only named or absent.
+class Wish(Enum):
+    """What a message says about one garment, besides naming it."""
+
+    REQUEST = "request"
+    DROP = "drop"
+    REJECT_ONE = "reject_one"
+
+
+def _wish(text: str, garment: str) -> Optional[Wish]:
+    """What the plain ``text`` says about a garment: asked for, dropped, one rejected, or None (only named or absent).
 
     Each time the noun appears, the words before it in its clause decide. A purchase verb that is
     not negated, a ``POLITE_REQUEST`` right before it, "y" / "por ahora" / "por el momento" with an
@@ -337,16 +351,18 @@ def _wish(text: str, garment: str) -> Optional[bool]:
     a list item asks too, with or without the article: the clause start, a comma, or "y" ("una
     camisa también", "saco 50, camisa", "saco 50 y camisa"), and so does a stock question ("¿tenés
     camisas?"). "mi", "tengo", "con", "para" and the like right before it only name it. "sin" or "no
-    quiero" right before it drop it. A drop with a definite article rejects only the one shown, and
-    still asks for the garment, when a color follows the noun ("no quiero la camisa celeste") or the
-    clause asks for another one ("no quiero la camisa, mostrame otra"). A bare noun and a color ("sin
-    camisa blanca") drop it unless the text asks for the garment elsewhere; any other drop wins.
+    quiero" right before it drop it. A drop with a definite article rejects only the one shown
+    (``Wish.REJECT_ONE``) when a color follows the noun ("no quiero la camisa celeste") or the clause
+    asks for another one ("no quiero la camisa, mostrame otra"): that asks for nothing and drops
+    nothing, so a garment wanted before is still searched, and one not asked for, or the user's own,
+    stays as it was. A bare noun and a color ("sin camisa blanca") drop it unless the text asks for
+    the garment elsewhere or rejects one; any other drop wins.
     """
     noun = dict(GARMENT_NOUNS)[garment]
     colors = "|".join(re.escape(word) for word in sorted(COLOR_WORDS, key=len, reverse=True))
     sold = garment in OWNED_SOLD_GARMENT_PATTERNS
     item = rf"{LIST_ITEM}(?:(?:un|unos|una)\s+)?$" if sold else rf"{ADDED}(?:un|unos|una)\s+$"
-    wish, dropped = None, False
+    requested, rejected, dropped = False, False, False
     for clause in re.finditer(r"[^.;!?\n]+", text):
         question = "¿" in clause[0] or text.startswith("?", clause.end())
         for found in re.finditer(noun, clause[0]):
@@ -355,18 +371,26 @@ def _wish(text: str, garment: str) -> Optional[bool]:
             if re.search(DROPPED, before):
                 colored = re.match(rf"\s+(?:{colors})", rest)
                 if re.search(REJECTED_ONE, before) and (colored or _asks_for_another(rest)):
-                    wish = True
+                    rejected = True
                 elif colored:
                     dropped = True
                 else:
-                    return False
+                    return Wish.DROP
             elif sold and question and re.search(STOCK_QUESTION, before):
-                wish = True
+                requested = True
             elif re.search(NAMED, before):
                 continue
             elif _asks_to_buy(before) or not before.strip() or re.search(item, before):
-                wish = True
-    return False if dropped and not wish else wish
+                requested = True
+    if requested:
+        return Wish.REQUEST
+    if rejected:
+        return Wish.REJECT_ONE
+    return Wish.DROP if dropped else None
+
+
+WISH_VALUE = {Wish.REQUEST: True, Wish.DROP: False}
+"""The ``Reading.wants`` / ``Reading.wants_shirt`` value of a wish; a rejected one sets neither."""
 
 
 def _shirt_wish(message: str, reading: Reading) -> None:
@@ -377,9 +401,12 @@ def _shirt_wish(message: str, reading: Reading) -> None:
         reading.wants_shirt = False
         return
     wish = _wish(text, "shirt")
-    if wish is None and reading.optional_shirt:
-        wish = True
-    reading.wants_shirt = wish
+    if wish is Wish.REJECT_ONE:
+        reading.rejected_one.append("shirt")
+    wants = WISH_VALUE.get(wish)
+    if wants is None and reading.optional_shirt:
+        wants = True
+    reading.wants_shirt = wants
 
 
 def _wishes(message: str, reading: Reading) -> None:
@@ -391,10 +418,13 @@ def _wishes(message: str, reading: Reading) -> None:
     text = plain(message)
     for garment, _ in GARMENT_NOUNS[:3]:
         wish = _wish(text, garment)
-        if wish is None and garment in reading.sizes:
-            wish = True
-        if wish is not None:
-            reading.wants[garment] = wish
+        if wish is Wish.REJECT_ONE:
+            reading.rejected_one.append(garment)
+        wants = WISH_VALUE.get(wish)
+        if wants is None and garment in reading.sizes:
+            wants = True
+        if wants is not None:
+            reading.wants[garment] = wants
 
 
 AMOUNT = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)(\s*(?:mil|k)\b)?")
@@ -643,12 +673,12 @@ def _describe(clause: str, start: int) -> str:
 def _own_garments(message: str, reading: Reading) -> None:
     """The garments the user has, with their description.
 
-    A garment to buy (or explicitly dropped) is not one the user has.
+    A garment to buy (or explicitly dropped), or the one shown that the user rejects, is not one the user has.
     """
     for clause in re.split(r"[.;!?\n]", message):
         lowered = clause.lower()
         for garment, pattern in OWN_GARMENT_PATTERNS.items():
-            if garment in reading.wants:
+            if garment in reading.wants or garment in reading.rejected_one:
                 continue
             found = re.search(pattern, lowered)
             if found:

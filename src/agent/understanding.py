@@ -301,6 +301,7 @@ def validate(reading: rules.Reading, message: str) -> rules.Reading:
     nouns = dict(rules.GARMENT_NOUNS)
     clean.wants = {g: bool(v) for g, v in reading.wants.items()
                    if g in ("jacket", "trousers", "shoes") and re.search(nouns[g], text)}
+    clean.rejected_one = [g for g in dict.fromkeys(reading.rejected_one) if g in nouns and re.search(nouns[g], text)]
     clean.light_colors = bool(reading.light_colors)
     return clean
 
@@ -370,10 +371,12 @@ def combine(by_rules: rules.Reading, by_llm: Optional[rules.Reading],
     merged.excluded_colors = list(dict.fromkeys(by_rules.excluded_colors + by_llm.excluded_colors))
     merged.optional_shirt = by_rules.optional_shirt if by_rules.optional_shirt is not None else by_llm.optional_shirt
     merged.alternative = by_rules.alternative or by_llm.alternative
-    merged.wants_shirt = by_rules.wants_shirt if by_rules.wants_shirt is not None else by_llm.wants_shirt
-    merged.wants = {**by_llm.wants, **by_rules.wants}
+    merged.rejected_one = list(by_rules.rejected_one)
+    rejected_shirt = "shirt" in merged.rejected_one
+    merged.wants_shirt = by_rules.wants_shirt if by_rules.wants_shirt is not None or rejected_shirt else by_llm.wants_shirt
+    merged.wants = {**{g: wish for g, wish in by_llm.wants.items() if g not in merged.rejected_one}, **by_rules.wants}
     for garment in ("jacket", "trousers", "shoes"):
-        if merged.wants.get(garment):
+        if merged.wants.get(garment) or garment in merged.rejected_one:
             merged.own_garments.pop(garment, None)
     merged.light_colors = by_rules.light_colors or by_llm.light_colors
     if merged.excluded_colors:

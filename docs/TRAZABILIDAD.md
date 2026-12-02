@@ -5,7 +5,6 @@ Cada requisito del enunciado (`Enunciado_TP_Grupal_Modulo_6.pdf`, Tema 2), qué 
 Estados:
 
 - **listo**: hecho y verificado.
-- **listo (offline)**: verificado con el agente real sin LLM; falta repetirlo con Groq.
 - **pendiente**: no existe todavía.
 
 Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (chatbot), en conjunto.
@@ -14,14 +13,14 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 
 | # | Requisito | Verificación | Dueño | Estado |
 | --- | --- | --- | --- | --- |
-| 1 | Registrar evento, prendas propias, talle y presupuesto | `checks.context.*`: los 6 slots del turno final contra el contexto de referencia | Agustín | listo (offline) |
-| 1 | Mantener el contexto si el usuario pide una alternativa o cambia una preferencia | caso `preference_change` (3 turnos); «otra opción» y color descartado (`tests/agent/test_assistant.py`) | Agustín | listo (offline) |
-| 2 | Recuperar fichas y guías con RAG | `conformance.sources`; recall, precision y MRR; juez `relevant_evidence` | Jesús + Agustín | listo (offline); juez corrido en el piloto (calibración sin firmar, #48) |
-| 3 | Verificar talle, stock y precio contra una fuente estructurada | `conformance.real_products`, `conformance.stock_checked`, `checks.viable_combination` | Agustín | listo (offline) |
-| 3 | Si nada es viable, identificar la restricción y preguntar qué cambio acepta | caso `unmet_constraint`: `checks.decisions`, `checks.no_products`, `checks.constraint` | Agustín | listo (offline) |
-| 4 | Distinguir prendas propias de productos del catálogo | `checks.own_garments`; juez `separates_own_garments` | Agustín | listo (offline); juez corrido en el piloto (calibración sin firmar, #48) |
+| 1 | Registrar evento, prendas propias, talle y presupuesto | `checks.context.*`: los 6 slots del turno final contra el contexto de referencia | Agustín | listo: 3/3 offline, 8/8 con Groq |
+| 1 | Mantener el contexto si el usuario pide una alternativa o cambia una preferencia | caso `preference_change` (3 turnos); «otra opción» y color descartado (`tests/agent/test_assistant.py`) | Agustín | listo: 3/3 offline, 8/8 con Groq |
+| 2 | Recuperar fichas y guías con RAG | `conformance.sources`; recall, precision y MRR; juez `relevant_evidence` | Jesús + Agustín | listo: 3/3 offline, 8/8 con Groq; juez sobre `final-groq`, calibrado y revisado a mano |
+| 3 | Verificar talle, stock y precio contra una fuente estructurada | `conformance.real_products`, `conformance.stock_checked`, `checks.viable_combination` | Agustín | listo: 3/3 offline, 8/8 con Groq |
+| 3 | Si nada es viable, identificar la restricción y preguntar qué cambio acepta | caso `unmet_constraint`: `checks.decisions`, `checks.no_products`, `checks.constraint` | Agustín | listo: 3/3 offline, 8/8 con Groq |
+| 4 | Distinguir prendas propias de productos del catálogo | `checks.own_garments`; juez `separates_own_garments` | Agustín | listo: 3/3 offline, 8/8 con Groq; juez sobre `final-groq`, calibrado y revisado a mano |
 | 4 | Mostrar id, talle disponible y precio de cada producto | `conformance.real_products`; tabla de la página | Agustín | listo |
-| 4 | Explicar cómo el conjunto responde al evento y a las preferencias | juez `explains_fit` | Agustín | explicación lista (LLM o plantilla); juez corrido en el piloto (calibración sin firmar, #48) |
+| 4 | Explicar cómo el conjunto responde al evento y a las preferencias | juez `explains_fit` | Agustín | listo: explicación del LLM o de la plantilla; juez sobre `final-groq`: `yes` en las 16 trazas donde aplica |
 | Ext. | Ordenar candidatos con un puntaje de compatibilidad | `Turn.rankings`, `Turn.candidates`; `conformance.rankings` | Agustín | listo |
 | Ext. | Comparar el ordenamiento con la búsqueda semántica | τ de Kendall, NDCG de estilo y de utilidad, % con el primero viable | Matías | listo: semántico 0% vs. híbrido 100% |
 | Ext. | Análisis de explicaciones o fairness | cobertura del catálogo por talle; puntajes por candidato (pestaña Ranking de la página) | Matías + Agustín | listo |
@@ -33,7 +32,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | Desarrollar en Python; indicar qué función cumple cada framework y justificar alternativas | `docs/INFORME.md` §4, ADR-0009 | Agustín | listo, a la espera del acuerdo del equipo |
 | Documentar el corpus y la estrategia de recuperación | `docs/INFRA.md`, `docs/RAG.md` (incluye guías por faceta) | Jesús | listo |
 | Identificar las fuentes que respaldan la respuesta | `Turn.citations`; `conformance.sources` | Agustín | listo |
-| Contemplar la evidencia insuficiente | caso `insufficient_evidence` | Agustín | listo (offline) |
+| Contemplar la evidencia insuficiente | caso `insufficient_evidence` | Agustín | listo: 3/3 offline, 8/8 con Groq |
 | Documentar la procedencia de los datos | `data/README.md` | Matías | listo |
 | Documentar el almacenamiento de los datos | `docs/INFRA.md`, ADR-0007, `docs/INFORME.md` §2 | Jesús | listo |
 | Persistencia: qué operación concreta resuelve | guardar y restaurar conversaciones (`src/api/sessions.py`, `tests/api/test_sessions.py`) | Agustín | listo |
@@ -43,15 +42,15 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | Requisito | Verificación o entregable | Dueño | Estado |
 | --- | --- | --- | --- |
 | Validar al menos cinco casos | `eval/fixtures/cases.json` | Matías | listo |
-| Registrar por caso entrada, esperado, salida observada y resultado | `eval/results/delivery/report.md` y `results.json` (agente real, 3 repeticiones) | Matías + Agustín | listo (offline): 5/5 |
-| Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
-| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`) | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
-| Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | determinista listo; juez corrido en el piloto con `gpt-6-luna` (calibración sin firmar, #48) |
+| Registrar por caso entrada, esperado, salida observada y resultado | `report.md` y `results.json` de `eval/results/final-offline/` (3 repeticiones) y `eval/results/final-groq/` (8 repeticiones) | Matías + Agustín | listo: 5/5 casos, cada check en 3/3 y 8/8 |
+| Evaluar si recuperó evidencia pertinente | métricas de retrieval; `context_precision` y `context_recall` (RAGAS, DeepEval y por ids); juez `relevant_evidence` | Matías | listo: determinista, juez, RAGAS y DeepEval sobre `final-groq` (`docs/INFORME.md` §5 y §7) |
+| Evaluar si la respuesta se apoya en la evidencia | `conformance.*`; `faithfulness` (RAGAS, DeepEval y juez `grounded_answer`) | Matías | listo: determinista, juez, RAGAS y DeepEval sobre `final-groq` (`docs/INFORME.md` §7) |
+| Evaluar si eligió la acción adecuada | `checks.decisions`; juez `right_action` | Matías | listo: `checks.decisions` aprueba 40 de 40 trazas; el juez tiene un sesgo en `right_action` (`eval/judge/manual_review.md`) |
 | Verificar talle, stock y presupuesto | `conformance.real_products`, `checks.viable_combination` | Matías | listo |
 | LLM evaluador: informar modelo y prompt o rúbrica | `JUDGE_MODEL=gpt-6-luna`, con `reasoning_effort` `none` (ADR-0011), `eval/judge/prompt.md`, `rubric.md`, `run_judge.py` | Matías | listo |
-| LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | **pendiente** (requiere `JUDGE_API_KEY`) |
-| Indicar qué función cumple cada framework (evaluación) | ADR-0011; sección «Semantic metrics» de `judge.md` | Matías | listo: piloto `main-groq-pilot-20261201` (5 casos, 1 repetición) |
-| Informar al menos un hallazgo concreto | `docs/INFORME.md` §6 | en conjunto | listo: 4 hallazgos |
+| LLM evaluador: revisar a mano al menos una evaluación | `eval/judge/manual_review.md` | Matías | listo: `typical_case` completo y cada veredicto dudoso de `final-groq` |
+| Indicar qué función cumple cada framework (evaluación) | ADR-0011; sección «Semantic metrics» de `judge.md` | Matías | listo: `final-groq`, 8 repeticiones (`docs/INFORME.md` §7) |
+| Informar al menos un hallazgo concreto | `docs/INFORME.md` §6 | en conjunto | listo: 5 hallazgos |
 
 ## Acceso para la cátedra
 
@@ -70,16 +69,15 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | Pasos para cargar datos, construir el índice e inicializar la base | `run.py` (automático), `python -m src.infra.build` | Jesús + Agustín | listo |
 | README reproducible desde una copia limpia | `README.md` | en conjunto | listo; falta probarlo en otra máquina |
 | Cómo repetir la validación | `README.md` §Cómo repetir la validación | Matías | listo |
-| Informe: problema, usuarios, alcance, fuentes y decisiones | `docs/INFORME.md` | en conjunto | borrador |
+| Informe: problema, usuarios, alcance, fuentes y decisiones | `docs/INFORME.md` | en conjunto | listo |
 | Informe: diagrama del flujo | `docs/INFORME.md` §3 (Mermaid) | Agustín | listo |
-| Informe: casos evaluados, resultados y archivos | `docs/INFORME.md` §5, `eval/results/delivery/` | en conjunto | listo (offline) |
-| Informe: limitaciones | `docs/INFORME.md` §8 | en conjunto | borrador |
+| Informe: casos evaluados, resultados y archivos | `docs/INFORME.md` §5, `eval/results/final-offline/`, `eval/results/final-groq/` | en conjunto | listo |
+| Informe: limitaciones | `docs/INFORME.md` §8 | en conjunto | listo |
 
 ## Decisiones abiertas
 
 - **Acuerdo del equipo** sobre el contrato (revisión 2) y los ADR 0005–0009.
-- **Corrida con LLM:** con `GROQ_API_KEY`, `python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id delivery-llm`, y después el juez, que necesita `JUDGE_API_KEY`. El modelo del agente está en *preview* (ADR-0008).
-- **Etiquetas sin revisión humana:** las relevancias de estilo de `cases.json` y `eval/judge/calibration.json`.
+- **Etiquetas sin revisión humana:** las relevancias de estilo de `cases.json`. Las de `eval/judge/calibration.json` están firmadas.
 - **Fecha de entrega e hitos:** no figuran en el repo.
 
 ## Limitaciones de la evaluación
@@ -87,5 +85,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 - Cinco casos y un corpus de 25 documentos: las métricas de retrieval y de ranking son indicativas, no estadísticas.
 - El oráculo modela un evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos.
 - La fairness mide lo que ofrece el catálogo por talle, no cómo trata el agente a cada grupo.
-- El juez LLM y las métricas de RAGAS y DeepEval corrieron sobre una sola repetición del piloto `main-groq-pilot-20261201` (5 casos), con `gpt-6-luna`. Las etiquetas de calibración del juez siguen sin firmar (#48), así que sus veredictos son indicativos. Con `gpt-6-luna`, `right_action` da por incorrecto pedir el talle o declinar por falta de evidencia (ADR-0011).
+- Con 8 de 8 repeticiones sin fallas en `final-groq`, la tasa de falla por caso que no se puede descartar con 95% de confianza es del 31%. Las 3 repeticiones offline solo confirman que el agente es determinista sin LLM.
+- En `final-groq`, 5 de 72 turnos cayeron a reglas porque falló la llamada al LLM: esos turnos no midieron al LLM.
+- El juez (`gpt-6-luna`) no es determinista a temperatura 0, y su `right_action` da por incorrecto pedir el talle o declarar falta de evidencia. Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión manual (`eval/judge/manual_review.md`). RAGAS, DeepEval y el juez propio miden distinto con el mismo nombre de métrica (`docs/INFORME.md` §7).
 - El seed no tiene datos de co-compra: "usuarios similares" no se puede implementar ni evaluar sin ampliarlo.

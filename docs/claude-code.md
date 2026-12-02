@@ -58,7 +58,7 @@ Discovery produces decisions and work items, never code: decision tickets and th
 | Implementation | `/superpowers:using-superpowers implement #<n>` | plan, worktree, reviewed and verified PR with `Closes #<n>` |
 | A bug in front of you | `/superpowers:using-superpowers` and describe it | systematic debugging, regression test, fix, PR |
 | Principles, by hand | `/engineering-principles <task>` or `/principle-<name>` | the principles that apply, read in full |
-| Review, fix and merge open PRs | `/review-fix-merge [n]`, or `/loop 30m /review-fix-merge` | per PR: a review comment, fix commits on its branch, and a merge or a stated block |
+| Review, fix and merge open PRs | `/review-fix-merge [n]`, or `/loop 15m /review-fix-merge` | per PR: a review comment, one round of fix commits on its branch, and a merge or a stated block |
 | Tracker setup changes | `/mattpocock-skills:setup-matt-pocock-skills` | updates `docs/agents/*` and the Agent skills block in CLAUDE.md |
 
 Superpowers also loads `using-superpowers` at the start of every session, so implementation requests route through it even without the command. Plugin skills always carry their prefix: `/mattpocock-skills:grill-with-docs`, not `/grill-with-docs`.

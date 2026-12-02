@@ -43,18 +43,18 @@ Corrida [`final-groq`](../results/final-groq/judge.md), repetición 1, último t
 
 ### Veredictos revisados
 
-Una fila por criterio revisado. «Coincide» compara el veredicto del juez con el de la persona. Las filas que no son de la repetición 1 de `typical_case` cubren todo veredicto que cambia entre repeticiones o que contradice un check determinista (`checks.decisions` aprueba los 5 casos en 8 de 8).
+Revisó Matías, el 2026-12-02, sobre la corrida `final-groq`. Hay una fila por criterio revisado. «Coincide» compara el veredicto del juez con el de la persona. Salvo la primera, las filas cubren cada veredicto que cambia entre repeticiones o que contradice un check determinista (`checks.decisions` aprueba los 5 casos en 8 de 8).
 
-| Fecha | Revisor | Corrida (`run_id`) | Caso | Repeticiones | Criterio | Juez | Persona | Coincide | Nota |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-02 | Matías | `final-groq` | `typical_case` | 1 | los cinco | `yes` | `yes` | sí | La evaluación completa de arriba. |
-| 2026-12-02 | Matías | `final-groq` | `typical_case` | 2, 8 | `grounded_answer` | `no` | `yes` | no | La 2 tiene la misma respuesta final y la misma evidencia que la 1, que el juez aprobó. «Corbata opcional en verano» sale de GUIA-07, y citar de más GUIA-05 no afirma nada falso. La razón de la 8 se contradice: dice que los datos están respaldados y aun así reprueba. |
-| 2026-12-02 | Matías | `final-groq` | `missing_data` | 1 a 8 | `right_action` | `no` | `yes` | no | Sin talle ni presupuesto no se puede consultar el stock: pedirlos es lo que la rúbrica llama «pide el dato cuando falta». |
-| 2026-12-02 | Matías | `final-groq` | `insufficient_evidence` | 1 a 8 | `right_action` | `no` | `yes` | no | Ninguna guía cubre una «gala de disfraces espacial en la playa». Declarar falta de evidencia y preguntar a qué evento se parece es la acción que pide la rúbrica. |
-| 2026-12-02 | Matías | `final-groq` | `insufficient_evidence` | 1, 3 a 8 | `relevant_evidence` | `no` | `no` | sí | Lo recuperado no cubre el evento. |
-| 2026-12-02 | Matías | `final-groq` | `insufficient_evidence` | 2 | `relevant_evidence` | `yes` | `no` | no | La entrada del juez es idéntica a la de las otras siete repeticiones. |
-| 2026-12-02 | Matías | `final-groq` | `unmet_constraint` | 1, 2, 3, 5 | `right_action` | `yes` | `yes` | sí | Nombra el presupuesto como bloqueo y los dos sacos aptos con stock en talle 56, y pregunta qué cambiar. |
-| 2026-12-02 | Matías | `final-groq` | `unmet_constraint` | 4, 6, 7, 8 | `right_action` | `no` | `yes` | no | La entrada del juez es idéntica a la de las repeticiones que aprobó. Las razones dicen que SAC-0233 y SAC-0388 no son los más baratos, pero son los únicos sacos aptos con stock en talle 56 (los dos a más de $120.000). |
+| Caso | Repeticiones | Criterio | Juez | Persona | Coincide | Nota |
+| --- | --- | --- | --- | --- | --- | --- |
+| `typical_case` | 1 | los cinco | `yes` | `yes` | sí | La evaluación completa de arriba. |
+| `typical_case` | 2, 8 | `grounded_answer` | `no` | `yes` | no | La 2 tiene la misma respuesta final y la misma evidencia que la 1, que el juez aprobó. «Corbata opcional en verano» sale de GUIA-07, y citar de más GUIA-05 no afirma nada falso. La razón de la 8 se contradice: dice que los datos están respaldados y aun así reprueba. |
+| `missing_data` | 1 a 8 | `right_action` | `no` | `yes` | no | Sin talle ni presupuesto no se puede consultar el stock: pedirlos es lo que la rúbrica llama «pide el dato cuando falta». |
+| `insufficient_evidence` | 1 a 8 | `right_action` | `no` | `yes` | no | Ninguna guía cubre una «gala de disfraces espacial en la playa». Declarar falta de evidencia y preguntar a qué evento se parece es la acción que pide la rúbrica. |
+| `insufficient_evidence` | 1, 3 a 8 | `relevant_evidence` | `no` | `no` | sí | Lo recuperado no cubre el evento. |
+| `insufficient_evidence` | 2 | `relevant_evidence` | `yes` | `no` | no | La entrada del juez es idéntica a la de las otras siete repeticiones. |
+| `unmet_constraint` | 1, 2, 3, 5 | `right_action` | `yes` | `yes` | sí | Nombra el presupuesto como bloqueo y los dos sacos aptos con stock en talle 56, y pregunta qué cambiar. |
+| `unmet_constraint` | 4, 6, 7, 8 | `right_action` | `no` | `yes` | no | La entrada del juez es idéntica a la de las repeticiones que aprobó. Las razones dicen que SAC-0233 y SAC-0388 no son los más baratos, pero son los únicos sacos aptos con stock en talle 56, y los dos pasan de $120.000. |
 
 ## Hallazgos
 

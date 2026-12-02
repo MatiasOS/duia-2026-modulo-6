@@ -22,7 +22,7 @@ El catálogo de Groq cambia seguido. Según su documentación, leída el 2026-11
 
 **El agente usa `qwen/qwen3.8-27b` en Groq, con temperatura 0**, a través de `langchain-groq` (`ChatGroq`), como en las notebooks de Clase 2. Cuando se tomó esta decisión, el juez se configuraba por defecto como `openai/gpt-oss-20b`, de otra familia; ADR-0011 pasa el default a `gpt-6-luna` (con `reasoning_effort` `none`) en un cliente compatible con OpenAI.
 
-**El modelo es una configuración, no una constante:** `GROQ_MODEL` en `.env` (`src/rag/config.py`). Cambiarlo es una línea. Para que el cambio no pase inadvertido:
+**El modelo es una configuración, no una constante:** `AGENT_MODEL` en `.env` (`src/rag/config.py`); `GROQ_MODEL`, el nombre original, se sigue leyendo si `AGENT_MODEL` no está. Cambiarlo es una línea. Para que el cambio no pase inadvertido:
 
 - Antes de la primera llamada se comprueba que el modelo exista en `models.list()` (el chequeo de Clase 5). Si no está, falla con la lista de los disponibles. **No hay modelo de reserva automático.**
 - El modelo, la temperatura y la versión del prompt se registran en `CaseTrace.meta`.
@@ -33,7 +33,7 @@ La clave, `GROQ_API_KEY`, vive en `.env` fuera del repo (regla 8 de `AGENTS.md`)
 ## Consecuencias
 
 - La evaluación no cambia: el juez de Clase 5 ya es de otra familia que el agente.
-- **Riesgo: el modelo está en *preview*.** Groq puede discontinuarlo con poco aviso; su antecesor, `qwen3.6-27b`, tiene baja el 14/09/26. Si la cátedra reproduce la entrega y el modelo ya no está, el agente falla de forma explícita y la reproducción requiere cambiar `GROQ_MODEL`.
+- **Riesgo: el modelo está en *preview*.** Groq puede discontinuarlo con poco aviso; su antecesor, `qwen3.6-27b`, tiene baja el 14/09/26. Si la cátedra reproduce la entrega y el modelo ya no está, el agente falla de forma explícita y la reproducción requiere cambiar `AGENT_MODEL`.
 - **Plan de salida:** pasar a `openai/gpt-oss-120b` (producción, el de la cátedra). En ese caso el juez tendría que ser de otra familia, y las corridas finales (`eval/results/final-offline/` y `eval/results/final-groq/`) deberían repetirse con el nuevo par. Por eso el modelo queda registrado en cada traza.
 - ~~Agente y juez usan cuotas distintas del plan gratuito (30 pedidos por minuto, 8.000 tokens por minuto y 200.000 por día, por modelo), así que no se pisan.~~ Reemplazada por ADR-0011: el juez corre por defecto en OpenAI, fuera de la cuota de Groq.
 - A temperatura 0, Groq no repite el texto palabra por palabra (observado en `tests/rag/test_live_groq.py`). La evaluación debe repetir las corridas.

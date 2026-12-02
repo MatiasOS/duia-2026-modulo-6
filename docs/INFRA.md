@@ -89,7 +89,7 @@ Son pocas consultas: indican el orden de magnitud, no una distribución.
 
 ## Qué no incluye
 
-La recuperación para el agente, la decisión de evidencia y la generación con el LLM están en `src/rag/` (`docs/RAG.md`). Entender el pedido, el perfil, el ranking y la orquestación son del agente. La persistencia del estado de la conversación queda como extensión.
+La recuperación para el agente, la decisión de evidencia y la generación con el LLM están en `src/rag/` (`docs/RAG.md`). Entender el pedido, el perfil, el ranking y la orquestación son del agente. La persistencia de las conversaciones es de la API (`src/api/sessions.py`): guarda el estado y cada turno en `conversations.db`, junto a la base de stock.
 
 ## Límites conocidos
 

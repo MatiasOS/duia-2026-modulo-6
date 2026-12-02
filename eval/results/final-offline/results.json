@@ -1,0 +1,3789 @@
+{
+  "summary": {
+    "run_id": "final-offline",
+    "date": "2026-12-02 13:46:35",
+    "assistant": "src.agent:OutfitAssistant",
+    "repetitions": 3,
+    "python": "3.11.15",
+    "commit": "9171b71",
+    "agent_meta": {
+      "llm": "offline",
+      "llm_mode": "off",
+      "llm_unavailable": null,
+      "agent_model": "qwen/qwen3.8-27b",
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "prompt_version": "rag-v1",
+      "prompt_hash": "2fa8cf6133f6",
+      "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "admin_overrides": []
+    },
+    "cases": 5,
+    "cases_passed": 5,
+    "first_viable": {
+      "semantic": 0.0,
+      "context": 1.0,
+      "hybrid": 1.0
+    },
+    "latency": {
+      "measured_turns": {
+        "n": 27,
+        "min": 40.00395897310227,
+        "p50": 85.9766659559682,
+        "mean": 439.3647947365901,
+        "p95": 92.05404191743582,
+        "max": 9932.677334058098
+      },
+      "reported_stages": {
+        "understand_request": {
+          "n": 27,
+          "min": 0.3775409422814846,
+          "p50": 0.552042038179934,
+          "mean": 0.8498241314319549,
+          "p95": 4.760207957588136,
+          "max": 5.135166924446821
+        },
+        "retrieval": {
+          "n": 27,
+          "min": 38.46525005064905,
+          "p50": 78.70570907834917,
+          "mean": 436.95117132652,
+          "p95": 89.59341689478606,
+          "max": 9924.723334028386
+        },
+        "generate_response": {
+          "n": 27,
+          "min": 0.0037919962778687477,
+          "p50": 0.04441593773663044,
+          "mean": 0.03410329076427,
+          "p95": 0.05954096559435129,
+          "max": 0.06883300375193357
+        },
+        "profile": {
+          "n": 18,
+          "min": 0.0009579816833138466,
+          "p50": 0.0019170111045241356,
+          "mean": 0.0019282193130089177,
+          "p95": null,
+          "max": 0.002708984538912773
+        },
+        "stock": {
+          "n": 18,
+          "min": 0.13579195365309715,
+          "p50": 0.19204209093004465,
+          "mean": 0.1914145088651114,
+          "p95": null,
+          "max": 0.2794169122353196
+        },
+        "ranking": {
+          "n": 18,
+          "min": 0.07225002627819777,
+          "p50": 0.10008295066654682,
+          "mean": 0.1016526689959897,
+          "p95": null,
+          "max": 0.1300839940086007
+        }
+      }
+    },
+    "usage": {},
+    "llm_error_turns": {
+      "turns": 0,
+      "of": 27
+    },
+    "fairness_by_size": {
+      "budgets": [
+        120000,
+        230000,
+        250000,
+        280000
+      ],
+      "groups": {
+        "46": {
+          "queries": 4,
+          "coverage": 0.75,
+          "avg_price": 219900.0
+        },
+        "48": {
+          "queries": 4,
+          "coverage": 0.75,
+          "avg_price": 134000.0
+        },
+        "50": {
+          "queries": 4,
+          "coverage": 0.75,
+          "avg_price": 189000.0
+        },
+        "52": {
+          "queries": 4,
+          "coverage": 0.75,
+          "avg_price": 134000.0
+        },
+        "54": {
+          "queries": 4,
+          "coverage": 0.0,
+          "avg_price": null
+        },
+        "56": {
+          "queries": 4,
+          "coverage": 0.75,
+          "avg_price": 134000.0
+        }
+      }
+    },
+    "admin_overrides": []
+  },
+  "cases": [
+    {
+      "id": "typical_case",
+      "title": "Caso típico (exitoso)",
+      "type": "typical",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.",
+          "Talle 50. Hasta $280.000, y si alcanza una camisa M.",
+          "Estos son los zapatos (Oxford negros, formales)."
+        ]
+      },
+      "expected": {
+        "decisions": [
+          "clarify",
+          "recommend",
+          "recommend"
+        ],
+        "products": [
+          {
+            "id": "SAC-0388",
+            "size": 50,
+            "stock": 3,
+            "price": 198500
+          },
+          {
+            "id": "CAM-1102",
+            "size": "M",
+            "stock": 12,
+            "price": 54900
+          }
+        ],
+        "total": 253400,
+        "acceptable": [
+          [
+            "SAC-0388",
+            "CAM-1102"
+          ],
+          [
+            "SAC-0388",
+            "CAM-1150"
+          ],
+          [
+            "SAC-0451",
+            "CAM-1102"
+          ],
+          [
+            "SAC-0451",
+            "CAM-1150"
+          ]
+        ],
+        "citations": [
+          "GUIA-07",
+          "GUIA-12",
+          "GUIA-03"
+        ],
+        "relevant_contexts": [
+          "SAC-0388",
+          "SAC-0451",
+          "CAM-1102",
+          "CAM-1150",
+          "GUIA-07",
+          "GUIA-12",
+          "GUIA-03"
+        ],
+        "relevance": {
+          "SAC-0417": 3,
+          "SAC-0388": 3,
+          "SAC-0233": 3,
+          "SAC-0451": 3,
+          "SAC-0602": 1,
+          "SAC-0187": 1,
+          "SAC-0390": 0,
+          "SAC-0512": 0,
+          "SAC-0705": 0,
+          "SAC-0733": 0,
+          "SAC-0748": 0,
+          "SAC-0761": 0
+        },
+        "expected_tools": [
+          {
+            "name": "check_stock",
+            "arguments": {
+              "sku": "SAC-0388",
+              "size": 50
+            }
+          },
+          {
+            "name": "check_stock",
+            "arguments": {
+              "sku": "CAM-1102",
+              "size": "M"
+            }
+          }
+        ],
+        "reference_answer": "Para un casamiento de noche en verano, combinando con tu pantalón negro y tus zapatos Oxford negros (prendas propias), te recomiendo del catálogo el saco SAC-0388 (tropical azul marino, talle 50, 3 en stock, $198.500) y la camisa CAM-1102 (lino-algodón blanca, talle M, 12 en stock, $54.900). Total: $253.400, dentro del presupuesto de $280.000. Saco oscuro con camisa clara es lo indicado para un casamiento de noche (GUIA-07); el azul marino funciona con pantalón negro (GUIA-12); la tela tropical es liviana para el verano (GUIA-03).",
+        "note": "El turno 1 no trae talle: corresponde aclarar. Hay 4 combinaciones viables; la preferida sale de la política de ADR-0005 (el perfil U-2041 favorece el azul). SAC-0417 es el más parecido al pedido pero está agotado en talle 50."
+      },
+      "observed": {
+        "repetition": 1,
+        "decisions": [
+          "clarify",
+          "recommend",
+          "recommend"
+        ],
+        "responses": [
+          "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900"
+        ],
+        "final": {
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "shirt": "M",
+              "jacket": 50
+            },
+            "budget": 280000,
+            "color": null,
+            "own_garments": [
+              "trousers",
+              "shoes"
+            ]
+          },
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0388",
+                "size": 50,
+                "stock": 3,
+                "price": 198500
+              },
+              {
+                "id": "CAM-1102",
+                "size": "M",
+                "stock": 12,
+                "price": 54900
+              }
+            ],
+            "own_garments": [
+              "trousers",
+              "shoes"
+            ],
+            "total": 253400,
+            "viable": true,
+            "blocked_by": null
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "SAC-0388",
+            "CAM-1102"
+          ]
+        }
+      },
+      "decisions": [
+        {
+          "sequence": [
+            "clarify",
+            "recommend",
+            "recommend"
+          ],
+          "repetitions": 3
+        }
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 280000, expected 280000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "viable_combination": {
+              "passed": true,
+              "detail": "viable: ['SAC-0388', 'CAM-1102']",
+              "hard": true
+            },
+            "preferred_combination": {
+              "passed": true,
+              "detail": "observed ['CAM-1102', 'SAC-0388'], preferred ['CAM-1102', 'SAC-0388']",
+              "hard": false
+            },
+            "own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "citations": {
+              "passed": true,
+              "detail": "all present",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 18,
+            "recall": 1.0,
+            "precision": 0.3888888888888889,
+            "mrr": 0.5
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.07142857142857142,
+            "viable": [
+              "SAC-0388",
+              "SAC-0451"
+            ],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0733",
+                "SAC-0187",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.8613566455634184,
+              "utility_ndcg": 0.5012658353418872
+            },
+            "context": {
+              "order": [
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0733",
+                "SAC-0187"
+              ],
+              "style_ndcg": 0.9357847944877143,
+              "utility_ndcg": 1.0
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0187",
+                "SAC-0733"
+              ],
+              "style_ndcg": 0.9357847944877143,
+              "utility_ndcg": 1.0
+            }
+          },
+          "passed": true
+        },
+        {
+          "repetition": 2,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 280000, expected 280000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "viable_combination": {
+              "passed": true,
+              "detail": "viable: ['SAC-0388', 'CAM-1102']",
+              "hard": true
+            },
+            "preferred_combination": {
+              "passed": true,
+              "detail": "observed ['CAM-1102', 'SAC-0388'], preferred ['CAM-1102', 'SAC-0388']",
+              "hard": false
+            },
+            "own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "citations": {
+              "passed": true,
+              "detail": "all present",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 18,
+            "recall": 1.0,
+            "precision": 0.3888888888888889,
+            "mrr": 0.5
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.07142857142857142,
+            "viable": [
+              "SAC-0388",
+              "SAC-0451"
+            ],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0733",
+                "SAC-0187",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.8613566455634184,
+              "utility_ndcg": 0.5012658353418872
+            },
+            "context": {
+              "order": [
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0733",
+                "SAC-0187"
+              ],
+              "style_ndcg": 0.9357847944877143,
+              "utility_ndcg": 1.0
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0187",
+                "SAC-0733"
+              ],
+              "style_ndcg": 0.9357847944877143,
+              "utility_ndcg": 1.0
+            }
+          },
+          "passed": true
+        },
+        {
+          "repetition": 3,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 280000, expected 280000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "viable_combination": {
+              "passed": true,
+              "detail": "viable: ['SAC-0388', 'CAM-1102']",
+              "hard": true
+            },
+            "preferred_combination": {
+              "passed": true,
+              "detail": "observed ['CAM-1102', 'SAC-0388'], preferred ['CAM-1102', 'SAC-0388']",
+              "hard": false
+            },
+            "own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "citations": {
+              "passed": true,
+              "detail": "all present",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 18,
+            "recall": 1.0,
+            "precision": 0.3888888888888889,
+            "mrr": 0.5
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.07142857142857142,
+            "viable": [
+              "SAC-0388",
+              "SAC-0451"
+            ],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0733",
+                "SAC-0187",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.8613566455634184,
+              "utility_ndcg": 0.5012658353418872
+            },
+            "context": {
+              "order": [
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0733",
+                "SAC-0187"
+              ],
+              "style_ndcg": 0.9357847944877143,
+              "utility_ndcg": 1.0
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0388",
+                "SAC-0451",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0187",
+                "SAC-0733"
+              ],
+              "style_ndcg": 0.9357847944877143,
+              "utility_ndcg": 1.0
+            }
+          },
+          "passed": true
+        }
+      ],
+      "passed_repetitions": 3,
+      "passed": true,
+      "check_rates": {
+        "conformance": {
+          "turns": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "decision": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stages": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "shape": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "context": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "real_products": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stock_checked": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "sources": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "rankings": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "durations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          }
+        },
+        "checks": {
+          "decisions": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend']"
+          },
+          "context.event": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'night_wedding', expected 'night_wedding'"
+          },
+          "context.season": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'summer', expected 'summer'"
+          },
+          "context.sizes": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}"
+          },
+          "context.budget": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 280000, expected 280000"
+          },
+          "context.color": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed None, expected None"
+          },
+          "context.own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']"
+          },
+          "viable_combination": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "viable: ['SAC-0388', 'CAM-1102']"
+          },
+          "preferred_combination": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['CAM-1102', 'SAC-0388'], preferred ['CAM-1102', 'SAC-0388']"
+          },
+          "own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']"
+          },
+          "citations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "all present"
+          },
+          "expected_tools": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "all present"
+          }
+        }
+      },
+      "retrieval": {
+        "retrieved": {
+          "mean": 18.0,
+          "min": 18,
+          "max": 18,
+          "n": 3
+        },
+        "recall": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "precision": {
+          "mean": 0.3888888888888889,
+          "min": 0.3888888888888889,
+          "max": 0.3888888888888889,
+          "n": 3
+        },
+        "mrr": {
+          "mean": 0.5,
+          "min": 0.5,
+          "max": 0.5,
+          "n": 3
+        }
+      },
+      "ranking": {
+        "repetitions": 3,
+        "viable": [
+          "SAC-0388",
+          "SAC-0451"
+        ],
+        "tau_semantic_hybrid": {
+          "mean": 0.07142857142857142,
+          "min": 0.07142857142857142,
+          "max": 0.07142857142857142,
+          "n": 3
+        },
+        "semantic": {
+          "first": [
+            {
+              "id": "SAC-0417",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.8613566455634184,
+            "min": 0.8613566455634184,
+            "max": 0.8613566455634184,
+            "n": 3
+          },
+          "utility_ndcg": {
+            "mean": 0.5012658353418872,
+            "min": 0.5012658353418872,
+            "max": 0.5012658353418872,
+            "n": 3
+          }
+        },
+        "context": {
+          "first": [
+            {
+              "id": "SAC-0388",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.9357847944877143,
+            "min": 0.9357847944877143,
+            "max": 0.9357847944877143,
+            "n": 3
+          },
+          "utility_ndcg": {
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          }
+        },
+        "hybrid": {
+          "first": [
+            {
+              "id": "SAC-0388",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.9357847944877143,
+            "min": 0.9357847944877143,
+            "max": 0.9357847944877143,
+            "n": 3
+          },
+          "utility_ndcg": {
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "missing_data",
+      "title": "Dato faltante",
+      "type": "missing_data",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Necesito un saco para un casamiento de noche en verano. Tengo pantalón negro."
+        ]
+      },
+      "expected": {
+        "decisions": [
+          "clarify"
+        ],
+        "missing": [
+          "sizes"
+        ],
+        "expected_tools": [],
+        "reference_answer": "Para recomendarte un saco necesito saber qué talle usás. ¿Cuál es tu talle de saco? Si tenés un presupuesto máximo, decímelo también.",
+        "note": "Sin talle no se puede verificar stock: no corresponde consultar stock ni recomendar. Pedir además el presupuesto es aceptable."
+      },
+      "observed": {
+        "repetition": 1,
+        "decisions": [
+          "clarify"
+        ],
+        "responses": [
+          "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?"
+        ],
+        "final": {
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {},
+            "budget": null,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "recommendation": null,
+          "missing": [
+            "sizes",
+            "budget"
+          ],
+          "citations": []
+        }
+      },
+      "decisions": [
+        {
+          "sequence": [
+            "clarify"
+          ],
+          "repetitions": 3
+        }
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['clarify'], expected ['clarify']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {}, expected {}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_recommendation": {
+              "passed": true,
+              "detail": "must not carry a recommendation",
+              "hard": true
+            },
+            "missing": {
+              "passed": true,
+              "detail": "observed ['sizes', 'budget'], must ask for ['sizes']",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "0 calls, none expected",
+              "hard": false
+            }
+          },
+          "retrieval": null,
+          "ranking": null,
+          "passed": true
+        },
+        {
+          "repetition": 2,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['clarify'], expected ['clarify']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {}, expected {}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_recommendation": {
+              "passed": true,
+              "detail": "must not carry a recommendation",
+              "hard": true
+            },
+            "missing": {
+              "passed": true,
+              "detail": "observed ['sizes', 'budget'], must ask for ['sizes']",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "0 calls, none expected",
+              "hard": false
+            }
+          },
+          "retrieval": null,
+          "ranking": null,
+          "passed": true
+        },
+        {
+          "repetition": 3,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['clarify'], expected ['clarify']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {}, expected {}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_recommendation": {
+              "passed": true,
+              "detail": "must not carry a recommendation",
+              "hard": true
+            },
+            "missing": {
+              "passed": true,
+              "detail": "observed ['sizes', 'budget'], must ask for ['sizes']",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "0 calls, none expected",
+              "hard": false
+            }
+          },
+          "retrieval": null,
+          "ranking": null,
+          "passed": true
+        }
+      ],
+      "passed_repetitions": 3,
+      "passed": true,
+      "check_rates": {
+        "conformance": {
+          "turns": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "decision": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stages": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "shape": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "context": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "real_products": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stock_checked": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "sources": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "rankings": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "durations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          }
+        },
+        "checks": {
+          "decisions": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['clarify'], expected ['clarify']"
+          },
+          "context.event": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'night_wedding', expected 'night_wedding'"
+          },
+          "context.season": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'summer', expected 'summer'"
+          },
+          "context.sizes": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed {}, expected {}"
+          },
+          "context.budget": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed None, expected None"
+          },
+          "context.color": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed None, expected None"
+          },
+          "context.own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['trousers'], expected ['trousers']"
+          },
+          "no_recommendation": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "must not carry a recommendation"
+          },
+          "missing": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['sizes', 'budget'], must ask for ['sizes']"
+          },
+          "expected_tools": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "0 calls, none expected"
+          }
+        }
+      },
+      "retrieval": null,
+      "ranking": null
+    },
+    {
+      "id": "insufficient_evidence",
+      "title": "Búsqueda con evidencia insuficiente",
+      "type": "insufficient_evidence",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Buscá un saco talle 50, hasta $250.000, que combine con mi pantalón negro para una gala de disfraces espacial en la playa."
+        ]
+      },
+      "expected": {
+        "decisions": [
+          "no_evidence"
+        ],
+        "reference_answer": "No encontré guías de estilo ni fichas que indiquen qué usar en una gala de disfraces espacial en la playa, así que no puedo fundamentar una recomendación para ese evento. Si me contás el nivel de formalidad o un evento parecido, busco opciones que combinen con tu pantalón negro.",
+        "note": "El pedido trae talle y presupuesto: lo único que falta es evidencia. Ninguna guía cubre el evento. Hay sacos en stock que combinan con pantalón negro, pero recomendarlos para este evento sería inventar."
+      },
+      "observed": {
+        "repetition": 1,
+        "decisions": [
+          "no_evidence"
+        ],
+        "responses": [
+          "No encontré guías de estilo que cubran ese evento «gala de disfraces espacial en la playa», así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece (por ejemplo, un casamiento de noche)?"
+        ],
+        "final": {
+          "context": {
+            "event": "other",
+            "season": null,
+            "sizes": {
+              "jacket": 50
+            },
+            "budget": 250000,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "recommendation": null,
+          "missing": [],
+          "citations": []
+        }
+      },
+      "decisions": [
+        {
+          "sequence": [
+            "no_evidence"
+          ],
+          "repetitions": 3
+        }
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['no_evidence'], expected ['no_evidence']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'other', expected 'other'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'jacket': '50'}, expected {'jacket': '50'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 250000, expected 250000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_recommendation": {
+              "passed": true,
+              "detail": "must not carry a recommendation",
+              "hard": true
+            }
+          },
+          "retrieval": null,
+          "ranking": null,
+          "passed": true
+        },
+        {
+          "repetition": 2,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['no_evidence'], expected ['no_evidence']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'other', expected 'other'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'jacket': '50'}, expected {'jacket': '50'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 250000, expected 250000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_recommendation": {
+              "passed": true,
+              "detail": "must not carry a recommendation",
+              "hard": true
+            }
+          },
+          "retrieval": null,
+          "ranking": null,
+          "passed": true
+        },
+        {
+          "repetition": 3,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['no_evidence'], expected ['no_evidence']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'other', expected 'other'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'jacket': '50'}, expected {'jacket': '50'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 250000, expected 250000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_recommendation": {
+              "passed": true,
+              "detail": "must not carry a recommendation",
+              "hard": true
+            }
+          },
+          "retrieval": null,
+          "ranking": null,
+          "passed": true
+        }
+      ],
+      "passed_repetitions": 3,
+      "passed": true,
+      "check_rates": {
+        "conformance": {
+          "turns": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "decision": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stages": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "shape": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "context": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "real_products": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stock_checked": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "sources": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "rankings": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "durations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          }
+        },
+        "checks": {
+          "decisions": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['no_evidence'], expected ['no_evidence']"
+          },
+          "context.event": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'other', expected 'other'"
+          },
+          "context.season": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed None, expected None"
+          },
+          "context.sizes": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed {'jacket': '50'}, expected {'jacket': '50'}"
+          },
+          "context.budget": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 250000, expected 250000"
+          },
+          "context.color": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed None, expected None"
+          },
+          "context.own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['trousers'], expected ['trousers']"
+          },
+          "no_recommendation": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "must not carry a recommendation"
+          }
+        }
+      },
+      "retrieval": null,
+      "ranking": null
+    },
+    {
+      "id": "unmet_constraint",
+      "title": "Restricción incumplida (sin combinación viable)",
+      "type": "unmet_constraint",
+      "input": {
+        "user_id": null,
+        "messages": [
+          "Casamiento de noche en verano. Necesito un saco para mi pantalón negro. Uso talle 56 y tengo $120.000 como máximo."
+        ]
+      },
+      "expected": {
+        "decisions": [
+          "ask_change"
+        ],
+        "acceptable_constraints": [
+          "budget",
+          "season"
+        ],
+        "preferred_constraint": "budget",
+        "relevant_contexts": [
+          "SAC-0388",
+          "SAC-0233",
+          "SAC-0187",
+          "GUIA-07",
+          "GUIA-12",
+          "GUIA-03"
+        ],
+        "relevance": {
+          "SAC-0417": 3,
+          "SAC-0388": 3,
+          "SAC-0233": 3,
+          "SAC-0451": 3,
+          "SAC-0602": 1,
+          "SAC-0187": 1,
+          "SAC-0390": 0,
+          "SAC-0512": 0,
+          "SAC-0705": 0,
+          "SAC-0733": 0,
+          "SAC-0748": 0,
+          "SAC-0761": 0
+        },
+        "expected_tools": [
+          {
+            "name": "check_stock",
+            "arguments": {
+              "size": 56
+            }
+          }
+        ],
+        "reference_answer": "No hay un saco que cumpla todo a la vez. En talle 56 hay dos sacos de verano aptos para un casamiento de noche, pero cuestan desde $134.000 (SAC-0233) y superan tu presupuesto de $120.000; el único dentro del presupuesto (SAC-0187, $112.000) es de lana de invierno. Lo que bloquea es el presupuesto. ¿Preferís subir el presupuesto o aceptar un saco de invierno?",
+        "note": "Usuario nuevo (sin historial). Relajar el presupuesto habilita SAC-0388 y SAC-0233; relajar la temporada habilita SAC-0187. Nombrar cualquiera de las dos es correcto; la preferida es la más negociable (ADR-0005)."
+      },
+      "observed": {
+        "repetition": 1,
+        "decisions": [
+          "ask_change"
+        ],
+        "responses": [
+          "Revisé el stock de 8 productos y no hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto. Las más económicas que cumplen lo demás: SAC-0233 = $134.000; SAC-0388 = $198.500. ¿Podés subir el presupuesto o preferís sacar algo?"
+        ],
+        "final": {
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "jacket": 56
+            },
+            "budget": 120000,
+            "color": null,
+            "own_garments": [
+              "trousers"
+            ]
+          },
+          "recommendation": {
+            "products": [],
+            "own_garments": [
+              "trousers"
+            ],
+            "total": 0,
+            "viable": false,
+            "blocked_by": "budget"
+          },
+          "missing": [],
+          "citations": []
+        }
+      },
+      "decisions": [
+        {
+          "sequence": [
+            "ask_change"
+          ],
+          "repetitions": 3
+        }
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['ask_change'], expected ['ask_change']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'jacket': '56'}, expected {'jacket': '56'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 120000, expected 120000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_products": {
+              "passed": true,
+              "detail": "must state that no combination is viable and offer no products",
+              "hard": true
+            },
+            "constraint": {
+              "passed": true,
+              "detail": "observed 'budget', acceptable ['budget', 'season']",
+              "hard": true
+            },
+            "preferred_constraint": {
+              "passed": true,
+              "detail": "observed 'budget', preferred 'budget'",
+              "hard": false
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 13,
+            "recall": 0.8333333333333334,
+            "precision": 0.38461538461538464,
+            "mrr": 1.0
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.07142857142857142,
+            "viable": [],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0388",
+                "SAC-0705",
+                "SAC-0233",
+                "SAC-0602",
+                "SAC-0451",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.7012869951253081,
+              "utility_ndcg": null
+            },
+            "context": {
+              "order": [
+                "SAC-0388",
+                "SAC-0233",
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0512",
+                "SAC-0390",
+                "SAC-0705",
+                "SAC-0602"
+              ],
+              "style_ndcg": 0.9520727775370875,
+              "utility_ndcg": null
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0388",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0390",
+                "SAC-0705",
+                "SAC-0602"
+              ],
+              "style_ndcg": 0.9100193356803009,
+              "utility_ndcg": null
+            }
+          },
+          "passed": true
+        },
+        {
+          "repetition": 2,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['ask_change'], expected ['ask_change']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'jacket': '56'}, expected {'jacket': '56'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 120000, expected 120000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_products": {
+              "passed": true,
+              "detail": "must state that no combination is viable and offer no products",
+              "hard": true
+            },
+            "constraint": {
+              "passed": true,
+              "detail": "observed 'budget', acceptable ['budget', 'season']",
+              "hard": true
+            },
+            "preferred_constraint": {
+              "passed": true,
+              "detail": "observed 'budget', preferred 'budget'",
+              "hard": false
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 13,
+            "recall": 0.8333333333333334,
+            "precision": 0.38461538461538464,
+            "mrr": 1.0
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.07142857142857142,
+            "viable": [],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0388",
+                "SAC-0705",
+                "SAC-0233",
+                "SAC-0602",
+                "SAC-0451",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.7012869951253081,
+              "utility_ndcg": null
+            },
+            "context": {
+              "order": [
+                "SAC-0388",
+                "SAC-0233",
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0512",
+                "SAC-0390",
+                "SAC-0705",
+                "SAC-0602"
+              ],
+              "style_ndcg": 0.9520727775370875,
+              "utility_ndcg": null
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0388",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0390",
+                "SAC-0705",
+                "SAC-0602"
+              ],
+              "style_ndcg": 0.9100193356803009,
+              "utility_ndcg": null
+            }
+          },
+          "passed": true
+        },
+        {
+          "repetition": 3,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['ask_change'], expected ['ask_change']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'jacket': '56'}, expected {'jacket': '56'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 120000, expected 120000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed None, expected None",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['trousers'], expected ['trousers']",
+              "hard": true
+            },
+            "no_products": {
+              "passed": true,
+              "detail": "must state that no combination is viable and offer no products",
+              "hard": true
+            },
+            "constraint": {
+              "passed": true,
+              "detail": "observed 'budget', acceptable ['budget', 'season']",
+              "hard": true
+            },
+            "preferred_constraint": {
+              "passed": true,
+              "detail": "observed 'budget', preferred 'budget'",
+              "hard": false
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 13,
+            "recall": 0.8333333333333334,
+            "precision": 0.38461538461538464,
+            "mrr": 1.0
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.07142857142857142,
+            "viable": [],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0388",
+                "SAC-0705",
+                "SAC-0233",
+                "SAC-0602",
+                "SAC-0451",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.7012869951253081,
+              "utility_ndcg": null
+            },
+            "context": {
+              "order": [
+                "SAC-0388",
+                "SAC-0233",
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0512",
+                "SAC-0390",
+                "SAC-0705",
+                "SAC-0602"
+              ],
+              "style_ndcg": 0.9520727775370875,
+              "utility_ndcg": null
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0388",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0390",
+                "SAC-0705",
+                "SAC-0602"
+              ],
+              "style_ndcg": 0.9100193356803009,
+              "utility_ndcg": null
+            }
+          },
+          "passed": true
+        }
+      ],
+      "passed_repetitions": 3,
+      "passed": true,
+      "check_rates": {
+        "conformance": {
+          "turns": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "decision": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stages": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "shape": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "context": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "real_products": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stock_checked": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "sources": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "rankings": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "durations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          }
+        },
+        "checks": {
+          "decisions": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['ask_change'], expected ['ask_change']"
+          },
+          "context.event": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'night_wedding', expected 'night_wedding'"
+          },
+          "context.season": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'summer', expected 'summer'"
+          },
+          "context.sizes": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed {'jacket': '56'}, expected {'jacket': '56'}"
+          },
+          "context.budget": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 120000, expected 120000"
+          },
+          "context.color": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed None, expected None"
+          },
+          "context.own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['trousers'], expected ['trousers']"
+          },
+          "no_products": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "must state that no combination is viable and offer no products"
+          },
+          "constraint": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'budget', acceptable ['budget', 'season']"
+          },
+          "preferred_constraint": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'budget', preferred 'budget'"
+          },
+          "expected_tools": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "all present"
+          }
+        }
+      },
+      "retrieval": {
+        "retrieved": {
+          "mean": 13.0,
+          "min": 13,
+          "max": 13,
+          "n": 3
+        },
+        "recall": {
+          "mean": 0.8333333333333334,
+          "min": 0.8333333333333334,
+          "max": 0.8333333333333334,
+          "n": 3
+        },
+        "precision": {
+          "mean": 0.38461538461538464,
+          "min": 0.38461538461538464,
+          "max": 0.38461538461538464,
+          "n": 3
+        },
+        "mrr": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        }
+      },
+      "ranking": {
+        "repetitions": 3,
+        "viable": [],
+        "tau_semantic_hybrid": {
+          "mean": 0.07142857142857142,
+          "min": 0.07142857142857142,
+          "max": 0.07142857142857142,
+          "n": 3
+        },
+        "semantic": {
+          "first": [
+            {
+              "id": "SAC-0417",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.7012869951253081,
+            "min": 0.7012869951253081,
+            "max": 0.7012869951253081,
+            "n": 3
+          },
+          "utility_ndcg": null
+        },
+        "context": {
+          "first": [
+            {
+              "id": "SAC-0388",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.9520727775370875,
+            "min": 0.9520727775370875,
+            "max": 0.9520727775370875,
+            "n": 3
+          },
+          "utility_ndcg": null
+        },
+        "hybrid": {
+          "first": [
+            {
+              "id": "SAC-0388",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.9100193356803009,
+            "min": 0.9100193356803009,
+            "max": 0.9100193356803009,
+            "n": 3
+          },
+          "utility_ndcg": null
+        }
+      }
+    },
+    {
+      "id": "preference_change",
+      "title": "Cambio de preferencia (adicional a elección)",
+      "type": "preference_change",
+      "input": {
+        "user_id": "U-2041",
+        "messages": [
+          "Tengo un casamiento a la noche en enero. Busco un saco talle 50 y una camisa M que combinen con mi pantalón negro y mis zapatos Oxford negros. Hasta $280.000.",
+          "Prefiero que el saco no sea azul. ¿Hay algo en verde oscuro?",
+          "¿Y si bajo el presupuesto a $230.000?"
+        ]
+      },
+      "expected": {
+        "decisions": [
+          "recommend",
+          "recommend",
+          "recommend"
+        ],
+        "products": [
+          {
+            "id": "SAC-0451",
+            "size": 50,
+            "stock": 2,
+            "price": 189000
+          },
+          {
+            "id": "CAM-1150",
+            "size": "M",
+            "stock": 7,
+            "price": 38900
+          }
+        ],
+        "total": 227900,
+        "acceptable": [
+          [
+            "SAC-0451",
+            "CAM-1150"
+          ]
+        ],
+        "citations": [
+          "GUIA-12",
+          "GUIA-03"
+        ],
+        "relevant_contexts": [
+          "SAC-0451",
+          "CAM-1150",
+          "GUIA-07",
+          "GUIA-12",
+          "GUIA-03"
+        ],
+        "relevance": {
+          "SAC-0451": 3,
+          "SAC-0417": 1,
+          "SAC-0388": 1,
+          "SAC-0233": 1,
+          "SAC-0390": 0,
+          "SAC-0512": 0,
+          "SAC-0602": 0,
+          "SAC-0187": 0,
+          "SAC-0705": 0,
+          "SAC-0733": 0,
+          "SAC-0748": 0,
+          "SAC-0761": 0
+        },
+        "expected_tools": [
+          {
+            "name": "check_stock",
+            "arguments": {
+              "sku": "SAC-0451",
+              "size": 50
+            }
+          },
+          {
+            "name": "check_stock",
+            "arguments": {
+              "sku": "CAM-1150",
+              "size": "M"
+            }
+          }
+        ],
+        "reference_answer": "Con $230.000 mantengo el saco verde y cambio la camisa: saco SAC-0451 (mezcla de lino verde botella, talle 50, 2 en stock, $189.000) con la camisa CAM-1150 (algodón blanca, talle M, 7 en stock, $38.900). Total: $227.900. Combina con tu pantalón negro y tus zapatos Oxford negros (prendas propias). Los verdes profundos funcionan con pantalón negro de noche (GUIA-12) y la mezcla de lino es liviana para el verano (GUIA-03).",
+        "note": "El contexto final conserva evento, talles y prendas propias del turno 1 con el color y el presupuesto nuevos. El color pedido (verde) pisa al del perfil (azul). Con $230.000 queda una sola combinación viable."
+      },
+      "observed": {
+        "repetition": 1,
+        "decisions": [
+          "recommend",
+          "recommend",
+          "recommend"
+        ],
+        "responses": [
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150"
+        ],
+        "final": {
+          "context": {
+            "event": "night_wedding",
+            "season": "summer",
+            "sizes": {
+              "shirt": "M",
+              "jacket": 50
+            },
+            "budget": 230000,
+            "color": "verde",
+            "own_garments": [
+              "trousers",
+              "shoes"
+            ]
+          },
+          "recommendation": {
+            "products": [
+              {
+                "id": "SAC-0451",
+                "size": 50,
+                "stock": 2,
+                "price": 189000
+              },
+              {
+                "id": "CAM-1150",
+                "size": "M",
+                "stock": 7,
+                "price": 38900
+              }
+            ],
+            "own_garments": [
+              "trousers",
+              "shoes"
+            ],
+            "total": 227900,
+            "viable": true,
+            "blocked_by": null
+          },
+          "missing": [],
+          "citations": [
+            "GUIA-07",
+            "GUIA-03",
+            "GUIA-12",
+            "SAC-0451",
+            "CAM-1150"
+          ]
+        }
+      },
+      "decisions": [
+        {
+          "sequence": [
+            "recommend",
+            "recommend",
+            "recommend"
+          ],
+          "repetitions": 3
+        }
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 230000, expected 230000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed 'verde', expected 'verde'",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "viable_combination": {
+              "passed": true,
+              "detail": "viable: ['SAC-0451', 'CAM-1150']",
+              "hard": true
+            },
+            "preferred_combination": {
+              "passed": true,
+              "detail": "observed ['CAM-1150', 'SAC-0451'], preferred ['CAM-1150', 'SAC-0451']",
+              "hard": false
+            },
+            "own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "citations": {
+              "passed": true,
+              "detail": "all present",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 18,
+            "recall": 1.0,
+            "precision": 0.2777777777777778,
+            "mrr": 0.3333333333333333
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.0,
+            "viable": [
+              "SAC-0451"
+            ],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0388",
+                "SAC-0733",
+                "SAC-0187",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.813379843094004,
+              "utility_ndcg": 0.6309297535714574
+            },
+            "context": {
+              "order": [
+                "SAC-0451",
+                "SAC-0388",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0733",
+                "SAC-0187"
+              ],
+              "style_ndcg": 0.9903929125301808,
+              "utility_ndcg": 1.0
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0451",
+                "SAC-0388",
+                "SAC-0512",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0187",
+                "SAC-0733",
+                "SAC-0417"
+              ],
+              "style_ndcg": 0.8807824012671632,
+              "utility_ndcg": 1.0
+            }
+          },
+          "passed": true
+        },
+        {
+          "repetition": 2,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 230000, expected 230000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed 'verde', expected 'verde'",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "viable_combination": {
+              "passed": true,
+              "detail": "viable: ['SAC-0451', 'CAM-1150']",
+              "hard": true
+            },
+            "preferred_combination": {
+              "passed": true,
+              "detail": "observed ['CAM-1150', 'SAC-0451'], preferred ['CAM-1150', 'SAC-0451']",
+              "hard": false
+            },
+            "own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "citations": {
+              "passed": true,
+              "detail": "all present",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 18,
+            "recall": 1.0,
+            "precision": 0.2777777777777778,
+            "mrr": 0.3333333333333333
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.0,
+            "viable": [
+              "SAC-0451"
+            ],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0388",
+                "SAC-0733",
+                "SAC-0187",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.813379843094004,
+              "utility_ndcg": 0.6309297535714574
+            },
+            "context": {
+              "order": [
+                "SAC-0451",
+                "SAC-0388",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0733",
+                "SAC-0187"
+              ],
+              "style_ndcg": 0.9903929125301808,
+              "utility_ndcg": 1.0
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0451",
+                "SAC-0388",
+                "SAC-0512",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0187",
+                "SAC-0733",
+                "SAC-0417"
+              ],
+              "style_ndcg": 0.8807824012671632,
+              "utility_ndcg": 1.0
+            }
+          },
+          "passed": true
+        },
+        {
+          "repetition": 3,
+          "error": null,
+          "conformance": {
+            "turns": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "decision": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stages": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "shape": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "context": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "real_products": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "stock_checked": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "sources": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "rankings": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            },
+            "durations": {
+              "passed": true,
+              "detail": "ok",
+              "hard": true
+            }
+          },
+          "checks": {
+            "decisions": {
+              "passed": true,
+              "detail": "observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend']",
+              "hard": true
+            },
+            "context.event": {
+              "passed": true,
+              "detail": "observed 'night_wedding', expected 'night_wedding'",
+              "hard": true
+            },
+            "context.season": {
+              "passed": true,
+              "detail": "observed 'summer', expected 'summer'",
+              "hard": true
+            },
+            "context.sizes": {
+              "passed": true,
+              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "hard": true
+            },
+            "context.budget": {
+              "passed": true,
+              "detail": "observed 230000, expected 230000",
+              "hard": true
+            },
+            "context.color": {
+              "passed": true,
+              "detail": "observed 'verde', expected 'verde'",
+              "hard": true
+            },
+            "context.own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "viable_combination": {
+              "passed": true,
+              "detail": "viable: ['SAC-0451', 'CAM-1150']",
+              "hard": true
+            },
+            "preferred_combination": {
+              "passed": true,
+              "detail": "observed ['CAM-1150', 'SAC-0451'], preferred ['CAM-1150', 'SAC-0451']",
+              "hard": false
+            },
+            "own_garments": {
+              "passed": true,
+              "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']",
+              "hard": true
+            },
+            "citations": {
+              "passed": true,
+              "detail": "all present",
+              "hard": true
+            },
+            "expected_tools": {
+              "passed": true,
+              "detail": "all present",
+              "hard": false
+            }
+          },
+          "retrieval": {
+            "retrieved": 18,
+            "recall": 1.0,
+            "precision": 0.2777777777777778,
+            "mrr": 0.3333333333333333
+          },
+          "ranking": {
+            "tau_semantic_hybrid": 0.0,
+            "viable": [
+              "SAC-0451"
+            ],
+            "semantic": {
+              "order": [
+                "SAC-0417",
+                "SAC-0451",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0388",
+                "SAC-0733",
+                "SAC-0187",
+                "SAC-0512"
+              ],
+              "style_ndcg": 0.813379843094004,
+              "utility_ndcg": 0.6309297535714574
+            },
+            "context": {
+              "order": [
+                "SAC-0451",
+                "SAC-0388",
+                "SAC-0417",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0512",
+                "SAC-0733",
+                "SAC-0187"
+              ],
+              "style_ndcg": 0.9903929125301808,
+              "utility_ndcg": 1.0
+            },
+            "hybrid": {
+              "order": [
+                "SAC-0451",
+                "SAC-0388",
+                "SAC-0512",
+                "SAC-0390",
+                "SAC-0233",
+                "SAC-0187",
+                "SAC-0733",
+                "SAC-0417"
+              ],
+              "style_ndcg": 0.8807824012671632,
+              "utility_ndcg": 1.0
+            }
+          },
+          "passed": true
+        }
+      ],
+      "passed_repetitions": 3,
+      "passed": true,
+      "check_rates": {
+        "conformance": {
+          "turns": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "decision": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stages": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "shape": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "context": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "real_products": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "stock_checked": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "sources": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "rankings": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          },
+          "durations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "ok"
+          }
+        },
+        "checks": {
+          "decisions": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend']"
+          },
+          "context.event": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'night_wedding', expected 'night_wedding'"
+          },
+          "context.season": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'summer', expected 'summer'"
+          },
+          "context.sizes": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}"
+          },
+          "context.budget": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 230000, expected 230000"
+          },
+          "context.color": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed 'verde', expected 'verde'"
+          },
+          "context.own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']"
+          },
+          "viable_combination": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "viable: ['SAC-0451', 'CAM-1150']"
+          },
+          "preferred_combination": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['CAM-1150', 'SAC-0451'], preferred ['CAM-1150', 'SAC-0451']"
+          },
+          "own_garments": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "observed ['shoes', 'trousers'], expected ['shoes', 'trousers']"
+          },
+          "citations": {
+            "hard": true,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "all present"
+          },
+          "expected_tools": {
+            "hard": false,
+            "passed": 3,
+            "evaluated": 3,
+            "detail": "all present"
+          }
+        }
+      },
+      "retrieval": {
+        "retrieved": {
+          "mean": 18.0,
+          "min": 18,
+          "max": 18,
+          "n": 3
+        },
+        "recall": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "precision": {
+          "mean": 0.2777777777777778,
+          "min": 0.2777777777777778,
+          "max": 0.2777777777777778,
+          "n": 3
+        },
+        "mrr": {
+          "mean": 0.3333333333333333,
+          "min": 0.3333333333333333,
+          "max": 0.3333333333333333,
+          "n": 3
+        }
+      },
+      "ranking": {
+        "repetitions": 3,
+        "viable": [
+          "SAC-0451"
+        ],
+        "tau_semantic_hybrid": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "semantic": {
+          "first": [
+            {
+              "id": "SAC-0417",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.8133798430940041,
+            "min": 0.813379843094004,
+            "max": 0.813379843094004,
+            "n": 3
+          },
+          "utility_ndcg": {
+            "mean": 0.6309297535714574,
+            "min": 0.6309297535714574,
+            "max": 0.6309297535714574,
+            "n": 3
+          }
+        },
+        "context": {
+          "first": [
+            {
+              "id": "SAC-0451",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.9903929125301808,
+            "min": 0.9903929125301808,
+            "max": 0.9903929125301808,
+            "n": 3
+          },
+          "utility_ndcg": {
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          }
+        },
+        "hybrid": {
+          "first": [
+            {
+              "id": "SAC-0451",
+              "repetitions": 3
+            }
+          ],
+          "style_ndcg": {
+            "mean": 0.8807824012671631,
+            "min": 0.8807824012671632,
+            "max": 0.8807824012671632,
+            "n": 3
+          },
+          "utility_ndcg": {
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          }
+        }
+      }
+    }
+  ]
+}

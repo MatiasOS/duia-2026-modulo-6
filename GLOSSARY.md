@@ -11,7 +11,7 @@ Agrupado en dos contextos: dominio (vestuario) y evaluación.
 - **Guía de estilo** — texto de recomendación (p. ej. "con pantalón negro funcionan azul marino, gris carbón y verdes profundos de noche"). Se cita como evidencia de la recomendación.
 - **Conjunto (outfit)** — combinación de prendas propias + productos del catálogo propuesta al usuario.
 - **Prenda** — unidad de vestuario (saco, camisa, pantalón, zapatos).
-- **Talle** — tamaño de la prenda (numérico para sacos, p. ej. 50; letra para camisas, p. ej. M).
+- **Talle** — tamaño de la prenda (numérico para sacos, pantalones y zapatos, p. ej. 50; letra para camisas, p. ej. M).
 - **Stock** — unidades disponibles de un producto en un talle dado.
 - **Restricción** — condición dura que limita la búsqueda: talle, presupuesto, color, ocasión, temporada. Filtra: lo que la incumple no se recomienda. El color es restricción cuando el usuario lo pide en la conversación.
 - **Preferencia** — gusto del usuario que sale de su perfil (color habitual, tela, estilo, rango de precio). Ordena entre lo viable; no filtra. Lo dicho en la conversación la pisa.
@@ -56,7 +56,7 @@ Agrupado en dos contextos: dominio (vestuario) y evaluación.
 - **Fairness por grupo** — comparar una métrica entre subgrupos (aquí, por talle).
 - **Calibración del juez** — comparar los veredictos del juez LLM contra ejemplos etiquetados a mano antes de confiar en él.
 - **Acuerdo entre frameworks** — qué tan parecidos son los scores de dos frameworks para la misma métrica (la base de la meta-evaluación).
-- **Etapa (span)** — nodo cronometrado del pipeline dentro de un turno (entender el pedido, retrieval, stock, ranking, generación).
+- **Etapa (span)** — nodo cronometrado del pipeline dentro de un turno (entender el pedido, retrieval, perfil, stock, ranking, generación).
 - **Latencia** — cuánto tarda una etapa o un turno completo (en ms).
 - **Percentil (p95)** — valor bajo el cual cae el 95% de las mediciones; más robusto a outliers que el promedio.
 - **Observabilidad / trazabilidad** — registrar qué pasó y cuánto tardó en cada etapa, para diagnosticar dónde se pierde tiempo.

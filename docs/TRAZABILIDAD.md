@@ -29,7 +29,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 
 | Requisito | Verificación o entregable | Dueño | Estado |
 | --- | --- | --- | --- |
-| Desarrollar en Python; indicar qué función cumple cada framework y justificar alternativas | `docs/INFORME.md` §4, ADR-0009 | Agustín | listo, a la espera del acuerdo del equipo |
+| Desarrollar en Python; indicar qué función cumple cada framework y justificar alternativas | `docs/INFORME.md` §4, ADR-0009 | Agustín | listo |
 | Documentar el corpus y la estrategia de recuperación | `docs/INFRA.md`, `docs/RAG.md` (incluye guías por faceta) | Jesús | listo |
 | Identificar las fuentes que respaldan la respuesta | `Turn.citations`; `conformance.sources` | Agustín | listo |
 | Contemplar la evidencia insuficiente | caso `insufficient_evidence` | Agustín | listo: 3/3 offline, 8/8 con Groq |
@@ -76,7 +76,6 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 
 ## Decisiones abiertas
 
-- **Acuerdo del equipo** sobre el contrato (revisión 2) y los ADR 0005–0009.
 - **Etiquetas sin revisión humana:** las relevancias de estilo de `cases.json`. Las de `eval/judge/calibration.json` están firmadas.
 - **Fecha de entrega e hitos:** no figuran en el repo.
 

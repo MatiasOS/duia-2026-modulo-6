@@ -1,6 +1,6 @@
 # ADR-0008 · Modelo del agente: Qwen3.8-27B en Groq, configurable
 
-**Estado:** Propuesta (pendiente de acuerdo del equipo)
+**Estado:** Aceptada
 
 ## Contexto
 

@@ -207,4 +207,4 @@ Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 - [x] Etiquetas de calibración del juez firmadas (`eval/judge/calibration.json`)
 - [x] Informe con diagrama, resultados, hallazgos y limitaciones (`docs/INFORME.md`)
 - [ ] Revisión humana de las relevancias de estilo de `cases.json`
-- [ ] Acuerdo del equipo sobre los ADR propuestos
+- [x] Acuerdo del equipo sobre el contrato (revisión 2) y los ADR 0005 a 0010

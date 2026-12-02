@@ -1,6 +1,6 @@
 # ADR-0001 · Evaluación comparativa multi-framework
 
-**Estado:** Aceptada. ADR-0006 (propuesta) acota su alcance: el juez propio es obligatorio y la comparación multi-framework pasa a extensión. ADR-0011 (aceptada) restituye RAGAS y DeepEval como obligatorios.
+**Estado:** Aceptada. ADR-0006 (aceptada) acota su alcance: el juez propio es obligatorio y la comparación multi-framework pasa a extensión. ADR-0011 (aceptada) restituye RAGAS y DeepEval como obligatorios.
 
 ## Contexto
 

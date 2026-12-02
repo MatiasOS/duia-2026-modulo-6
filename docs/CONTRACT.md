@@ -2,7 +2,7 @@
 
 Contrato entre la implementación (agente) y la evaluación. Define la interfaz, la entrada y el trace. La realización en código está en `eval/contract.py`; lo que este documento llama invariante lo verifica `eval/metrics/conformance.py`.
 
-**Estado: revisión 2, propuesta.** Reemplaza a la revisión 1 y necesita el acuerdo de implementación antes de darse por cerrada. Los cambios están listados al final.
+**Estado: revisión 2, aceptada.** Reemplaza a la revisión 1. El agente (`src/agent/`) la implementa y las corridas finales la verifican (`eval/results/final-offline/`, `eval/results/final-groq/`). Los cambios están listados al final.
 
 Los nombres de campos y los valores de los vocabularios están en inglés, como todo el código (`AGENTS.md`, regla 9). La sección Vocabularios cerrados dice qué significa cada uno.
 

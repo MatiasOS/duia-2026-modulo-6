@@ -1,18 +1,18 @@
 # Benchmark · Outfit assistant
 
-Run `delivery-llm` · 2026-11-23 14:49:35 · assistant `src.agent:OutfitAssistant` · 1 repetition(s) · Python 3.11.18 · commit `82a5a11`
+Run `final-groq` · 2026-12-02 14:03:47 · assistant `src.agent:OutfitAssistant` · 8 repetition(s) · Python 3.11.15 · commit `9171b71`
 
-Agent: llm `groq`, llm_mode `on`, agent_model `qwen/qwen3.8-27b`, temperature `0.05`, max_tokens `1024`, prompt_version `rag-v1`, embedding_model `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, admin_overrides `['llm', 'assistant', 'prompts']`
+Agent: llm `groq`, llm_mode `on`, llm_unavailable `None`, agent_model `qwen/qwen3.8-27b`, temperature `0.0`, max_tokens `1024`, prompt_version `rag-v1`, prompt_hash `2fa8cf6133f6`, embedding_model `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, admin_overrides `[]`
 
 **Result: 5/5 cases passed.** A case passes when every hard check (contract conformance and case checks) passes in every repetition. Soft checks are reported as DIFFERS and never fail a case.
 
 | Case | Type | Observed decisions | Repetitions passed | Result |
 | --- | --- | --- | --- | --- |
-| `typical_case` | typical | clarify → recommend → recommend | 1/1 | PASSED |
-| `missing_data` | missing_data | clarify | 1/1 | PASSED |
-| `insufficient_evidence` | insufficient_evidence | no_evidence | 1/1 | PASSED |
-| `unmet_constraint` | unmet_constraint | ask_change | 1/1 | PASSED |
-| `preference_change` | preference_change | recommend → recommend → recommend | 1/1 | PASSED |
+| `typical_case` | typical | clarify → recommend → recommend | 8/8 | PASSED |
+| `missing_data` | missing_data | clarify | 8/8 | PASSED |
+| `insufficient_evidence` | insufficient_evidence | no_evidence | 8/8 | PASSED |
+| `unmet_constraint` | unmet_constraint | ask_change | 8/8 | PASSED |
+| `preference_change` | preference_change | recommend → recommend → recommend | 8/8 | PASSED |
 
 ## `typical_case` — Caso típico (exitoso)
 
@@ -113,7 +113,7 @@ Agent: llm `groq`, llm_mode `on`, agent_model `qwen/qwen3.8-27b`, temperature `0
 }
 ```
 
-### Observed output
+### Observed output (repetition 1)
 
 1. **clarify** — Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?
 2. **recommend** — **Del catálogo** (verificado contra el stock):
@@ -204,30 +204,32 @@ Final turn:
 
 ### Validation result
 
-| Check | Kind | Result | Detail |
-| --- | --- | --- | --- |
-| `conformance.turns` | hard | PASS | ok |
-| `conformance.decision` | hard | PASS | ok |
-| `conformance.stages` | hard | PASS | ok |
-| `conformance.shape` | hard | PASS | ok |
-| `conformance.context` | hard | PASS | ok |
-| `conformance.real_products` | hard | PASS | ok |
-| `conformance.stock_checked` | hard | PASS | ok |
-| `conformance.sources` | hard | PASS | ok |
-| `conformance.rankings` | hard | PASS | ok |
-| `conformance.durations` | hard | PASS | ok |
-| `checks.decisions` | hard | PASS | observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend'] |
-| `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
-| `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
-| `checks.context.budget` | hard | PASS | observed 280000, expected 280000 |
-| `checks.context.color` | hard | PASS | observed None, expected None |
-| `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
-| `checks.viable_combination` | hard | PASS | viable: ['SAC-0388', 'CAM-1102'] |
-| `checks.preferred_combination` | soft | PASS | observed ['CAM-1102', 'SAC-0388'], preferred ['CAM-1102', 'SAC-0388'] |
-| `checks.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
-| `checks.citations` | hard | PASS | all present |
-| `checks.expected_tools` | soft | PASS | all present |
+Repetitions: how many of the repetitions that evaluated the check passed it. Detail: the first repetition that did not pass, or the first one.
+
+| Check | Kind | Result | Repetitions | Detail |
+| --- | --- | --- | --- | --- |
+| `conformance.turns` | hard | PASS | 8/8 | ok |
+| `conformance.decision` | hard | PASS | 8/8 | ok |
+| `conformance.stages` | hard | PASS | 8/8 | ok |
+| `conformance.shape` | hard | PASS | 8/8 | ok |
+| `conformance.context` | hard | PASS | 8/8 | ok |
+| `conformance.real_products` | hard | PASS | 8/8 | ok |
+| `conformance.stock_checked` | hard | PASS | 8/8 | ok |
+| `conformance.sources` | hard | PASS | 8/8 | ok |
+| `conformance.rankings` | hard | PASS | 8/8 | ok |
+| `conformance.durations` | hard | PASS | 8/8 | ok |
+| `checks.decisions` | hard | PASS | 8/8 | observed ['clarify', 'recommend', 'recommend'], expected ['clarify', 'recommend', 'recommend'] |
+| `checks.context.event` | hard | PASS | 8/8 | observed 'night_wedding', expected 'night_wedding' |
+| `checks.context.season` | hard | PASS | 8/8 | observed 'summer', expected 'summer' |
+| `checks.context.sizes` | hard | PASS | 8/8 | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.budget` | hard | PASS | 8/8 | observed 280000, expected 280000 |
+| `checks.context.color` | hard | PASS | 8/8 | observed None, expected None |
+| `checks.context.own_garments` | hard | PASS | 8/8 | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
+| `checks.viable_combination` | hard | PASS | 8/8 | viable: ['SAC-0388', 'CAM-1102'] |
+| `checks.preferred_combination` | soft | PASS | 8/8 | observed ['CAM-1102', 'SAC-0388'], preferred ['CAM-1102', 'SAC-0388'] |
+| `checks.own_garments` | hard | PASS | 8/8 | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
+| `checks.citations` | hard | PASS | 8/8 | all present |
+| `checks.expected_tools` | soft | PASS | 8/8 | all present |
 
 
 ## `missing_data` — Dato faltante
@@ -252,7 +254,7 @@ Final turn:
 }
 ```
 
-### Observed output
+### Observed output (repetition 1)
 
 1. **clarify** — Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?
 
@@ -281,28 +283,30 @@ Final turn:
 
 ### Validation result
 
-| Check | Kind | Result | Detail |
-| --- | --- | --- | --- |
-| `conformance.turns` | hard | PASS | ok |
-| `conformance.decision` | hard | PASS | ok |
-| `conformance.stages` | hard | PASS | ok |
-| `conformance.shape` | hard | PASS | ok |
-| `conformance.context` | hard | PASS | ok |
-| `conformance.real_products` | hard | PASS | ok |
-| `conformance.stock_checked` | hard | PASS | ok |
-| `conformance.sources` | hard | PASS | ok |
-| `conformance.rankings` | hard | PASS | ok |
-| `conformance.durations` | hard | PASS | ok |
-| `checks.decisions` | hard | PASS | observed ['clarify'], expected ['clarify'] |
-| `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
-| `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {}, expected {} |
-| `checks.context.budget` | hard | PASS | observed None, expected None |
-| `checks.context.color` | hard | PASS | observed None, expected None |
-| `checks.context.own_garments` | hard | PASS | observed ['trousers'], expected ['trousers'] |
-| `checks.no_recommendation` | hard | PASS | must not carry a recommendation |
-| `checks.missing` | hard | PASS | observed ['sizes', 'budget'], must ask for ['sizes'] |
-| `checks.expected_tools` | soft | PASS | 0 calls, none expected |
+Repetitions: how many of the repetitions that evaluated the check passed it. Detail: the first repetition that did not pass, or the first one.
+
+| Check | Kind | Result | Repetitions | Detail |
+| --- | --- | --- | --- | --- |
+| `conformance.turns` | hard | PASS | 8/8 | ok |
+| `conformance.decision` | hard | PASS | 8/8 | ok |
+| `conformance.stages` | hard | PASS | 8/8 | ok |
+| `conformance.shape` | hard | PASS | 8/8 | ok |
+| `conformance.context` | hard | PASS | 8/8 | ok |
+| `conformance.real_products` | hard | PASS | 8/8 | ok |
+| `conformance.stock_checked` | hard | PASS | 8/8 | ok |
+| `conformance.sources` | hard | PASS | 8/8 | ok |
+| `conformance.rankings` | hard | PASS | 8/8 | ok |
+| `conformance.durations` | hard | PASS | 8/8 | ok |
+| `checks.decisions` | hard | PASS | 8/8 | observed ['clarify'], expected ['clarify'] |
+| `checks.context.event` | hard | PASS | 8/8 | observed 'night_wedding', expected 'night_wedding' |
+| `checks.context.season` | hard | PASS | 8/8 | observed 'summer', expected 'summer' |
+| `checks.context.sizes` | hard | PASS | 8/8 | observed {}, expected {} |
+| `checks.context.budget` | hard | PASS | 8/8 | observed None, expected None |
+| `checks.context.color` | hard | PASS | 8/8 | observed None, expected None |
+| `checks.context.own_garments` | hard | PASS | 8/8 | observed ['trousers'], expected ['trousers'] |
+| `checks.no_recommendation` | hard | PASS | 8/8 | must not carry a recommendation |
+| `checks.missing` | hard | PASS | 8/8 | observed ['sizes', 'budget'], must ask for ['sizes'] |
+| `checks.expected_tools` | soft | PASS | 8/8 | 0 calls, none expected |
 
 
 ## `insufficient_evidence` — Búsqueda con evidencia insuficiente
@@ -323,7 +327,7 @@ Final turn:
 }
 ```
 
-### Observed output
+### Observed output (repetition 1)
 
 1. **no_evidence** — No encontré guías de estilo que cubran ese evento «gala de disfraces espacial en la playa», así que no tengo evidencia suficiente para fundamentar una recomendación. ¿Me contás qué nivel de formalidad tiene o a qué evento se parece (por ejemplo, un casamiento de noche)?
 
@@ -351,26 +355,28 @@ Final turn:
 
 ### Validation result
 
-| Check | Kind | Result | Detail |
-| --- | --- | --- | --- |
-| `conformance.turns` | hard | PASS | ok |
-| `conformance.decision` | hard | PASS | ok |
-| `conformance.stages` | hard | PASS | ok |
-| `conformance.shape` | hard | PASS | ok |
-| `conformance.context` | hard | PASS | ok |
-| `conformance.real_products` | hard | PASS | ok |
-| `conformance.stock_checked` | hard | PASS | ok |
-| `conformance.sources` | hard | PASS | ok |
-| `conformance.rankings` | hard | PASS | ok |
-| `conformance.durations` | hard | PASS | ok |
-| `checks.decisions` | hard | PASS | observed ['no_evidence'], expected ['no_evidence'] |
-| `checks.context.event` | hard | PASS | observed 'other', expected 'other' |
-| `checks.context.season` | hard | PASS | observed None, expected None |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50'}, expected {'jacket': '50'} |
-| `checks.context.budget` | hard | PASS | observed 250000, expected 250000 |
-| `checks.context.color` | hard | PASS | observed None, expected None |
-| `checks.context.own_garments` | hard | PASS | observed ['trousers'], expected ['trousers'] |
-| `checks.no_recommendation` | hard | PASS | must not carry a recommendation |
+Repetitions: how many of the repetitions that evaluated the check passed it. Detail: the first repetition that did not pass, or the first one.
+
+| Check | Kind | Result | Repetitions | Detail |
+| --- | --- | --- | --- | --- |
+| `conformance.turns` | hard | PASS | 8/8 | ok |
+| `conformance.decision` | hard | PASS | 8/8 | ok |
+| `conformance.stages` | hard | PASS | 8/8 | ok |
+| `conformance.shape` | hard | PASS | 8/8 | ok |
+| `conformance.context` | hard | PASS | 8/8 | ok |
+| `conformance.real_products` | hard | PASS | 8/8 | ok |
+| `conformance.stock_checked` | hard | PASS | 8/8 | ok |
+| `conformance.sources` | hard | PASS | 8/8 | ok |
+| `conformance.rankings` | hard | PASS | 8/8 | ok |
+| `conformance.durations` | hard | PASS | 8/8 | ok |
+| `checks.decisions` | hard | PASS | 8/8 | observed ['no_evidence'], expected ['no_evidence'] |
+| `checks.context.event` | hard | PASS | 8/8 | observed 'other', expected 'other' |
+| `checks.context.season` | hard | PASS | 8/8 | observed None, expected None |
+| `checks.context.sizes` | hard | PASS | 8/8 | observed {'jacket': '50'}, expected {'jacket': '50'} |
+| `checks.context.budget` | hard | PASS | 8/8 | observed 250000, expected 250000 |
+| `checks.context.color` | hard | PASS | 8/8 | observed None, expected None |
+| `checks.context.own_garments` | hard | PASS | 8/8 | observed ['trousers'], expected ['trousers'] |
+| `checks.no_recommendation` | hard | PASS | 8/8 | must not carry a recommendation |
 
 
 ## `unmet_constraint` — Restricción incumplida (sin combinación viable)
@@ -426,7 +432,7 @@ Final turn:
 }
 ```
 
-### Observed output
+### Observed output (repetition 1)
 
 1. **ask_change** — Revisé el stock de 8 productos y no hay una combinación que cumpla todo a la vez. Lo que bloquea es el presupuesto. Las más económicas que cumplen lo demás: SAC-0233 = $134.000; SAC-0388 = $198.500. ¿Podés subir el presupuesto o preferís sacar algo?
 
@@ -462,29 +468,31 @@ Final turn:
 
 ### Validation result
 
-| Check | Kind | Result | Detail |
-| --- | --- | --- | --- |
-| `conformance.turns` | hard | PASS | ok |
-| `conformance.decision` | hard | PASS | ok |
-| `conformance.stages` | hard | PASS | ok |
-| `conformance.shape` | hard | PASS | ok |
-| `conformance.context` | hard | PASS | ok |
-| `conformance.real_products` | hard | PASS | ok |
-| `conformance.stock_checked` | hard | PASS | ok |
-| `conformance.sources` | hard | PASS | ok |
-| `conformance.rankings` | hard | PASS | ok |
-| `conformance.durations` | hard | PASS | ok |
-| `checks.decisions` | hard | PASS | observed ['ask_change'], expected ['ask_change'] |
-| `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
-| `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '56'}, expected {'jacket': '56'} |
-| `checks.context.budget` | hard | PASS | observed 120000, expected 120000 |
-| `checks.context.color` | hard | PASS | observed None, expected None |
-| `checks.context.own_garments` | hard | PASS | observed ['trousers'], expected ['trousers'] |
-| `checks.no_products` | hard | PASS | must state that no combination is viable and offer no products |
-| `checks.constraint` | hard | PASS | observed 'budget', acceptable ['budget', 'season'] |
-| `checks.preferred_constraint` | soft | PASS | observed 'budget', preferred 'budget' |
-| `checks.expected_tools` | soft | PASS | all present |
+Repetitions: how many of the repetitions that evaluated the check passed it. Detail: the first repetition that did not pass, or the first one.
+
+| Check | Kind | Result | Repetitions | Detail |
+| --- | --- | --- | --- | --- |
+| `conformance.turns` | hard | PASS | 8/8 | ok |
+| `conformance.decision` | hard | PASS | 8/8 | ok |
+| `conformance.stages` | hard | PASS | 8/8 | ok |
+| `conformance.shape` | hard | PASS | 8/8 | ok |
+| `conformance.context` | hard | PASS | 8/8 | ok |
+| `conformance.real_products` | hard | PASS | 8/8 | ok |
+| `conformance.stock_checked` | hard | PASS | 8/8 | ok |
+| `conformance.sources` | hard | PASS | 8/8 | ok |
+| `conformance.rankings` | hard | PASS | 8/8 | ok |
+| `conformance.durations` | hard | PASS | 8/8 | ok |
+| `checks.decisions` | hard | PASS | 8/8 | observed ['ask_change'], expected ['ask_change'] |
+| `checks.context.event` | hard | PASS | 8/8 | observed 'night_wedding', expected 'night_wedding' |
+| `checks.context.season` | hard | PASS | 8/8 | observed 'summer', expected 'summer' |
+| `checks.context.sizes` | hard | PASS | 8/8 | observed {'jacket': '56'}, expected {'jacket': '56'} |
+| `checks.context.budget` | hard | PASS | 8/8 | observed 120000, expected 120000 |
+| `checks.context.color` | hard | PASS | 8/8 | observed None, expected None |
+| `checks.context.own_garments` | hard | PASS | 8/8 | observed ['trousers'], expected ['trousers'] |
+| `checks.no_products` | hard | PASS | 8/8 | must state that no combination is viable and offer no products |
+| `checks.constraint` | hard | PASS | 8/8 | observed 'budget', acceptable ['budget', 'season'] |
+| `checks.preferred_constraint` | soft | PASS | 8/8 | observed 'budget', preferred 'budget' |
+| `checks.expected_tools` | soft | PASS | 8/8 | all present |
 
 
 ## `preference_change` — Cambio de preferencia (adicional a elección)
@@ -571,7 +579,7 @@ Final turn:
 }
 ```
 
-### Observed output
+### Observed output (repetition 1)
 
 1. **recommend** — **Del catálogo** (verificado contra el stock):
 - **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)
@@ -579,11 +587,11 @@ Final turn:
 
 **Total: $253.400** · tu presupuesto: $280.000
 
-**Lo que ya tenés** (no se compra): zapatos Oxford negros, pantalón negro
+**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
 
 El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
 
-**Por qué combina:** Para tu casamiento de noche en verano, el saco tropical azul marino es ideal porque combina con tu pantalón negro y es una tela liviana apta para la estación (GUIA-03, GUIA-12). La camisa blanca de lino-algodón es clara y fresca, cumpliendo con la recomendación de usar camisa clara con saco oscuro en eventos nocturnos de verano (GUIA-07, CAM-1102). Este conjunto se adapta perfectamente a tus zapatos Oxford negros y respeta el código de vestimenta evitando el blanco total (GUIA-07).
+**Por qué combina:** Para tu casamiento de noche en verano, el saco tropical azul marino es ideal porque combina con tu pantalón negro y es una tela liviana apta para la estación (GUIA-03, GUIA-12). La camisa blanca de lino-algodón es clara y fresca, cumpliendo con la recomendación de usar camisa clara con saco oscuro en eventos nocturnos de verano (GUIA-07, CAM-1102). Este conjunto respeta el código de vestimenta evitando el blanco total y utilizando colores profundos que funcionan de noche (GUIA-07, GUIA-12).
 
 Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
 
@@ -595,11 +603,11 @@ Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
 
 **Total: $243.900** · tu presupuesto: $280.000
 
-**Lo que ya tenés** (no se compra): zapatos Oxford negros, pantalón negro
+**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
 
 El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.
 
-**Por qué combina:** Sí, tenés el saco verde botella (SAC-0451), que es liviano y perfecto para el verano (GUIA-03). Este tono combina idealmente con tu pantalón negro para la noche (GUIA-12) y, junto a la camisa blanca (CAM-1102), cumple con el código de etiqueta para un casamiento nocturno (GUIA-07).
+**Por qué combina:** Sí, tenés el saco de mezcla de lino verde botella, que es liviano y perfecto para el verano (GUIA-03). Este tono verde profundo combina idealmente con tu pantalón negro para la noche (GUIA-12), y la camisa blanca clara es la opción recomendada para un casamiento de noche (GUIA-07).
 
 Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102
 
@@ -611,7 +619,7 @@ Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102
 
 **Total: $227.900** · tu presupuesto: $230.000
 
-**Lo que ya tenés** (no se compra): zapatos Oxford negros, pantalón negro
+**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
 
 El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.
 
@@ -633,8 +641,8 @@ Final turn:
     "budget": 230000,
     "color": "verde",
     "own_garments": [
-      "shoes",
-      "trousers"
+      "trousers",
+      "shoes"
     ]
   },
   "recommendation": {
@@ -653,8 +661,8 @@ Final turn:
       }
     ],
     "own_garments": [
-      "shoes",
-      "trousers"
+      "trousers",
+      "shoes"
     ],
     "total": 227900,
     "viable": true,
@@ -673,52 +681,54 @@ Final turn:
 
 ### Validation result
 
-| Check | Kind | Result | Detail |
-| --- | --- | --- | --- |
-| `conformance.turns` | hard | PASS | ok |
-| `conformance.decision` | hard | PASS | ok |
-| `conformance.stages` | hard | PASS | ok |
-| `conformance.shape` | hard | PASS | ok |
-| `conformance.context` | hard | PASS | ok |
-| `conformance.real_products` | hard | PASS | ok |
-| `conformance.stock_checked` | hard | PASS | ok |
-| `conformance.sources` | hard | PASS | ok |
-| `conformance.rankings` | hard | PASS | ok |
-| `conformance.durations` | hard | PASS | ok |
-| `checks.decisions` | hard | PASS | observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend'] |
-| `checks.context.event` | hard | PASS | observed 'night_wedding', expected 'night_wedding' |
-| `checks.context.season` | hard | PASS | observed 'summer', expected 'summer' |
-| `checks.context.sizes` | hard | PASS | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
-| `checks.context.budget` | hard | PASS | observed 230000, expected 230000 |
-| `checks.context.color` | hard | PASS | observed 'verde', expected 'verde' |
-| `checks.context.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
-| `checks.viable_combination` | hard | PASS | viable: ['SAC-0451', 'CAM-1150'] |
-| `checks.preferred_combination` | soft | PASS | observed ['CAM-1150', 'SAC-0451'], preferred ['CAM-1150', 'SAC-0451'] |
-| `checks.own_garments` | hard | PASS | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
-| `checks.citations` | hard | PASS | all present |
-| `checks.expected_tools` | soft | PASS | all present |
+Repetitions: how many of the repetitions that evaluated the check passed it. Detail: the first repetition that did not pass, or the first one.
+
+| Check | Kind | Result | Repetitions | Detail |
+| --- | --- | --- | --- | --- |
+| `conformance.turns` | hard | PASS | 8/8 | ok |
+| `conformance.decision` | hard | PASS | 8/8 | ok |
+| `conformance.stages` | hard | PASS | 8/8 | ok |
+| `conformance.shape` | hard | PASS | 8/8 | ok |
+| `conformance.context` | hard | PASS | 8/8 | ok |
+| `conformance.real_products` | hard | PASS | 8/8 | ok |
+| `conformance.stock_checked` | hard | PASS | 8/8 | ok |
+| `conformance.sources` | hard | PASS | 8/8 | ok |
+| `conformance.rankings` | hard | PASS | 8/8 | ok |
+| `conformance.durations` | hard | PASS | 8/8 | ok |
+| `checks.decisions` | hard | PASS | 8/8 | observed ['recommend', 'recommend', 'recommend'], expected ['recommend', 'recommend', 'recommend'] |
+| `checks.context.event` | hard | PASS | 8/8 | observed 'night_wedding', expected 'night_wedding' |
+| `checks.context.season` | hard | PASS | 8/8 | observed 'summer', expected 'summer' |
+| `checks.context.sizes` | hard | PASS | 8/8 | observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'} |
+| `checks.context.budget` | hard | PASS | 8/8 | observed 230000, expected 230000 |
+| `checks.context.color` | hard | PASS | 8/8 | observed 'verde', expected 'verde' |
+| `checks.context.own_garments` | hard | PASS | 8/8 | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
+| `checks.viable_combination` | hard | PASS | 8/8 | viable: ['SAC-0451', 'CAM-1150'] |
+| `checks.preferred_combination` | soft | PASS | 8/8 | observed ['CAM-1150', 'SAC-0451'], preferred ['CAM-1150', 'SAC-0451'] |
+| `checks.own_garments` | hard | PASS | 8/8 | observed ['shoes', 'trousers'], expected ['shoes', 'trousers'] |
+| `checks.citations` | hard | PASS | 8/8 | all present |
+| `checks.expected_tools` | soft | PASS | 8/8 | all present |
 
 
 ## Retrieval (final turn, against `relevant_contexts`)
 
-- typical_case: 18 retrieved · recall 1.000 · precision 0.389 · MRR 1.000
-- unmet_constraint: 13 retrieved · recall 0.833 · precision 0.385 · MRR 1.000
-- preference_change: 18 retrieved · recall 1.000 · precision 0.278 · MRR 0.333
+- typical_case: n=8 · 18 retrieved · recall 1.000 · precision 0.389 · MRR 0.938 [0.500–1.000]
+- unmet_constraint: n=8 · 13 retrieved · recall 0.833 · precision 0.385 · MRR 1.000
+- preference_change: n=8 · 18 retrieved · recall 1.000 · precision 0.278 · MRR 0.333
 
 ## Ordering: semantic vs. context vs. hybrid (NDCG@5)
 
-- typical_case: τ(semantic, hybrid) 0.071 · viable ['SAC-0388', 'SAC-0451']
-    - semantic: first SAC-0417 · style NDCG 0.718 · utility NDCG 0.264
-    - context: first SAC-0388 · style NDCG 0.936 · utility NDCG 1.000
-    - hybrid: first SAC-0388 · style NDCG 0.936 · utility NDCG 1.000
-- unmet_constraint: τ(semantic, hybrid) 0.071 · viable none
-    - semantic: first SAC-0417 · style NDCG 0.701 · utility NDCG n/a
-    - context: first SAC-0388 · style NDCG 0.952 · utility NDCG n/a
-    - hybrid: first SAC-0388 · style NDCG 0.910 · utility NDCG n/a
-- preference_change: τ(semantic, hybrid) -0.071 · viable ['SAC-0451']
-    - semantic: first SAC-0417 · style NDCG 0.642 · utility NDCG 0.500
-    - context: first SAC-0451 · style NDCG 0.990 · utility NDCG 1.000
-    - hybrid: first SAC-0451 · style NDCG 0.890 · utility NDCG 1.000
+- typical_case: n=8 · τ(semantic, hybrid) 0.071 · viable ['SAC-0388', 'SAC-0451']
+    - semantic: first SAC-0417 (8/8) · style NDCG 0.736 [0.718–0.861] · utility NDCG 0.294 [0.264–0.501]
+    - context: first SAC-0388 (8/8) · style NDCG 0.936 · utility NDCG 1.000
+    - hybrid: first SAC-0388 (8/8) · style NDCG 0.936 · utility NDCG 1.000
+- unmet_constraint: n=8 · τ(semantic, hybrid) 0.071 · viable none
+    - semantic: first SAC-0417 (8/8) · style NDCG 0.701 · utility NDCG n/a
+    - context: first SAC-0388 (8/8) · style NDCG 0.952 · utility NDCG n/a
+    - hybrid: first SAC-0388 (8/8) · style NDCG 0.910 · utility NDCG n/a
+- preference_change: n=8 · τ(semantic, hybrid) 0.000 · viable ['SAC-0451']
+    - semantic: first SAC-0417 (8/8) · style NDCG 0.813 · utility NDCG 0.631
+    - context: first SAC-0451 (8/8) · style NDCG 0.990 · utility NDCG 1.000
+    - hybrid: first SAC-0451 (8/8) · style NDCG 0.881 · utility NDCG 1.000
 - queries whose first item is viable (only where something is viable): semantic 0% · context 100% · hybrid 100%
 
 ## Catalog coverage by size (night wedding, summer)
@@ -734,12 +744,13 @@ Budget grid: [120000, 230000, 250000, 280000]. Agent-independent: it measures th
 
 ## Latency
 
-- turn (measured by the harness): n=9 · p50 6947.94 ms · mean 9177.21 ms · p95 n/a · max 19602.55 ms
-- understand_request (reported by the agent): n=9 · p50 2918.96 ms · mean 6690.13 ms · max 15371.15 ms
-- retrieval (reported by the agent): n=9 · p50 55.14 ms · mean 706.13 ms · max 5927.86 ms
-- generate_response (reported by the agent): n=9 · p50 651.12 ms · mean 1777.65 ms · max 6076.22 ms
-- profile (reported by the agent): n=6 · p50 0.00 ms · mean 0.00 ms · max 0.00 ms
-- stock (reported by the agent): n=6 · p50 0.17 ms · mean 0.18 ms · max 0.26 ms
-- ranking (reported by the agent): n=6 · p50 0.07 ms · mean 0.08 ms · max 0.10 ms
+- turn (measured by the harness): n=72 · p50 13638.29 ms · mean 14044.28 ms · p95 21436.24 ms · max 37785.31 ms
+- understand_request (reported by the agent): n=72 · p50 12707.74 ms · mean 11591.48 ms · max 19893.42 ms
+- retrieval (reported by the agent): n=72 · p50 101.11 ms · mean 217.69 ms · max 8931.76 ms
+- generate_response (reported by the agent): n=72 · p50 804.96 ms · mean 2231.45 ms · max 21419.99 ms
+- profile (reported by the agent): n=48 · p50 0.00 ms · mean 0.00 ms · max 0.00 ms
+- stock (reported by the agent): n=48 · p50 0.19 ms · mean 0.20 ms · max 0.29 ms
+- ranking (reported by the agent): n=48 · p50 0.10 ms · mean 0.10 ms · max 0.13 ms
 - p95 is reported from 20 samples on; with fewer it is just the maximum.
-- usage: input_tokens=2864, llm_calls=14, output_tokens=571, retries=3
+- usage: input_tokens=131128, llm_calls=112, llm_errors=5, output_tokens=9431, retries=92
+- turns with `llm_errors` (the LLM failed and rules answered): 5 of 72

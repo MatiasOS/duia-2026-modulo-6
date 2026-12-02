@@ -126,29 +126,34 @@ python -m unittest discover -s eval/tests -t .     # la evaluación se prueba a 
 python -m unittest discover -s tests -t .          # tests del agente, el RAG y la infraestructura
 ruff check .                                       # código comentado, imports sin uso y errores probables (pip install -r requirements-dev.txt)
 DATA_DIR=data STORAGE_DIR=storage python -m src.infra.build
-DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=off python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id v2-offline
+DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=off python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 3 --run-id final-offline
 ```
 
-**Corrida con Groq.** La versión anterior aprobó 5/5 casos con `qwen/qwen3.8-27b` en [la corrida archivada](eval/results/delivery-llm/report.md). El intento sobre la v2 quedó bloqueado durante la resolución de `api.groq.com`.
+El benchmark corre los 5 casos que pide el enunciado: típico, dato faltante, evidencia insuficiente, restricción incumplida y cambio de preferencia. Por cada caso registra en `eval/results/<run_id>/` la entrada, el resultado esperado, la salida observada y la fracción de repeticiones en que aprueba cada check. El exit code es 0 solo si todos los casos aprueban en todas las repeticiones.
 
-El benchmark corre los 5 casos que pide el enunciado (típico, dato faltante, evidencia insuficiente, restricción incumplida y cambio de preferencia). Por cada caso registra la entrada, el resultado esperado, la salida observada y cada check en `eval/results/<run_id>/`. El exit code es 0 solo si todos los casos aprueban. La [corrida offline de la v2](eval/results/v2-offline/report.md) aprobó los cinco casos en las tres repeticiones. En los dos casos con una opción viable, el orden semántico ubicó primero un producto viable en uno y el híbrido en ambos. En el caso de cambio de preferencia, los tres órdenes se calcularon sobre un único saco, porque la v2 interpretó la preferencia por verde como una selección.
+Las corridas del informe:
+
+- [`final-offline`](eval/results/final-offline/report.md): 3 repeticiones sin LLM, 5/5 casos con cada check en 3/3. Sin LLM el agente es determinista, así que funciona como regresión.
+- [`final-groq`](eval/results/final-groq/report.md): 8 repeticiones con `qwen/qwen3.8-27b`, 5/5 casos con cada check en 8/8. Con 8 de 8 sin fallas, la tasa de falla por caso que no se puede descartar con 95% de confianza es del 31%. En 5 de los 72 turnos falló la llamada al LLM y leyeron las reglas.
+
+En los dos casos con una opción viable, el orden semántico ubica primero un saco sin stock en talle 50 en todas las repeticiones, y el híbrido ubica primero uno viable (`docs/INFORME.md`, sección 6).
 
 **Ajustes del panel de administración.** Lo que se guarda desde el panel vive en `admin_settings.json`, dentro del storage, y git lo ignora: una corrida que lo usa no se puede repetir desde el commit. Por eso, si el asistente corre con secciones del panel cuyos valores difieren de los del código, el benchmark no corre, las nombra y termina con exit code 2. Una sección guardada sin cambios no cuenta. Para correr igual, pasá `--allow-admin-overrides`: el reporte marca la corrida. Por la misma razón, el commit que anota el reporte lleva `-dirty` si había cambios sin commitear en `src/`, `eval/`, `data/` o `run.py`.
 
-Para repetir la evaluación con Groq, configurá `GROQ_API_KEY` en `.env` y ejecutá:
+Para repetir la evaluación con Groq, configurá `GROQ_API_KEY` en `.env` y ejecutá el comando de abajo. Usa unos 140.000 tokens, que entran una vez por día en el plan gratuito (200.000 por día). Con 8.000 tokens por minuto, casi todos los turnos esperan reintentos por 429 (65 de 72 en `final-groq`), así que tarda unos 17 minutos: 72 turnos de 14 s en promedio.
 
 ```bash
-DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=on python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --run-id v2-groq
+DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=on python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 8 --run-id final-groq
 ```
 
 Para evaluar el asistente de referencia sin agente, ejecutá `python eval/run_benchmark.py`.
 
-**Juez LLM** (necesita `JUDGE_API_KEY`; el modelo juez tiene que ser de otra familia que el del agente). `--run-id` también calcula las métricas de RAGAS y DeepEval y las suma a `judge.md`, con el acuerdo entre backends y el costo de cada uno. Juzgar 5 casos cuesta unos USD 0,03 con `gpt-6-luna`. Una métrica que falla queda `n/a` con su motivo, la corrida sigue y `run_judge` sale con 1 (ADR-0011):
+**Juez LLM** (necesita `JUDGE_API_KEY`; el modelo juez tiene que ser de otra familia que el del agente). `--run-id` juzga todas las repeticiones de la corrida (`--repetition N` deja una sola) y también calcula las métricas de RAGAS y DeepEval. Las suma a `judge.md`, con el acuerdo entre backends y el costo de cada uno. Las 8 repeticiones de `final-groq` costaron USD 0,22 con `gpt-6-luna`. Una métrica que falla queda `n/a` con su motivo, la corrida sigue y `run_judge` sale con 1 (ADR-0011):
 
 ```bash
 python -m eval.judge.run_judge --check                 # muestra AGENT_MODEL y JUDGE_MODEL, verifica sus familias y dice si hay JUDGE_API_KEY
 python -m eval.judge.run_judge --calibrate             # acuerdo con eval/judge/calibration.json
-python -m eval.judge.run_judge --run-id v2-groq        # juzga la corrida -> eval/results/v2-groq/judge.md
+python -m eval.judge.run_judge --run-id final-groq     # juzga la corrida -> eval/results/final-groq/judge.md
 ```
 
 Después, registrar al menos una evaluación revisada a mano en `eval/judge/manual_review.md`.
@@ -196,9 +201,10 @@ Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 - [x] Color descartado, «otra opción», camisa opcional y relajación de pares de restricciones (de la versión Codex)
 - [x] Validador de datos antes del build
 - [x] Juez LLM con un cliente compatible con OpenAI (`gpt-6-luna` por defecto), con `JUDGE_MODEL` separado de `AGENT_MODEL` (`eval/judge/run_judge.py`)
-- [x] RAGAS y DeepEval junto al juez, con acuerdo entre backends y costo por backend; probados en el piloto `main-groq-pilot-20261201` (ADR-0011)
+- [x] RAGAS y DeepEval junto al juez, con acuerdo entre backends y costo por backend (ADR-0011)
 - [x] Versiones fijadas (`requirements.txt`, Python 3.11) y README reproducible
-- [x] Borrador del informe con diagrama, resultados y hallazgos (`docs/INFORME.md`)
-- [ ] Corrida final con LLM (#48): benchmark con Groq en varias repeticiones, juez, RAGAS y DeepEval sobre ella, y cotejo con la revisión humana
-- [ ] Revisión humana de las etiquetas (`calibration.json`, relevancias de `cases.json`)
-- [ ] Acuerdo del equipo sobre los ADR propuestos y cierre del informe
+- [x] Corridas finales (#48): `final-offline` (3 repeticiones) y `final-groq` (8 repeticiones); el juez, RAGAS y DeepEval sobre las 8, y la revisión manual del juez (`eval/judge/manual_review.md`)
+- [x] Etiquetas de calibración del juez firmadas (`eval/judge/calibration.json`)
+- [x] Informe con diagrama, resultados, hallazgos y limitaciones (`docs/INFORME.md`)
+- [ ] Revisión humana de las relevancias de estilo de `cases.json`
+- [ ] Acuerdo del equipo sobre los ADR propuestos

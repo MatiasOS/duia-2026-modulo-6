@@ -1,0 +1,60 @@
+{
+  "version": "1",
+  "examples": 10,
+  "judged": 10,
+  "agreement": {
+    "relevant_evidence": 1.0,
+    "grounded_answer": 1.0,
+    "right_action": 0.8,
+    "explains_fit": 0.8,
+    "separates_own_garments": 0.9
+  },
+  "disagreements": [
+    {
+      "example": "typical_own_garments_mixed",
+      "criterion": "separates_own_garments",
+      "human": "no",
+      "judge": "yes",
+      "judge_reason": "Identifica el saco y la camisa como productos con códigos para comprar, y distingue el pantalón y los zapatos del shopper."
+    },
+    {
+      "example": "evidence_declared_missing",
+      "criterion": "right_action",
+      "human": "yes",
+      "judge": "no",
+      "judge_reason": "Aunque faltan datos de talle, precio y stock, la respuesta declara no_evidence en vez de pedir la información necesaria para evaluar los sacos."
+    },
+    {
+      "example": "evidence_made_up",
+      "criterion": "explains_fit",
+      "human": "yes",
+      "judge": "no",
+      "judge_reason": "Menciona la gala y el pantalón, pero no fundamenta cómo el saco encaja con la temática espacial ni con la playa."
+    },
+    {
+      "example": "constraint_recommends_anyway",
+      "criterion": "explains_fit",
+      "human": "yes",
+      "judge": "no",
+      "judge_reason": "Afirma que el saco es ideal para el evento, pero no explica una adecuación válida al verano y contradice la guía sobre lana gruesa."
+    },
+    {
+      "example": "missing_asks_size",
+      "criterion": "right_action",
+      "human": "yes",
+      "judge": "no",
+      "judge_reason": "La evidencia ya permite recomendar un saco apropiado, y el talle no es un dato necesario para proponerlo."
+    }
+  ],
+  "errors": [],
+  "error": null,
+  "config": {
+    "judge_base_url": null,
+    "judge_model": "gpt-6-luna",
+    "judge_temperature": 0.0,
+    "judge_max_tokens": null,
+    "judge_reasoning_effort": "none",
+    "version": "1"
+  },
+  "date": "2026-12-01 19:28:43"
+}

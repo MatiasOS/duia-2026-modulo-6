@@ -59,6 +59,15 @@ class FirstViable(unittest.TestCase):
         self.assertIsNone(d.first_viable_rate([(["a"], set())]))
 
 
+class Spread(unittest.TestCase):
+    def test_mean_and_range_of_the_values_that_exist(self):
+        self.assertEqual(d.spread([0.5, 1.0, None]), {"mean": 0.75, "min": 0.5, "max": 1.0, "n": 2})
+
+    def test_undefined_without_values(self):
+        self.assertIsNone(d.spread([None]))
+        self.assertIsNone(d.spread([]))
+
+
 class Fairness(unittest.TestCase):
     def test_coverage_and_price_by_group(self):
         groups = d.fairness_by_group([("50", True, 100.0), ("50", False, None), ("54", False, None)])

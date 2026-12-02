@@ -39,6 +39,7 @@ Los IDs, talles, stock, precios, total y prendas propias de la respuesta los esc
 
 ## Consecuencias
 
-- El benchmark pasa 5/5 casos en 3 de 3 repeticiones en modo offline (`eval/results/delivery/`). Con el LLM, el texto de la explicación varía, pero la decisión, los productos y las citas de las guías no dependen de él.
+- El benchmark pasa 5/5 casos en 3 de 3 repeticiones sin LLM (`eval/results/final-offline/`) y en 8 de 8 con Groq (`eval/results/final-groq/`). Con el LLM, el texto de la explicación varía, pero en `final-groq` la decisión, los productos y el total fueron los mismos en las 8 repeticiones.
+- Que el LLM sea opcional también protege la corrida: en `final-groq`, 5 de 72 turnos perdieron la llamada de `understand_request` y respondieron con reglas, sin desaprobar ningún check. Esos turnos quedan contados en `llm_error_turns`, porque no midieron al LLM.
 - La lectura por reglas tiene un vocabulario finito; lo que no cubre lo completa el LLM, y sin LLM queda sin leer (se nota en los "datos que faltan").
 - Un evento que el contrato no modela (`other`) con evidencia, como una entrevista, se resuelve por la ocasión que nombra el usuario (`office`): se recomiendan las prendas que la declaran en `occasions` (ADR-0010). El seed del benchmark solo declara `night_wedding`, así que ahí termina en `ask_change` por ocasión (`data/README.md`).

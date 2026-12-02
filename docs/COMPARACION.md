@@ -7,11 +7,13 @@ Hubo dos implementaciones del chatbot hechas en paralelo sobre el mismo `main` (
 | | Claude | Codex | Unificada |
 | --- | --- | --- | --- |
 | Benchmark sin LLM (5 casos) | 5/5 en 3 de 3 repeticiones | no corre: exige `GROQ_API_KEY` | **5/5 en 3 de 3 repeticiones** |
-| Benchmark con LLM de Groq (1 repetición) | no se pudo correr (sin permiso para usar la clave en ese worktree) | **4/5**: en `typical_case` el LLM no registró los zapatos del turno 3 | pendiente: correrlo con la clave (README) |
+| Benchmark con LLM de Groq (1 repetición) | no se pudo correr (sin permiso para usar la clave en ese worktree) | **4/5**: en `typical_case` el LLM no registró los zapatos del turno 3 | no se corrió ese día |
 | Tests de `src/` | 135 | 107 | **151** |
 | Tests de `eval/` | 101 | 96 | 101 |
 
-El 4/5 de Codex con LLM es un hallazgo en sí mismo: con el LLM como único lector del pedido, un slot ("Estos son los zapatos (Oxford negros, formales)") se pierde en una corrida, y el check duro `context.own_garments` falla. Ese caso justifica la lectura doble (reglas + LLM con validación) de la versión unificada.
+El 4/5 de Codex con LLM sale de una sola corrida, y sus archivos no están en el repositorio: es una observación, no una tasa. Con el LLM como único lector del pedido, un slot («Estos son los zapatos (Oxford negros, formales)») se perdió, y falló el check duro `context.own_garments`. Ese caso motivó la lectura doble (reglas y LLM, con validación) de la versión unificada.
+
+La versión unificada siguió cambiando después de esta comparación (la revisión de #12 a #47). Sus corridas finales, del 2026-12-02, son [`final-offline`](../eval/results/final-offline/report.md), con 5/5 casos en 3 de 3 repeticiones, y [`final-groq`](../eval/results/final-groq/report.md), con 5/5 casos en 8 de 8 repeticiones. En `final-groq`, `context.own_garments` aprobó las 8 repeticiones de `typical_case`, incluida una en la que falló la llamada al LLM de ese tercer turno y los zapatos los registraron las reglas (`docs/INFORME.md`, hallazgo 4).
 
 ## Pros y contras
 
@@ -72,5 +74,5 @@ El 4/5 de Codex con LLM es un hallazgo en sí mismo: con el LLM como único lect
 ## Qué quedó afuera y por qué
 
 - **El flujo Python plano de Codex.** El enunciado recomienda LangGraph, y el grafo deja la precedencia de decisiones visible y testeable.
-- **Que el LLM sea obligatorio.** El benchmark con LLM mostró que una sola lectura por LLM pierde slots. Además, la cátedra tiene que poder probar el sistema sin cuenta de Groq.
+- **Que el LLM sea obligatorio.** En la única corrida con LLM, la lectura hecha solo por el LLM perdió un slot. Además, la cátedra tiene que poder probar el sistema sin cuenta de Groq.
 - **El servidor HTTP de la stdlib.** FastAPI agrega la documentación interactiva sin costo para la página.

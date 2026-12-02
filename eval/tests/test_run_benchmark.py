@@ -94,6 +94,36 @@ def cost_known_on_the_first_turn_only(turn: Turn) -> None:
     turn.usage = {"cost_usd": 0.01 if turn.turn_id == 1 else None}
 
 
+def no_decision(turn: Turn) -> None:
+    turn.decision = None
+
+
+def one_llm_error(turn: Turn) -> None:
+    turn.usage = {"llm_errors": 1}
+
+
+def other_viable_shirt(turn: Turn) -> None:
+    """Recommend another shirt that is viable, with its real stock and price: only soft checks notice."""
+    seed = doubles.seed()
+    stock, price = seed.stock("CAM-1150", "M"), seed.products["CAM-1150"]["price"]
+    for call in turn.tool_calls:
+        if call.arguments.get("sku") == "CAM-1102":
+            call.arguments["sku"], call.result = "CAM-1150", {"stock": stock, "price": price}
+    if turn.recommendation is not None:
+        for product in turn.recommendation.products:
+            if product.id == "CAM-1102":
+                product.id, product.stock, product.price = "CAM-1150", stock, price
+        turn.recommendation.total = sum(p.price for p in turn.recommendation.products)
+
+
+def results_of(output: Path) -> dict:
+    return json.loads((output / "results.json").read_text(encoding="utf-8"))
+
+
+def report_of(output: Path) -> str:
+    return (output / "report.md").read_text(encoding="utf-8")
+
+
 MALFORMED = [
     ("response=None", null_response, "AttributeError"),
     ("sku is a list", sku_as_list, "TypeError"),
@@ -165,8 +195,9 @@ class Benchmark(unittest.TestCase):
                 self.assertTrue(all(c["passed"] for c in others))
                 remaining_turns = sum(len(c["input"]["messages"]) for c in others)
                 self.assertEqual(results["summary"]["latency"]["measured_turns"]["n"], remaining_turns)
-                report = (output / "report.md").read_text(encoding="utf-8")
-                self.assertIn(f"**Error:** {repetition['error']}", report)
+                self.assertEqual(broken["check_rates"], {"conformance": {}, "checks": {}})
+                self.assertEqual(broken["decisions"], [])
+                self.assertIn(f"**Error (repetition 1):** {repetition['error']}", report_of(output))
 
     def test_a_non_string_decision_fails_the_case_and_still_renders(self):
         doubles.corrupter.arm(lambda turn: setattr(turn, "decision", None))
@@ -186,16 +217,93 @@ class Benchmark(unittest.TestCase):
         results = json.loads((output / "results.json").read_text(encoding="utf-8"))
         self.assertEqual(results["summary"]["usage"], {"cost_usd": 0.01})
 
-    def test_metrics_come_from_the_first_well_formed_repetition(self):
+    def test_metrics_aggregate_every_well_formed_repetition(self):
         doubles.corrupter.arm(null_response)
         code, output, _ = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
         self.assertEqual(code, 1)
-        results = json.loads((output / "results.json").read_text(encoding="utf-8"))
-        broken = results["cases"][0]
+        results = results_of(output)
+        broken, *others = results["cases"]
         self.assertEqual(broken["passed_repetitions"], 1)
-        self.assertIsNotNone(broken["observed"])
+        self.assertEqual(broken["observed"]["repetition"], 2)
+        self.assertIsNone(broken["repetitions"][0]["retrieval"])
+        self.assertEqual(broken["repetitions"][1]["retrieval"]["recall"], 1.0)
+        self.assertEqual(broken["retrieval"]["recall"], {"mean": 1.0, "min": 1.0, "max": 1.0, "n": 1})
+        self.assertEqual({rate["evaluated"] for rate in broken["check_rates"]["checks"].values()}, {1})
+        labeled = [c for c in others if c["retrieval"]]
+        self.assertEqual([c["id"] for c in labeled], ["unmet_constraint", "preference_change"])
+        self.assertEqual({c["retrieval"]["recall"]["n"] for c in labeled}, {2})
+        self.assertEqual(labeled[1]["ranking"]["hybrid"]["first"], [{"id": "SAC-0451", "repetitions": 2}])
         all_turns = sum(len(c["input"]["messages"]) for c in results["cases"])
         self.assertEqual(results["summary"]["latency"]["measured_turns"]["n"], 2 * all_turns - 3)
+
+    def test_a_metric_that_varies_reports_its_mean_and_range(self):
+        """Reversed, the first conversation's retrieval opens with a relevant source: MRR 1.0 against the mock's 0.5."""
+        doubles.corrupter.arm(lambda turn: turn.retrieved_contexts.reverse())
+        _, output, _ = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        typical = results_of(output)["cases"][0]
+        self.assertEqual(typical["retrieval"]["mrr"], {"mean": 0.75, "min": 0.5, "max": 1.0, "n": 2})
+        self.assertIn("- typical_case: n=2 · 16 retrieved · recall 1.000 · precision 0.438 · MRR 0.750 [0.500–1.000]", report_of(output))
+
+    def test_each_check_reports_the_fraction_of_repetitions_that_pass(self):
+        doubles.corrupter.arm(no_decision)
+        code, output, console = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        self.assertEqual(code, 1)
+        broken, *others = results_of(output)["cases"]
+        rate = broken["check_rates"]["conformance"]["decision"]
+        self.assertEqual((rate["passed"], rate["evaluated"], rate["hard"]), (1, 2, True))
+        for case in others:
+            for group in ("conformance", "checks"):
+                self.assertEqual({(r["passed"], r["evaluated"]) for r in case["check_rates"][group].values()}, {(2, 2)})
+        self.assertIn("| `conformance.decision` | hard | FAIL | 1/2 |", report_of(output))
+        self.assertIn("conformance.decision: FAIL (1/2)", console)
+
+    def test_differing_decision_sequences_are_counted(self):
+        doubles.corrupter.arm(no_decision)
+        _, output, _ = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        broken, other, *_ = results_of(output)["cases"]
+        self.assertEqual(broken["decisions"], [
+            {"sequence": [None, None, None], "repetitions": 1},
+            {"sequence": ["clarify", "recommend", "recommend"], "repetitions": 1},
+        ])
+        self.assertEqual(other["decisions"], [{"sequence": ["clarify"], "repetitions": 2}])
+        report = report_of(output)
+        self.assertIn("| None → None → None (1/2); clarify → recommend → recommend (1/2) |", report)
+        self.assertIn("| `missing_data` | missing_data | clarify | 2/2 |", report)
+
+    def test_a_soft_check_that_differs_does_not_fail_the_case(self):
+        doubles.corrupter.arm(other_viable_shirt)
+        code, output, _ = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        self.assertEqual(code, 0)
+        typical = results_of(output)["cases"][0]
+        self.assertTrue(typical["passed"])
+        rate = typical["check_rates"]["checks"]["preferred_combination"]
+        self.assertEqual((rate["passed"], rate["evaluated"], rate["hard"]), (1, 2, False))
+        self.assertIn("CAM-1150", rate["detail"])
+        self.assertIn("| `checks.preferred_combination` | soft | DIFFERS | 1/2 |", report_of(output))
+
+    def test_the_report_counts_the_turns_with_llm_errors(self):
+        doubles.corrupter.arm(one_llm_error)
+        _, output, console = run(self, "--assistant", "eval.tests.doubles:corrupter", "--repetitions", "2")
+        results = results_of(output)
+        all_turns = sum(len(c["input"]["messages"]) for c in results["cases"])
+        self.assertEqual(results["summary"]["llm_error_turns"], {"turns": 3, "of": 2 * all_turns})
+        self.assertIn(
+            f"- turns with `llm_errors` (the LLM failed and rules answered): 3 of {2 * all_turns}", report_of(output)
+        )
+        self.assertIn(f"3 of {2 * all_turns}", console)
+
+    def test_a_run_without_llm_errors_counts_no_turn(self):
+        _, output, _ = run(self)
+        results = results_of(output)
+        all_turns = sum(len(c["input"]["messages"]) for c in results["cases"])
+        self.assertEqual(results["summary"]["llm_error_turns"], {"turns": 0, "of": all_turns})
+
+    def test_the_report_names_the_repetition_it_shows_and_how_often_each_item_ranks_first(self):
+        _, output, _ = run(self, "--repetitions", "2")
+        report = report_of(output)
+        self.assertIn("### Observed output (repetition 1)", report)
+        self.assertIn("    - hybrid: first SAC-0388 (2/2) · style NDCG 0.936 · utility NDCG 1.000", report)
+        self.assertIn("    - semantic: first SAC-0417 (2/2) ·", report)
 
     def test_each_case_runs_once_per_repetition(self):
         doubles.spy.user_ids.clear()

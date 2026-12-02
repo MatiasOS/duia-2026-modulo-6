@@ -2,7 +2,8 @@
 
     python -m eval.judge.run_judge --check                      # configuration only, no LLM call
     python -m eval.judge.run_judge --calibrate                  # agreement with calibration.json
-    python -m eval.judge.run_judge --run-id delivery            # judge and score eval/results/delivery/traces.json
+    python -m eval.judge.run_judge --run-id final-groq          # judge and score every repetition of the run
+    python -m eval.judge.run_judge --run-id final-groq --repetition 1   # only that repetition
 
 The provider comes from ``.env``: ``JUDGE_BASE_URL`` (empty means OpenAI; Groq is
 ``https://api.groq.com/openai/v1``, DeepSeek ``https://api.deepseek.com``), ``JUDGE_API_KEY``
@@ -12,11 +13,14 @@ The agent model is read from the run's traces, which
 record the model that ran; ``AGENT_MODEL`` is only checked at start-up and by
 ``--check``.
 
-``--run-id`` runs the judge, then the ``custom``, ``ragas`` and ``deepeval`` metrics of
-``eval/metrics/backends.py``, and rewrites ``judge.json`` and ``judge.md`` whole after each
-stage, so an interrupted run keeps the finished ones. A backend that fails leaves n/a
-scores with the reason and never stops the run. The exit code is 1 when the judge left a case
-without verdicts or any score is an error, and 0 otherwise.
+``--run-id`` reads ``eval/results/<run_id>/traces.json`` and runs the judge on every trace,
+then the ``custom``, ``ragas`` and ``deepeval`` metrics of ``eval/metrics/backends.py``
+repetition by repetition. It rewrites ``judge.json`` and ``judge.md`` whole after each stage,
+so an interrupted run keeps the finished ones. ``judge.json`` keeps every repetition's
+verdicts and scores; ``judge.md`` counts the verdicts and gives each score its mean and range.
+A backend that fails leaves n/a scores with the reason and never stops the run. The exit code
+is 1 when the judge left a trace without verdicts, any score is an error or there is no trace
+to judge, and 0 otherwise.
 
 The judge must not be the agent's model nor of its family (self-preference,
 rubric.md). Families come from ``MODEL_FAMILIES``, looked up by any token of the
@@ -44,7 +48,7 @@ from eval import compare  # noqa: E402
 from eval.contract import CaseTrace  # noqa: E402
 from eval.judge import judge  # noqa: E402
 from eval.judge.client import JudgeClient  # noqa: E402
-from eval.metrics import backends  # noqa: E402
+from eval.metrics import backends, deterministic  # noqa: E402
 from eval.run_benchmark import load_cases  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
@@ -194,20 +198,19 @@ def framework_scorer(backend: str, client: JudgeClient) -> backends.Scorer:
     return frameworks.scorer(backend, client)
 
 
-def _records(run_id: str, repetition: int) -> list[dict]:
-    """The records of one repetition of a run that hold a trace."""
+def _records(run_id: str, repetition: Optional[int] = None) -> list[dict]:
+    """The records of a run that hold a trace, in file order: of one repetition, or of every one."""
     runs = json.loads((RESULTS / run_id / "traces.json").read_text(encoding="utf-8"))
-    return [r for r in runs if r["repetition"] == repetition and r["trace"] is not None]
+    return [r for r in runs if r["trace"] is not None and repetition in (None, r["repetition"])]
 
 
-def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: int = 1) -> dict:
-    """Judge the final turn of every case of a benchmark run (one repetition).
+def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: Optional[int] = None) -> dict:
+    """Judge the final turn of every case of a benchmark run, in every repetition or in one.
 
-    ``cases`` counts the cases of that repetition with a trace. A malformed judge
-    reply is recorded as the case's ``error``, never raised. Any other failure of
-    ``llm`` (the API) stops the run: the cases already judged are kept and the
-    failure goes to the top-level ``error``, which is ``None`` when every case was
-    asked.
+    ``repetitions`` lists the repetitions judged and ``cases`` counts their traces. A
+    malformed judge reply is recorded as that trace's ``error``, never raised. Any other
+    failure of ``llm`` (the API) stops the run: the traces already judged are kept and the
+    failure goes to the top-level ``error``, which is ``None`` when every trace was asked.
     """
     records = _records(run_id, repetition)
     agent = traced_agent(records)
@@ -224,28 +227,61 @@ def judge_run(run_id: str, llm: Callable[[str], str], config: dict, repetition: 
         except Exception as e:
             stopped = f"{type(e).__name__}: {e}"
             break
-        judged.append({"case_id": trace.case_id, "input": entry, "verdicts": verdicts, "error": error})
+        judged.append({
+            "case_id": trace.case_id, "repetition": record["repetition"], "input": entry, "verdicts": verdicts, "error": error,
+        })
     return {
-        "run_id": run_id, "repetition": repetition, "config": config, "agent": agent,
+        "run_id": run_id, "repetitions": sorted({r["repetition"] for r in records}), "config": config, "agent": agent,
         "cases": len(records), "judged": judged, "error": stopped,
     }
 
 
-def _cell(score: Optional[dict], computes: bool) -> str:
+def _by_case(items: list[dict]) -> dict[str, list[dict]]:
+    """The judged traces of each case, cases in order of first appearance."""
+    grouped: dict[str, list[dict]] = {}
+    for item in items:
+        grouped.setdefault(item["case_id"], []).append(item)
+    return grouped
+
+
+def _verdict_cell(items: list[dict], criterion: str) -> str:
+    """How many of a case's judged traces got each verdict on ``criterion``; one without verdicts counts as ``error``."""
+    given = [item["verdicts"][criterion]["verdict"] if item["verdicts"] else "error" for item in items]
+    return " · ".join(f"{v} {given.count(v)}/{len(given)}" for v in (*judge.VERDICTS, "error") if v in given)
+
+
+def _spread_cell(scores: list[dict], computes: bool) -> str:
+    """A case's scores of one metric and backend over the repetitions: mean, and the range when they vary."""
     if not computes:
         return "-"
-    if score is None:
-        return "not run"
-    if score["value"] is None:
-        return "n/a"
-    return f"{score['value']:.2f}"
-
-
-def _mean_cell(scores: list[dict]) -> str:
-    values = [s["value"] for s in scores if s["value"] is not None]
     if not scores:
         return "not run"
-    return f"{sum(values) / len(values):.2f} (n={len(values)})" if values else "n/a"
+    stats = deterministic.spread([s["value"] for s in scores])
+    if stats is None:
+        return "n/a"
+    if stats["min"] == stats["max"]:
+        return f"{stats['mean']:.2f}"
+    return f"{stats['mean']:.2f} [{stats['min']:.2f}–{stats['max']:.2f}]"
+
+
+def _mean_cell(by_repetition: list[list[dict]]) -> str:
+    """A stage's scores of one metric and backend: the mean over every case and repetition.
+
+    ``by_repetition`` holds the scores of each repetition. When the repetitions' own means
+    differ, their range follows.
+    """
+    means = [
+        sum(values) / len(values)
+        for values in ([s["value"] for s in scores if s["value"] is not None] for scores in by_repetition)
+        if values
+    ]
+    values = [s["value"] for scores in by_repetition for s in scores if s["value"] is not None]
+    if not any(by_repetition):
+        return "not run"
+    if not values:
+        return "n/a"
+    across = f"; {min(means):.2f}–{max(means):.2f} across repetitions" if min(means) != max(means) else ""
+    return f"{sum(values) / len(values):.2f} (n={len(values)}{across})"
 
 
 def _usage_rows(usage: dict) -> list[str]:
@@ -264,10 +300,13 @@ def _usage_rows(usage: dict) -> list[str]:
 
 
 def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
-    """The ``## Semantic metrics`` lines of the report, empty before any backend has scored."""
-    if not metrics or not metrics["scores"]:
+    """The ``## Semantic metrics`` lines of the report, empty before any backend has scored.
+
+    ``metrics["scores"]`` holds one block per repetition; every cell adds the repetitions up.
+    """
+    if not metrics or not any(metrics["scores"].values()):
         return []
-    scores = metrics["scores"]
+    by_repetition = list(metrics["scores"].values())
     versions = ", ".join(f"{name} {version or 'not installed'}" for name, version in metrics["versions"].items())
     lines = [
         "",
@@ -286,7 +325,10 @@ def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
     for stage, names in backends.STAGES.items():
         for metric in names:
             cells = [
-                _mean_cell([by_metric[metric][b] for by_metric in scores.values() if b in by_metric.get(metric, {})])
+                _mean_cell([
+                    [by_metric[metric][b] for by_metric in scores.values() if b in by_metric.get(metric, {})]
+                    for scores in by_repetition
+                ])
                 if b in backends.METRIC_BACKENDS[metric] else "-"
                 for b in backends.BACKENDS
             ]
@@ -304,24 +346,26 @@ def semantic_section(metrics: Optional[dict], config: dict) -> list[str]:
             pearson = "-" if pair["pearson"] is None else f"{pair['pearson']:.2f}"
             lines.append(f"| {metric} | {pair['pair']} | {pair['n']} | {mad} | {pearson} |")
     lines += ["", "### Per case", ""]
-    for case_id, by_metric in scores.items():
+    for case_id in dict.fromkeys(case_id for scores in by_repetition for case_id in scores):
         lines += [
             f"#### `{case_id}`",
             "",
             "| Metric | " + " | ".join(backends.BACKENDS) + " |",
             "| --- |" + " --- |" * len(backends.BACKENDS),
         ]
-        reasons = []
+        reasons: list[str] = []
         for metric, names in backends.METRIC_BACKENDS.items():
-            if metric not in by_metric:
+            rows = [scores[case_id][metric] for scores in by_repetition if metric in scores.get(case_id, {})]
+            if not rows:
                 continue
-            row = by_metric[metric]
-            lines.append(f"| {metric} | " + " | ".join(_cell(row.get(b), b in names) for b in backends.BACKENDS) + " |")
-            reasons += [
-                f"- {metric} / {b}: {'error: ' if row[b]['error'] else ''}{' '.join(str(row[b]['reason']).split())}"
-                for b in backends.BACKENDS
-                if b in row and row[b]["value"] is None and row[b]["reason"]
-            ]
+            cells = [_spread_cell([row[b] for row in rows if b in row], b in names) for b in backends.BACKENDS]
+            lines.append(f"| {metric} | " + " | ".join(cells) + " |")
+            for row in rows:
+                for b in backends.BACKENDS:
+                    if b in row and row[b]["value"] is None and row[b]["reason"]:
+                        reason = f"- {metric} / {b}: {'error: ' if row[b]['error'] else ''}{' '.join(str(row[b]['reason']).split())}"
+                        if reason not in reasons:
+                            reasons.append(reason)
         lines += [""] + reasons + ([""] if reasons else [])
     lines += [
         "### Usage",
@@ -348,9 +392,13 @@ def render(result: dict) -> str:
         f"{agent_phrase(result['agent'])} · prompt and rubric v{config['version']}",
         "",
     ]
+    several = len(result["repetitions"]) > 1
+    lines += [f"Judged repetition(s): {', '.join(map(str, result['repetitions']))}", ""]
+    if several:
+        lines += ["Each cell counts the verdicts a case got over the repetitions judged for it.", ""]
     if result["error"]:
         lines += [
-            f"**Incomplete run:** the judge stopped after {len(result['judged'])} of {result['cases']} case(s): "
+            f"**Incomplete run:** the judge stopped after {len(result['judged'])} of {result['cases']} trace(s): "
             f"{result['error']}",
             "",
         ]
@@ -358,19 +406,37 @@ def render(result: dict) -> str:
         "| Case | " + " | ".join(judge.CRITERIA) + " |",
         "| --- |" + " --- |" * len(judge.CRITERIA),
     ]
-    for item in result["judged"]:
-        if item["verdicts"] is None:
-            lines.append(f"| `{item['case_id']}` | error: {item['error']} |" + " |" * (len(judge.CRITERIA) - 1))
+    by_case = _by_case(result["judged"])
+    for case_id, items in by_case.items():
+        if several:
+            lines.append(f"| `{case_id}` | " + " | ".join(_verdict_cell(items, c) for c in judge.CRITERIA) + " |")
             continue
-        lines.append(f"| `{item['case_id']}` | " + " | ".join(item["verdicts"][c]["verdict"] for c in judge.CRITERIA) + " |")
+        for item in items:
+            if item["verdicts"] is None:
+                lines.append(f"| `{case_id}` | error: {item['error']} |" + " |" * (len(judge.CRITERIA) - 1))
+            else:
+                lines.append(f"| `{case_id}` | " + " | ".join(item["verdicts"][c]["verdict"] for c in judge.CRITERIA) + " |")
     lines += semantic_section(result.get("metrics"), config)
     lines += ["", "## Reasons", ""]
-    for item in result["judged"]:
-        lines.append(f"### `{item['case_id']}`")
-        if item["verdicts"] is None:
-            lines.append(f"- error: {item['error']}")
-        else:
-            lines += [f"- **{c}** — {item['verdicts'][c]['verdict']}: {item['verdicts'][c]['reason']}" for c in judge.CRITERIA]
+    if several:
+        lines += ["Each case lists the reasons of its first judged repetition, then every later verdict that differs.", ""]
+    for case_id, items in by_case.items():
+        lines.append(f"### `{case_id}`")
+        reference = None
+        for item in items:
+            verdicts = item["verdicts"]
+            if verdicts is None:
+                where = f" (repetition {item['repetition']})" if several else ""
+                lines.append(f"- error{where}: {item['error']}")
+            elif reference is None:
+                reference = verdicts
+                lines += [f"- **{c}** — {verdicts[c]['verdict']}: {verdicts[c]['reason']}" for c in judge.CRITERIA]
+            else:
+                lines += [
+                    f"- **{c}** (repetition {item['repetition']}) — {verdicts[c]['verdict']}: {verdicts[c]['reason']}"
+                    for c in judge.CRITERIA
+                    if verdicts[c]["verdict"] != reference[c]["verdict"]
+                ]
         lines.append("")
     lines.append("Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.")
     return "\n".join(lines) + "\n"
@@ -394,28 +460,79 @@ def _version(package: str) -> Optional[str]:
         return None
 
 
-def score_run(result: dict, client: JudgeClient, folder: Path, repetition: int) -> int:
-    """Score the judged run with every backend in turn, saving after each; returns the number of failed scores."""
-    traces = [CaseTrace.from_dict(r["trace"]) for r in _records(result["run_id"], repetition)]
+def _once(build: Callable[[], Optional[backends.Scorer]]) -> Callable[[], Optional[backends.Scorer]]:
+    """``build`` run at most once: later calls return the scorer it made, or raise the error it raised."""
+    outcome: list[tuple[Optional[backends.Scorer], Optional[Exception]]] = []
+
+    def remembered() -> Optional[backends.Scorer]:
+        if not outcome:
+            try:
+                outcome.append((build(), None))
+            except Exception as e:
+                outcome.append((None, e))
+        scorer, error = outcome[0]
+        if error is not None:
+            raise error
+        return scorer
+
+    return remembered
+
+
+def _summary(scores: dict[int, dict[str, dict[str, dict[str, backends.Score]]]]) -> dict:
+    """case id -> metric -> backend -> ``spread`` of that score over the repetitions, None when none has a value."""
+    values: dict[str, dict[str, dict[str, list[Optional[float]]]]] = {}
+    for by_case in scores.values():
+        for case_id, by_metric in by_case.items():
+            for metric, by_backend in by_metric.items():
+                for backend, score in by_backend.items():
+                    values.setdefault(case_id, {}).setdefault(metric, {}).setdefault(backend, []).append(score.value)
+    return {
+        case_id: {m: {b: deterministic.spread(v) for b, v in by_backend.items()} for m, by_backend in by_metric.items()}
+        for case_id, by_metric in values.items()
+    }
+
+
+def score_run(result: dict, client: JudgeClient, folder: Path) -> int:
+    """Score every judged repetition with every backend in turn; returns the number of failed scores.
+
+    ``judge.json`` and ``judge.md`` are saved after each repetition of each backend, so an
+    interrupted run keeps what was scored. A framework's scorer is built once per backend.
+    ``comparison`` pairs every case of every repetition.
+    """
+    repetitions = result["repetitions"]
+    records = [r for r in _records(result["run_id"]) if r["repetition"] in repetitions]
+    traces = {n: [CaseTrace.from_dict(r["trace"]) for r in records if r["repetition"] == n] for n in repetitions}
     cases = {case["id"]: case for case in load_cases()}
-    verdicts = {item["case_id"]: item["verdicts"] for item in result["judged"]}
-    case_ids = [t.case_id for t in traces]
-    scores: dict[str, dict[str, dict[str, backends.Score]]] = {}
-    metrics = {"scores": {}, "usage": {}, "comparison": {}, "versions": {n: _version(n) for n in ("ragas", "deepeval")}}
+    verdicts = {
+        n: {item["case_id"]: item["verdicts"] for item in result["judged"] if item["repetition"] == n} for n in repetitions
+    }
+    pairs = [(n, trace.case_id) for n in repetitions for trace in traces[n]]
+    scores: dict[int, dict[str, dict[str, dict[str, backends.Score]]]] = {n: {} for n in repetitions}
+    metrics = {
+        "scores": {}, "summary": {}, "usage": {}, "comparison": {},
+        "versions": {n: _version(n) for n in ("ragas", "deepeval")},
+    }
     result["metrics"] = metrics
     for backend in ("custom", "ragas", "deepeval"):
-        build = (lambda: None) if backend == "custom" else (lambda backend=backend: framework_scorer(backend, client))
-        for case_id, by_metric in backends.score_backend(backend, traces, cases, verdicts, build).items():
-            for metric, score in by_metric.items():
-                scores.setdefault(case_id, {}).setdefault(metric, {})[backend] = score
-        metrics["scores"] = {
-            case_id: {m: {b: s.to_dict() for b, s in by_b.items()} for m, by_b in by_metric.items()}
-            for case_id, by_metric in scores.items()
-        }
-        metrics["usage"] = client.usage()
-        metrics["comparison"] = compare.compare_scores(backends.scores_for_comparison(scores, case_ids))
-        save(folder, result)
-    failed = {b: sum(s.error for by_metric in scores.values() for by_b in by_metric.values() for bb, s in by_b.items() if bb == b) for b in backends.BACKENDS}
+        build = _once((lambda: None) if backend == "custom" else (lambda backend=backend: framework_scorer(backend, client)))
+        for n in repetitions:
+            for case_id, by_metric in backends.score_backend(backend, traces[n], cases, verdicts[n], build).items():
+                for metric, score in by_metric.items():
+                    scores[n].setdefault(case_id, {}).setdefault(metric, {})[backend] = score
+            metrics["scores"] = {
+                str(repetition): {
+                    case_id: {m: {b: s.to_dict() for b, s in by_b.items()} for m, by_b in by_metric.items()}
+                    for case_id, by_metric in by_case.items()
+                }
+                for repetition, by_case in scores.items()
+            }
+            metrics["summary"] = _summary(scores)
+            metrics["usage"] = client.usage()
+            flat = {(repetition, case_id): by_metric for repetition, by_case in scores.items() for case_id, by_metric in by_case.items()}
+            metrics["comparison"] = compare.compare_scores(backends.scores_for_comparison(flat, pairs))
+            save(folder, result)
+    every = [s for by_case in scores.values() for by_metric in by_case.values() for by_b in by_metric.values() for s in by_b.items()]
+    failed = {b: sum(score.error for backend, score in every if backend == b) for b in backends.BACKENDS}
     for backend, count in failed.items():
         if count:
             print(f"{count} failed score(s) for {backend}", file=sys.stderr)
@@ -427,7 +544,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--check", action="store_true", help="print the configuration and check the models differ")
     parser.add_argument("--calibrate", action="store_true", help="measure agreement with calibration.json")
     parser.add_argument("--run-id", help="judge eval/results/<run_id>/traces.json")
-    parser.add_argument("--repetition", type=int, default=1)
+    parser.add_argument("--repetition", type=int, default=None, help="judge only this repetition (default: every one)")
     args = parser.parse_args(argv)
 
     config = settings()
@@ -439,6 +556,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"JUDGE_API_KEY: {'set' if os.environ.get('JUDGE_API_KEY') else 'missing'}")
     if args.check or not (args.calibrate or args.run_id):
         return 0
+    if args.run_id and not _records(args.run_id, args.repetition):
+        where = f" (repetition {args.repetition})" if args.repetition is not None else ""
+        print(f"no traces to judge in {args.run_id}{where}", file=sys.stderr)
+        return 1
 
     client = judge_client(config)
     llm = client.llm("custom")
@@ -462,13 +583,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         folder = RESULTS / args.run_id
         save(folder, result)
         with_verdicts = sum(item["verdicts"] is not None for item in result["judged"])
-        print(f"judged {with_verdicts} of {result['cases']} case(s) -> {folder / 'judge.md'}")
+        print(
+            f"judged {with_verdicts} of {result['cases']} trace(s) in {len(result['repetitions'])} repetition(s) "
+            f"-> {folder / 'judge.md'}"
+        )
         if with_verdicts < result["cases"]:
             status = 1
-            print(f"incomplete run: {result['cases'] - with_verdicts} case(s) without verdicts", file=sys.stderr)
+            print(f"incomplete run: {result['cases'] - with_verdicts} trace(s) without verdicts", file=sys.stderr)
             if result["error"]:
                 print(f"  stopped: {result['error']}", file=sys.stderr)
-        if score_run(result, client, folder, args.repetition):
+        if score_run(result, client, folder):
             status = 1
     return status
 

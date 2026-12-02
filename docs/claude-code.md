@@ -125,3 +125,4 @@ Checked in skills-template with headless Claude Code sessions on 2026-11-19 unle
 - **Plans and design docs stay on one machine.** They are gitignored, against Superpowers' default of committing them. Anything worth keeping goes to an ADR or the issue.
 - **`.env` protection covers the root only**: `.env`, `.env.local` and `.env.*.local` reads are denied; nested env files are not.
 - **The full implementation loop has not run on a real issue yet.**
+- **`/review-fix-merge` is model-invocable**, because `/loop` starts a skill through the model. What keeps it to runs you start is its description and its first paragraph, not the harness. In dry runs on 2026-12-01, a session with its own PR open and a deadline did not invoke it. A real `/loop 15m /review-fix-merge` started from an empty session was not run.

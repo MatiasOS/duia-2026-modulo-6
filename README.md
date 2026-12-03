@@ -164,13 +164,14 @@ Después, registrar al menos una evaluación revisada a mano en `eval/judge/manu
 run.py                   arranque único: storage + API (agente + RAG) + página
 src/agent/               el chatbot: grafo LangGraph de 6 etapas, lectura del pedido, ranking, respuestas
 src/api/                 API FastAPI, conversaciones persistentes (SQLite) y entradas preparadas
+src/admin/               catálogo, guías y ajustes que se editan desde /admin (validación, respaldo, rebuild)
 src/ui/                  Streamlit: main.py (navegación), app.py (chat), pages/admin.py (/admin)
 src/demo.py              entradas preparadas en la terminal
 src/rag/                 retriever (incluye guías por faceta), evidencia, prompt, generador Groq
 src/infra/               base de stock SQLite (check_stock), índice Chroma, validador de datos y build
 data/                    seed sintético: catálogo, guías, perfiles, popularidad
 eval/                    contrato, harness, benchmark, métricas, juez LLM, RAGAS y DeepEval (run_judge.py)
-tests/                   tests de src/ (agent/, rag/, infra/)
+tests/                   tests de src/, con su misma estructura, y e2e/ (chequeo en el navegador con Playwright)
 docs/INFORME.md          informe breve: problema, decisiones, diagrama, resultados, hallazgos, limitaciones
 docs/AGENT.md            cómo funciona el agente y cómo cambiarlo
 docs/DATOS_NUEVOS.md     cómo cargar productos, guías, perfiles y eventos
@@ -207,4 +208,4 @@ Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 - [x] Etiquetas de calibración del juez firmadas (`eval/judge/calibration.json`)
 - [x] Informe con diagrama, resultados, hallazgos y limitaciones (`docs/INFORME.md`)
 - [ ] Revisión humana de las relevancias de estilo de `cases.json`
-- [ ] Acuerdo del equipo sobre los ADR propuestos
+- [x] Acuerdo del equipo sobre el contrato (revisión 2) y los ADR 0005 a 0010

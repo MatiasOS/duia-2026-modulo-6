@@ -1,6 +1,6 @@
 # ADR-0009 · Orquestación del agente con LangGraph: decisiones en el grafo, LLM para leer y explicar
 
-**Estado:** Propuesta (pendiente de acuerdo del equipo)
+**Estado:** Aceptada
 
 ## Contexto
 

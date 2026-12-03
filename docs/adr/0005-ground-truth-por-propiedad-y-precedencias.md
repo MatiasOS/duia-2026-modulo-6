@@ -1,6 +1,6 @@
 # ADR-0005 · Ground truth por propiedad y precedencias
 
-**Estado:** Propuesta (pendiente de acuerdo con implementación)
+**Estado:** Aceptada
 
 ## Contexto
 

@@ -22,7 +22,7 @@ python -m unittest discover -s eval/tests -t .   # 4. el benchmark sigue alinead
 
 ## Un producto (`data/catalog.json`)
 
-Va en el grupo `jackets` o `shirts`:
+Va en el grupo de su tipo: `jackets`, `shirts`, `trousers` o `shoes`:
 
 ```json
 {
@@ -41,11 +41,11 @@ Va en el grupo `jackets` o `shirts`:
 
 | Campo | Regla |
 | --- | --- |
-| `id` | Único. `SAC-` para sacos y `CAM-` para camisas, más números |
-| `type` | `jacket` o `shirt` (pantalón y zapatos son siempre prendas propias del usuario) |
+| `id` | Único. `SAC-` para sacos, `CAM-` para camisas, `PAN-` para pantalones y `ZAP-` para zapatos, más números |
+| `type` | `jacket`, `shirt`, `trousers` o `shoes`. El catálogo de instalación (`data/full/`) vende los cuatro. El set del benchmark (`data/`) solo tiene sacos y camisas: en sus casos, el pantalón y los zapatos son prendas propias del usuario |
 | `price` | Entero en pesos, sin puntos: `199000` |
-| `stock` | `{talle: unidades}`. Sacos con talle numérico (`"50"`), camisas `XS`–`XXL`. Un talle con 0 es "agotado en ese talle" |
-| `season` | `summer` o `winter` |
+| `stock` | `{talle: unidades}`. Sacos, pantalones y zapatos con talle numérico (`"50"`), camisas `XS`–`XXL`. Un talle con 0 es "agotado en ese talle" |
+| `season` | `summer`, `winter` o `all` (sirve todo el año; en el catálogo de instalación lo usan pantalones y zapatos) |
 | `occasions` | Opcional. Lista de ocasiones para las que sirve la prenda (`night_wedding`, `day_wedding`, `cocktail`, `office`, `outdoor`, `casual`, `formal`). Sin ella, la prenda no sirve para ningún evento |
 | `color_name` | Color en minúsculas y en español; es el que se compara con el color pedido |
 | `description` | La ficha que indexa el RAG: describí tela, color, uso y con qué combina |

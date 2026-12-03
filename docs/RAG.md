@@ -123,7 +123,7 @@ La forma de la pregunta importa: "verano" a secas trae GUIA-05 (0,44) antes que 
 
 ## Probar
 
-Desde la raíz, con el entorno DUIA:
+Desde la raíz, con el entorno del proyecto activado (`.venv`, ver `README.md`):
 
 ```bash
 python3 -m src.infra.build                     # construye storage/ (una vez)

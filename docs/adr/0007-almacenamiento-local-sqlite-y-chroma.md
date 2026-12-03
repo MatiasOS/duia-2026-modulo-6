@@ -1,6 +1,6 @@
 # ADR-0007 · Almacenamiento local: SQLite para el stock, Chroma para el RAG
 
-**Estado:** Propuesta (pendiente de acuerdo del equipo)
+**Estado:** Aceptada
 
 ## Contexto
 

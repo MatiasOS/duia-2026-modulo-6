@@ -1,6 +1,6 @@
 # ADR-0006 · Alcance de la capa semántica: un juez obligatorio, multi-framework como extensión
 
-**Estado:** Propuesta (acota a ADR-0001); acotada por ADR-0011
+**Estado:** Aceptada (acota a ADR-0001); acotada por ADR-0011
 
 ## Contexto
 

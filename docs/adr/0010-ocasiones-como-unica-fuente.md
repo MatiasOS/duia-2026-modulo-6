@@ -1,6 +1,6 @@
 # ADR-0010 · Las ocasiones del producto como única fuente de aptitud por evento
 
-**Estado:** Propuesta (pendiente de acuerdo del equipo)
+**Estado:** Aceptada
 
 ## Contexto
 

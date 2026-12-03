@@ -200,13 +200,28 @@ Qué función cumple cada framework (ADR-0011): RAGAS mide al retriever y al gen
 - **RAGAS, DeepEval y el juez propio miden cosas distintas con el mismo nombre.** Sus puntajes no se comparan entre sí, y cambian con el modelo juez (ADR-0011).
 - **La fairness por talle mide el catálogo, no al agente.**
 - **El modelo del agente está en *preview*** (ADR-0008). Groq puede darlo de baja, y una corrida con otro modelo no se compara con esta.
-- **Cobertura de eventos.** Depende de las guías disponibles y de las ocasiones declaradas en los productos. El benchmark usa casamientos de noche.
+- **Cobertura de eventos.** Depende de las guías disponibles y de las ocasiones declaradas en los productos, y las dos se cargan a mano (ver «Cada evento nuevo se carga a mano», abajo). El benchmark usa casamientos de noche.
 - **Las reglas de lectura tienen vocabulario finito.** Sin LLM, una paráfrasis fuera de ese vocabulario («uso el cincuenta») no se lee y el asistente vuelve a preguntar.
 - **El umbral de evidencia tiene una zona gris:** «casamiento de día» puntúa alto contra la guía de casamiento de noche, y «cóctel» a secas puntúa bajo (`docs/RAG.md`).
 - **El texto del LLM varía entre repeticiones** aunque la temperatura sea 0. En `final-groq`, la decisión, los productos y el total fueron los mismos en las 8.
 - **Las conversaciones viven en una base local:** no hay usuarios ni autenticación, y quien tenga la dirección de una conversación la ve.
 - **La personalización es simple:** colores y rango de precio del perfil. No hay datos de co-compra para «usuarios similares».
 - **Las relevancias de estilo de `cases.json` no tienen revisión humana.** Las etiquetas de calibración del juez sí: están firmadas.
+
+### Cada evento nuevo se carga a mano
+
+El asistente no atiende un evento que nadie cargó. Para sumar uno, por ejemplo un bautismo, una persona tiene que hacer todo esto (`docs/DATOS_NUEVOS.md`):
+
+1. **Escribir al menos una guía del evento.** Una guía es texto libre de una o dos oraciones, y ningún código las genera. Si ninguna se parece lo suficiente al evento (similitud menor a 0,55), el turno termina en `no_evidence`.
+2. **Medir cómo quedó redactada.** Escribirla no alcanza: la redacción decide si pasa el umbral. «Cóctel o after office» es el comienzo literal de GUIA-15 y puntúa 0,38 contra ella, debajo del umbral (`docs/RAG.md`). Para esas ocasiones el código suma un respaldo que depende del texto de la guía: una frase fija por ocasión (`OCCASION_PHRASE`) y una búsqueda de las palabras de la ocasión dentro de la guía.
+3. **Escribir las guías de las facetas que falten:** una por temporada («qué telas usar en verano») y una por prenda propia («colores que combinan con pantalón negro»). Sin ella, esa parte de la explicación no tiene fuente que citar. El benchmark tiene una sola guía de prenda propia, la del pantalón negro.
+4. **Sumar la ocasión al vocabulario cerrado.** Son 7 ocasiones, y cada una vive en tres listas del código: `OCCASIONS` (`src/infra/validate.py`), el patrón con que la nombra el usuario en `OCCASION_PATTERNS` (`src/agent/rules.py`) y su etiqueta en `OCCASION_LABEL` (`src/ui/pages/admin.py`).
+5. **Declararla en `occasions` de cada producto que sirve.** Con la guía pero sin este paso, ningún producto es apto y el turno termina en `ask_change` por ocasión.
+6. **Si el benchmark lo tiene que evaluar,** cambiar el contrato (`EVENTS`) y el oráculo, y escribir un caso con sus esperados en `eval/fixtures/cases.json`.
+
+Es un trabajo tedioso, y crece con cada evento, temporada y prenda propia que se quiera cubrir. Además, el mismo criterio se carga dos veces. La guía da la evidencia y la cita, pero el código no lee sus reglas («evitar blanco total»): lo que filtra son los campos `occasions`, `season` y `color_name` de cada producto, y nada controla que coincidan con la guía. Hoy la instalación tiene 15 guías para 7 ocasiones: 8 de evento, 2 de temporada y 5 de prendas y colores.
+
+**Por qué se hizo así.** Los datos son sintéticos: no hay un manual de estilo de una tienda para indexar, así que las guías se escribieron para la prueba de concepto (`data/README.md`). Y el asistente no completa con lo que el LLM sabe de moda. El LLM solo redacta sobre las fuentes recuperadas (decisión 1 de la sección 4), y ante un evento sin guía se prefirió responder «sin evidencia» antes que recomendar con una guía que no corresponde (`docs/RAG.md`). ADR-0010 ya bajó este costo en el código, de seis capas por evento a las tres listas del paso 4. El de las guías sigue igual: se escriben una por una.
 
 ## 9. Reproducción
 

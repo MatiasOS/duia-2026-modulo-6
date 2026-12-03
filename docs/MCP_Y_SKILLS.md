@@ -30,12 +30,16 @@ Además, Streamlit 1.67 trae su propia skill, `developing-with-streamlit`, escri
 
 ## Preparar un clon
 
+En Windows, cloná con los symlinks activados: activá el Modo de desarrollador y cloná con `git clone -c core.symlinks=true …`. Si no, `CLAUDE.md` queda como un archivo de texto que solo dice `AGENTS.md`, y Claude Code no carga las reglas del proyecto.
+
 Desde la raíz del repo, con el venv ya creado (`requirements.txt` explica cómo):
 
 ```bash
 # 1. Plugins (una vez por clon). .claude/settings.json los declara, pero declararlos no los descarga.
 #    Los marketplaces se registran a nivel usuario, así .claude/settings.json no cambia.
-#    Los dos del flujo de trabajo (superpowers y mattpocock-skills) están en docs/claude-code.md.
+#    Los dos primeros son los del flujo de trabajo (AGENTS.md, sección Workflow).
+claude plugin install superpowers@claude-plugins-official --scope project
+claude plugin install mattpocock-skills@claude-plugins-official --scope project
 claude plugin marketplace add langchain-ai/langchain-skills
 claude plugin marketplace add ./tools/claude-marketplace
 claude plugin install langchain-skills@langchain-skills --scope project
@@ -54,7 +58,7 @@ claude plugin install deepeval@claude-plugins-official --scope project
 Después abrí Claude Code en la raíz y confiá en la carpeta. Para comprobarlo:
 
 ```bash
-claude plugin list   # 7 plugins habilitados: estos 5 y los 2 del flujo de trabajo
+claude plugin list   # los 7 plugins de arriba, habilitados
 claude mcp list      # langchain-docs, langchain-reference y playwright conectados; context7, después de autenticarte
 .venv/bin/pyright    # sin errores; solo avisa por playwright si no lo instalaste
 ```

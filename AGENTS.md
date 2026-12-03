@@ -1,122 +1,124 @@
 # AGENTS.md
 
-Instrucciones para agentes (y personas) que trabajan en este repositorio.
-Leé esto entero antes de tocar código.
+Instructions for agents and people working in this repository. Read all of it before touching code.
 
-## Qué es
+`CLAUDE.md` is a symlink to this file, so Claude Code loads it in every session. Edit `AGENTS.md`, never `CLAUDE.md`: an editor that saves by replacing the file turns the link into a copy.
 
-TP grupal · Diplomatura en IA · Módulo 6 · Tema 2: asistente conversacional que
-elige un vestuario combinando las prendas del usuario con el catálogo de una
-tienda, usando RAG y verificando talle/stock/precio contra una base estructurada.
+## What it is
 
-## Quién es dueño de qué
+Group project · AI diploma · Module 6 · Topic 2: a conversational assistant that picks an outfit by combining the user's own clothes with a store catalogue, using RAG and checking size, stock and price against a structured base. Python 3.11; the agent lives in `src/`, the evaluation in `eval/`.
 
-- `src/agent/`, `src/api/`, `src/ui/`, `run.py` — el chatbot: agente, API y página (Agustín).
-- `src/rag/`, `src/infra/` — RAG y almacenamiento (Jesús).
-- `eval/` — evaluación: métricas, benchmark y juez (Matías).
-- `data/` — seed determinista compartido (transversal).
-- `docs/` — glosario, ADRs, contrato (transversal).
+## Who owns what
 
-## Fuentes de verdad (leé antes de decidir)
+- `src/agent/`, `src/api/`, `src/ui/`, `run.py`: the chatbot, meaning the agent, the API and the page (Agustín).
+- `src/rag/`, `src/infra/`: RAG and storage (Jesús).
+- `eval/`: the evaluation, meaning metrics, benchmark and judge (Matías).
+- `data/`: the shared deterministic seed (everyone).
+- `docs/`: glossary, ADRs, contract (everyone).
 
-- `docs/CONTRACT.md` — el contrato (interfaz, caso, trace, decisiones,
-  invariantes). Es la ley.
-- `eval/contract.py` — la realización en código: dataclasses, `Assistant`
-  (Protocol) y los vocabularios cerrados.
-- `eval/mock_assistant.py` — un asistente que cumple el contrato de punta a
-  punta; miralo para ver la forma de un `Turn` correcto.
-- `GLOSSARY.md` — el vocabulario compartido.
-- `docs/adr/` — las decisiones ya tomadas.
-- `docs/TRAZABILIDAD.md` — qué pide el enunciado, qué lo verifica y quién lo hace.
+## Sources of truth
 
-## Reglas duras (no negociables)
+Read them before deciding.
 
-1. Implementá la interfaz `Assistant`: `new_state(user_id) -> state` y
-   `run_turn(state, message) -> (state, Turn)`. La UI y la evaluación manejan
-   al agente con esos dos métodos; reproducir un caso es tarea del harness
-   (`eval/harness.py`).
-2. **Anti-fuga**: la única entrada del agente son el `user_id` y los mensajes
-   que recibe `run_turn`. `eval/fixtures/` es ground truth del evaluador: código
-   de `src/` que lo lea invalida la evaluación.
-3. Usá los nombres de etapa canónicos (`CANONICAL_STAGES`), en ese orden, para
-   `Turn.stages`: `understand_request`, `retrieval`, `profile`, `stock`,
-   `ranking`, `generate_response`.
-4. Cada producto recomendado lleva `id`, `size`, `stock` y `price` reales, y
-   una llamada `check_stock(sku, size)` en el mismo turno que lo respalda.
-5. La `decision` fija la forma del turno (`recommendation`, `missing`,
-   etapas). La tabla está en `docs/CONTRACT.md`, sección Decisión.
-6. Un cambio de contrato va en `docs/CONTRACT.md` y `eval/contract.py` a la vez,
-   coordinado con la evaluación.
-7. Un cambio en `data/*.json` va junto con los esperados de
-   `eval/fixtures/cases.json`. `eval/tests/test_fixtures.py` falla si quedan
-   desalineados.
-8. Los secretos (`.env`, API keys) viven fuera del repo.
-9. **El código se escribe en inglés**: identificadores, nombres de archivos de
-   código y de datos, claves y valores de vocabulario de los JSON,
-   docstrings, prompts y todo texto que emite el código (errores, consola,
-   reporte). En español va solo el contenido para quien lee: la documentación
-   (`*.md`), las respuestas del asistente y los datos de dominio (nombres de
-   productos, textos de guías, mensajes de los casos).
-   `eval/tests/test_code_language.py` falla ante un identificador en español.
-   Excepción: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` queda como está.
-   También quedan en inglés `CLAUDE.md`, `docs/workflow.md`,
-   `docs/claude-code.md`, `docs/agents/` y `.claude/skills/`: vienen de
-   skills-template y se sincronizan con él.
-10. **Solo docstrings.** Lo que el código necesita explicar va en un docstring:
-    de módulo, de clase, de función o de atributo (un string en la línea
-    siguiente a la constante o al campo). Antes de explicar, probá con un nombre
-    más claro. Un `#` se usa solo en directivas para herramientas (`# noqa: …`,
-    `# pragma: no cover`, `# type: …`, `# pyright: …`) y en el shebang.
-    `ruff check .` marca el código comentado; la revisión controla el resto.
-    Dos cuidados: el docstring de clase de un modelo Pydantic que va a
-    `with_structured_output` es parte del prompt del LLM; y en las páginas de
-    Streamlit (`src/ui/app.py`, `src/ui/pages/`) un string suelto que no es el
-    primero de un módulo o de una función se muestra en pantalla, así que ahí lo
-    explicado va al docstring del módulo o de la función.
+| Artifact | Lives in |
+| --- | --- |
+| Project rules, ownership, how to verify | this file |
+| Agent ↔ evaluation contract: interface, case, trace, decisions, invariants. It is the law | `docs/CONTRACT.md` |
+| The contract in code: dataclasses, the `Assistant` protocol and the closed vocabularies. Changed together with `docs/CONTRACT.md` | `eval/contract.py` |
+| An assistant that meets the contract end to end: the shape of a correct `Turn` | `eval/mock_assistant.py` |
+| Domain terms | `GLOSSARY.md` at the root |
+| Architectural decisions already taken | `docs/adr/NNNN-<slug>.md` |
+| Assignment requirement → check → owner | `docs/TRAZABILIDAD.md` |
+| What to build and why (spec, PRD) | the spec issue on the tracker |
+| Implementation work | ticket issues: sub-issues of the spec, with blocked-by links |
+| Execution plan | `docs/superpowers/plans/` (local) |
+| Engineering principles | `.claude/skills/principle-*/` (vendored Pstack) |
 
-## Cómo ejecutar las acciones (pipeline)
+## Hard rules (non-negotiable)
 
-Un turno corre las etapas que necesita, en este orden, y cada una emite un
-`Stage` con su duración (usá `time.perf_counter()` alrededor de cada una).
-`understand_request` y `generate_response` corren siempre.
+1. Implement the `Assistant` interface: `new_state(user_id) -> state` and `run_turn(state, message) -> (state, Turn)`. The UI and the evaluation drive the agent through those two methods; replaying a case is the harness's job (`eval/harness.py`).
+2. **No leaks**: the agent's only input is the `user_id` and the messages `run_turn` receives. `eval/fixtures/` is the evaluator's ground truth: code in `src/` that reads it invalidates the evaluation.
+3. Use the canonical stage names (`CANONICAL_STAGES`), in that order, for `Turn.stages`: `understand_request`, `retrieval`, `profile`, `stock`, `ranking`, `generate_response`.
+4. Every recommended product carries its real `id`, `size`, `stock` and `price`, and a `check_stock(sku, size)` call in the same turn that backs it.
+5. The `decision` sets the shape of the turn (`recommendation`, `missing`, stages). The table is in `docs/CONTRACT.md`, section Decisión.
+6. A contract change goes into `docs/CONTRACT.md` and `eval/contract.py` at once, coordinated with the evaluation.
+7. A change to `data/*.json` goes together with the expected results in `eval/fixtures/cases.json`. `eval/tests/test_fixtures.py` fails if they drift apart.
+8. Secrets (`.env`, API keys) live outside the repo.
+9. **Code is written in English**: identifiers, names of code and data files, JSON keys and vocabulary values, docstrings, prompts and every text the code emits (errors, console, report). Only content for readers goes in Spanish: the documentation (`*.md`), the assistant's answers and the domain data (product names, guide texts, the cases' messages). `eval/tests/test_code_language.py` fails on a Spanish identifier. Exception: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` stays as it is. This file (and `CLAUDE.md`, its symlink) is in English, and so are `docs/agents/` and `.claude/skills/`, which come from skills-template and are kept in sync with it.
+10. **Docstrings only.** What the code needs to explain goes in a docstring: of a module, a class, a function or an attribute (a string on the line after the constant or the field). Before explaining, try a clearer name. A `#` is used only for tool directives (`# noqa: …`, `# pragma: no cover`, `# type: …`, `# pyright: …`) and the shebang. `ruff check .` flags commented-out code; review checks the rest. Two cautions: the class docstring of a Pydantic model passed to `with_structured_output` is part of the LLM's prompt; and in the Streamlit pages (`src/ui/app.py`, `src/ui/pages/`) a bare string that is not the first one in a module or a function shows on screen, so explanations there go in the module's or the function's docstring.
 
-1. `understand_request` (LLM) — extraé evento, estación, talle, presupuesto,
-   color y prendas propias. Emití lo entendido hasta ahora, acumulado, en
-   `Turn.context`: lo que el usuario dijo en un turno anterior sigue valiendo.
-2. `retrieval` (RAG) — búsqueda semántica sobre fichas de producto y guías.
-   Emití lo recuperado en `retrieved_contexts` y la consulta en
-   `retrieval_query`.
-3. `profile` — personalización con el historial de `user_id`, o popularidad
-   (`data/popularity.json`) si es `None`.
-4. `stock` (base estructurada) — llamá `check_stock(sku, size)` y emití cada
-   llamada como `ToolCall` con su resultado `{stock, price}`.
-5. `ranking` — emití `Rankings`: tres órdenes (`semantic`, `context`,
-   `hybrid`) del mismo conjunto de candidatos.
-6. `generate_response` (LLM) — elegí la `decision`, escribí la respuesta y
-   listá en `citations` las fuentes que usa.
+## Pipeline
 
-## Cómo verificar
+A turn runs the stages it needs, in this order, and each one emits a `Stage` with its duration (wrap each one in `time.perf_counter()`). `understand_request` and `generate_response` always run.
+
+1. `understand_request` (LLM): extract event, season, size, budget, color and own garments. Emit what has been understood so far, accumulated, in `Turn.context`: what the user said in an earlier turn still holds.
+2. `retrieval` (RAG): semantic search over product sheets and guides. Emit what was retrieved in `retrieved_contexts` and the query in `retrieval_query`.
+3. `profile`: personalization from the history of `user_id`, or popularity (`data/popularity.json`) when it is `None`.
+4. `stock` (structured base): call `check_stock(sku, size)` and emit each call as a `ToolCall` with its result `{stock, price}`.
+5. `ranking`: emit `Rankings`, three orders (`semantic`, `context`, `hybrid`) of the same set of candidates.
+6. `generate_response` (LLM): choose the `decision`, write the answer and list in `citations` the sources it uses.
+
+## How to verify
 
 ```bash
 python3 -m unittest discover -s eval/tests -t .
 python3 -m unittest discover -s tests -t .
 ruff check .                                     # pip install -r requirements-dev.txt
 python3 eval/run_benchmark.py --assistant src.agent:OutfitAssistant
-python3 run.py                                   # storage + API (:8000) + página (:8501)
+python3 run.py                                   # storage + API (:8000) + page (:8501)
 ```
 
-El agente usa el LLM si hay `GROQ_API_KEY` (`AGENT_LLM=auto|on|off`). El modelo del agente (`AGENT_MODEL`) y el del juez (`JUDGE_MODEL`) se configuran por separado y tienen que ser de familias distintas.
+The agent uses the LLM when `GROQ_API_KEY` is set (`AGENT_LLM=auto|on|off`). The agent's model (`AGENT_MODEL`) and the judge's (`JUDGE_MODEL`) are configured separately and must belong to different families.
 
-- `eval/tests/` prueba la evaluación; `tests/` prueba `src/` (misma estructura que `src/`).
+- `eval/tests/` tests the evaluation; `tests/` tests `src/`, with the same layout as `src/`.
+- Without `--assistant` the benchmark runs against `eval/mock_assistant.py`.
+- Exit code 0 means every case passes. `conformance.*` checks the contract and `checks.*` the case; a soft check shows as DIFFERS and does not fail the case.
+- Each run leaves traces, results and a report in `eval/results/<run_id>/`.
 
-- Sin `--assistant` corre contra `eval/mock_assistant.py`.
-- Exit code 0 significa que todos los casos aprueban. `conformance.*` verifica
-  el contrato y `checks.*` el caso; un check blando figura como DIFFERS y no
-  desaprueba.
-- Cada corrida deja traces, resultados y reporte en `eval/results/<run_id>/`.
+## Conventions
 
-## Convenciones
+- Run everything from the repo root and import the contract as `from eval.contract import ...`.
+- Python 3.11 (`.python-version`); dependencies pinned in `requirements.txt`.
 
-- Corré todo desde la raíz del repo e importá el contrato como
-  `from eval.contract import ...`.
-- Python 3.11 (`.python-version`); dependencias con versión fija en `requirements.txt`.
+## Workflow
+
+Three systems, one owner per stage. Plugin setup for a clone: `docs/MCP_Y_SKILLS.md`.
+
+- **Discovery and specification: Matt Pocock skills** (`mattpocock-skills:*`). An idea that fits one session starts with `grill-with-docs`; a large or greenfield one starts with `wayfinder`. Both end in `to-spec` (the spec issue) and `to-tickets` (the implementation issues). These entry skills, `triage` and `setup-matt-pocock-skills` are user-invoked: the human types `/mattpocock-skills:<name>`, so they are absent from the model's skill list by design.
+- **Implementation: Superpowers** (`superpowers:*`), the only orchestrator. Every implementation issue enters through `superpowers:using-superpowers`, which picks the skills that follow.
+- **Review and merge: `/review-fix-merge`** (project skill, user-invoked). It takes the open PRs an implementation session left, reviews them, fixes the real findings, verifies, and merges the ones that pass its gate. The human types it, alone or under `/loop`.
+- **Engineering principles: Pstack**, through the `engineering-principles` skill. Principles inform the other two stages and never run a stage.
+
+## Rules
+
+- The hard rules above bind every stage and outrank the workflow. A plan's `## Global Constraints` carries the hard rules the ticket touches (the `Assistant` interface and contract, no reads of `eval/fixtures/` from `src/`, canonical stage names, data changes together with their expected cases, code in English) next to the ADR constraints and principles.
+- An **implementation issue** is a `to-tickets` ticket (it has a Parent and Acceptance criteria) or a triaged bug brief labelled `ready-for-agent`. Spec issues and `wayfinder:*` decision tickets feed discovery; they are never implemented directly.
+- Discovery sessions use Matt Pocock skills. Brainstorming belongs to implementation, for design gaps the spec and ADRs leave open.
+- The spec issue, ADRs, `docs/CONTRACT.md` and `GLOSSARY.md` are settled context. When they settle a ticket's design, everything that matters is in the request: go straight to `superpowers:writing-plans`. Reopen a decision only on new evidence, as a question on the spec issue or a new ADR.
+- A **trivial change** (one task, no design choice, no new interface) skips brainstorming and writing-plans; test-driven-development and verification-before-completion still apply.
+- A plan's `**Spec:**` line names the ticket and its spec issue (read with `gh issue view <n>`), plus the design doc when brainstorming ran. `## Global Constraints` carries the binding hard rules, ADR constraints and the principles chosen with `engineering-principles`. Each acceptance criterion maps to a task's test.
+- Verification runs the commands in "How to verify" from the repo root: `python3 -m unittest discover -s eval/tests -t .` and `python3 -m unittest discover -s tests -t .` pass, `ruff check .` is clean, and `python3 eval/run_benchmark.py` (with `--assistant` for the real agent) exits 0.
+- TDD, debugging and code review run through Superpowers. Matt Pocock's `tdd`, `diagnosing-bugs` and `code-review` still show in the skill list but the model's calls to them are denied here, as are `implement`, `implement-spec` and `ask-matt`.
+- Pstack's `/poteto-mode`, playbooks and agents are not installed; they run only when the user asks for them by name.
+- Bugs: a report on the tracker goes through `mattpocock-skills:triage` first; a bug found during a session goes to `superpowers:systematic-debugging`. When `triage` posts, leave out its AI-disclaimer line (the one quoting its own authorship): the global no-attribution hook blocks it.
+
+## Superpowers preferences
+
+- Design docs go to `docs/superpowers/specs/`, plans to `docs/superpowers/plans/`. Both are gitignored working files; never `git add -f` them. A decision worth keeping goes to `docs/adr/` or a comment on the issue.
+- Worktrees: always one per implementation issue, at `.worktrees/issue-<n>-<slug>` on branch `issue-<n>-<slug>`, without asking.
+- Finishing: always push and open a PR whose body has `Closes #<n>`; never merge locally. The work ends at the open PR; merging belongs to `/review-fix-merge` or a human.
+- Proof: every PR's Evidence section carries before and after images: the base branch, then the PR branch, one below the other at full width. Each image is a PNG crop of the area that changes, legible at the PR's width: capture it with Claude in Chrome's `zoom` action at the page's own zoom, and make the window taller rather than shrinking the page to fit. A change to what the webapp shows (`src/ui/`, or API output a page renders, even when it shows only with the LLM on) gets a pair for each changed screen, taken against `python run.py`. A screen that changes only under a condition you cannot trigger on demand, such as the model's output, is forced with a stand-in kept outside the repo and named as such beside the images; for the LLM reader, a launcher that sets `OutfitAssistant.llm_reader` after `load()` and then runs uvicorn. A PR that changes nothing on screen pairs what it does change instead: a command's output, a report, a rendered doc. Attach the images with Claude in Chrome through the PR's comment box, move the `user-attachments` links into the PR body, then clear the box. The box creates its file input only on click: override `HTMLInputElement.prototype.click` to capture it before clicking «Paste, drop, or click to add files», then upload to the captured input.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on this repository's `origin`, through `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root; ADRs in `docs/adr/`. See `docs/agents/domain.md`.

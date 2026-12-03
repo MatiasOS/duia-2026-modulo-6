@@ -8,29 +8,47 @@ Los resultados salen de dos corridas del 2026-12-02 sobre el commit `9171b71`, n
 
 **Problema.** Una persona que va a una fiesta quiere completar su vestuario con lo que vende una tienda, sin descartar lo que ya tiene. Un buscador común no sabe que el saco tiene que combinar con *su* pantalón, que tiene que estar en *su* talle y entrar en *su* presupuesto, y que si nada cumple todo hay que decirle qué ceder.
 
+**Consigna.** El enunciado pide una prueba de concepto en Python con agentes basados en LLMs, herramientas y RAG, en la que el agente tome decisiones durante la conversación y dé respuestas que el usuario pueda verificar. El Tema 2 organiza el trabajo en cuatro puntos:
+
+1. Identificar preferencias y restricciones: el evento, las prendas propias, el talle y el presupuesto, y mantener el contexto cuando el usuario pide una alternativa o cambia una preferencia.
+2. Recuperar candidatos con RAG: fichas de producto y guías de estilo compatibles con la ocasión.
+3. Verificar la disponibilidad en una base estructurada: talle, stock y precio. Si ninguna combinación es viable, identificar la restricción y preguntar qué cambio aceptaría el usuario.
+4. Presentar una recomendación verificable: separar las prendas propias de los productos del catálogo, mostrar el identificador, el talle y el precio de cada producto, y explicar cómo el conjunto responde al evento y a las preferencias.
+
+Además pide indicar qué función cumple cada framework, documentar el corpus, la estrategia de recuperación y el almacenamiento de los datos, contemplar el caso de evidencia insuficiente y evaluar por lo menos cinco casos con su entrada, su resultado esperado, su salida observada y su validación. Como extensión sugiere ordenar los candidatos con un puntaje de compatibilidad, comparar ese orden con la búsqueda semántica y hacer algún análisis de explicaciones o de fairness.
+
 **Usuarios.** El cliente de la tienda, que conversa en español rioplatense. Secundariamente, quien atiende la tienda y quiere ver por qué el asistente recomendó algo: cada decisión queda en la traza y se ve en la página.
 
 **Alcance de la prueba de concepto.**
 
-- El benchmark usa casamientos de noche. El catálogo de instalación cubre además ocasiones como casamientos de día, cócteles y oficina. Si el usuario menciona un casamiento sin horario, el asistente pregunta si es de día o de noche antes de buscar opciones.
-- Se pueden comprar sacos, camisas, pantalones y zapatos por separado o en conjunto. El usuario puede fijar prendas u opciones completas y pedir alternativas de una categoría sin perder las demás selecciones.
-- Restricciones: talle con stock, presupuesto total, color pedido, ocasión y temporada (hemisferio sur).
-- Datos sintéticos. El benchmark usa 17 productos y 8 guías. La instalación usa 200 productos y 15 guías.
+- El benchmark usa casamientos de noche. El catálogo de instalación cubre además ocasiones como casamientos de día, cócteles y oficina. Para recomendar hacen falta una guía pertinente y productos aptos para la ocasión. Si el usuario menciona un casamiento sin horario, el asistente pregunta si es de día o de noche antes de buscar opciones.
+- Se pueden comprar sacos, camisas, pantalones y zapatos por separado o en conjunto. Una prenda nombrada como propia («mi pantalón negro») orienta la recomendación; una que el usuario pide comprar («busco un pantalón talle 44») se busca en el catálogo. El usuario puede fijar prendas u opciones completas y pedir alternativas de una categoría sin perder las demás selecciones.
+- Restricciones: talle con stock, presupuesto total, color pedido, ocasión y temporada (hemisferio sur: de diciembre a febrero es verano).
+- Datos sintéticos. El benchmark usa 17 productos, 8 guías y 2 perfiles de cliente, y sus resultados esperados están escritos producto por producto. La instalación usa 200 productos (50 sacos, 50 camisas, 50 pantalones y 50 pares de zapatos), cada uno con una foto de uso libre, y 15 guías.
+
+**Perfiles.** El selector de cliente de la página representa a quien conversa con la tienda, como si hubiera iniciado sesión. Un cliente con historial (`U-2041`, `U-3187`) tiene colores habituales y un rango de precios de compras anteriores, que pesan en el orden de las recomendaciones. Un cliente nuevo no tiene historial, y el orden se apoya en la popularidad de los productos.
 
 ## 2. Fuentes de datos y almacenamiento
 
+Los datos de demostración son sintéticos y están versionados. El conjunto del benchmark (`data/`) se preparó para evaluar esperados producto por producto. El catálogo de instalación (`data/full/`) se genera con `python -m src.infra.demo_catalog`. De los dos salen las bases que usa el asistente.
+
 | Fuente | Contenido | Dónde vive | Para qué |
 | --- | --- | --- | --- |
-| `catalog.json` | 17 productos en el benchmark y 200 en la instalación: id, nombre, color, precio, stock por talle, aptitud, temporada y descripción | SQLite `storage/full/outfit.db` (tablas `products`, `stock`) y la descripción en Chroma | `check_stock(sku, talle)` y las restricciones (fuente estructurada); la ficha es parte del corpus RAG |
+| `catalog.json` | 17 productos en el benchmark y 200 en la instalación: id, categoría, nombre, color, precio, stock por talle, aptitud, temporada y descripción | SQLite `storage/full/outfit.db` (tablas `products`, `stock`) y la descripción en Chroma | `check_stock(sku, talle)` y las restricciones (fuente estructurada); la ficha es parte del corpus RAG |
 | `guides.json` | 8 guías en el benchmark y 15 en la instalación | Chroma `storage/full/chroma/` | Evidencia para la ocasión, la temporada y la combinación |
 | `data/profiles.json` | 2 perfiles: colores habituales y rango de precio | se lee del JSON | Etapa `profile` (personalización) |
 | `data/popularity.json` | unidades vendidas en 90 días | se lee del JSON | Etapa `profile` para usuarios nuevos |
+| Conversaciones | el estado de cada conversación y sus turnos | SQLite `storage/full/conversations.db` | Retomar una conversación desde la página |
 
 `python run.py` valida los datos y genera las bases que falten a partir de `data/full/`. Con `python run.py --seed` usa los datos de `data/` y guarda las bases en `storage/`.
 
-**Persistencia de conversaciones.** Cada conversación (el estado del contrato como documento JSON y cada turno) se guarda en `storage/full/conversations.db` (`storage/conversations.db` con `--seed`) (`src/api/sessions.py`). La operación concreta que resuelve es **guardar y restaurar el estado de una conversación**: la página lleva el id en la dirección (`?chat=…`) y, al recargar o reiniciar, la recupera y sigue (verificado reiniciando la API a mitad de una conversación y pidiendo «otra opción» después). Se usó SQLite y no una base NoSQL porque ya era parte del stack y no agrega un servicio; el estado se guarda como documento, así que pasar a MongoDB o Redis es cambiar `SessionStore`.
+**Solo lectura, índice y validación.** El asistente abre la base de stock en modo de solo lectura: que no pueda modificar el stock lo garantiza la conexión, no una instrucción al modelo. El índice vectorial usa embeddings de 384 dimensiones y distancia coseno. No hay chunking, porque cada ficha y cada guía mide unos 100 caracteres (`docs/RAG.md`, decisión 5). Antes de construir las bases corre un validador (`src/infra/validate.py`) que rechaza, por ejemplo, identificadores repetidos, precios con separadores, stock negativo o temporadas fuera del vocabulario.
+
+**Persistencia de conversaciones.** Cada conversación (el estado del contrato como documento JSON y cada turno) se guarda en `storage/full/conversations.db` (`storage/conversations.db` con `--seed`) (`src/api/sessions.py`). La operación concreta que resuelve es **guardar y restaurar el estado de una conversación**: la página lista las conversaciones anteriores y un clic retoma cualquiera. Además lleva el id en la dirección (`?chat=…`) y, al recargar o reiniciar, la recupera y sigue (verificado reiniciando la API a mitad de una conversación y pidiendo «otra opción» después). Se usó SQLite y no una base NoSQL porque ya era parte del stack y no agrega un servicio; el estado se guarda como documento, así que pasar a MongoDB o Redis es cambiar `SessionStore`.
 
 ## 3. Diagrama del flujo
+
+Un turno recorre hasta seis etapas. Si no se sabe el evento, el asistente lo pide antes de consultar el catálogo. Si el usuario nombra un casamiento sin horario, pregunta si es de día o de noche y conserva los demás datos. Con el evento identificado, el grafo comprueba la evidencia, pide los datos que falten, consulta el stock, ordena los candidatos y recomienda una combinación o pregunta qué restricción se puede cambiar.
 
 ```mermaid
 flowchart TD
@@ -52,7 +70,7 @@ flowchart TD
     GR["generate_response<br/>productos, precios y total: desde la base<br/>explicación: LLM (Groq) o plantilla<br/>citas: guías + fichas recomendadas"] --> T([Turn: respuesta + traza])
 ```
 
-Arquitectura de ejecución (`python run.py`):
+La solución tiene tres partes: el agente, que procesa cada mensaje; los servicios de datos (la base de stock y el índice RAG); y el acceso para la cátedra (una API y una página). Un solo comando, `python run.py`, construye las bases que falten, levanta la API con el agente y después la página:
 
 ```mermaid
 flowchart LR
@@ -82,17 +100,23 @@ flowchart LR
 
 Decisiones principales:
 
-1. **El LLM lee y explica; el grafo decide; la base pone los números.** La parte verificable de la respuesta (IDs, talle, stock, precio, total, prendas propias y fuentes) se escribe desde `check_stock`. El LLM solo redacta el "por qué combina". Es el requisito de "respuestas que el usuario pueda verificar" llevado al código.
-2. **Lectura doble del pedido con validación.** Las reglas son exactas en los formatos y el LLM entiende paráfrasis. Lo que propone el LLM pasa por una validación: una temporada inferida ("playa" → verano) se descarta si el mensaje no nombra la estación ni el mes.
-3. **RAG con guías por faceta (multi-consulta).** Ver hallazgo 2.
-4. **Ranking híbrido con restricciones duras** (ADR-0005): las restricciones filtran y el puntaje `0,6·contexto + 0,24·perfil + 0,16·popularidad` ordena (sin historial: `0,75·contexto + 0,25·popularidad`). Si nada es viable, se nombra la restricción que, relajada sola, habilita una combinación, eligiendo la más negociable: presupuesto > color > temporada > talle > ocasión.
+1. **El LLM lee y explica; el grafo decide; la base pone los números.** La parte verificable de la respuesta (IDs, talle, stock, precio, total, prendas propias y fuentes) se escribe desde `check_stock`. El LLM solo redacta el "por qué combina". Así, un error del modelo no puede cambiar un precio o un talle que lee el usuario. Es el requisito de "respuestas que el usuario pueda verificar" llevado al código.
+2. **Lectura doble del pedido con validación.** Las reglas son exactas en los formatos («talle 50», «$280.000», «300 mil», el nombre de un mes) y el LLM, con salida estructurada, entiende paráfrasis («boda nocturna», «uso el cincuenta»). Lo que propone el LLM pasa por una validación: se descarta lo que queda fuera de los vocabularios cerrados, y una temporada inferida ("playa" → verano) se descarta si el mensaje no nombra la estación ni el mes.
+3. **RAG con guías por faceta (multi-consulta).** La consulta se arma con el contexto acumulado, por ejemplo «camisa para casamiento de noche en verano con pantalón negro de vestir». Las fichas se buscan una vez por prenda a comprar, con un filtro de metadatos: 8 por prenda en el benchmark y 40 en la instalación, un quinto del catálogo. La disponibilidad, el precio y la compatibilidad se verifican después de recuperar. Las guías se buscan con la consulta completa y con una pregunta corta por faceta: el evento, la temporada y cada prenda propia. En el benchmark, cada faceta encuentra su guía con una similitud de entre 0,66 y 0,70, y una faceta cuenta solo si supera 0,5 (`docs/RAG.md`). Ver hallazgo 2.
+4. **Ranking híbrido con restricciones duras** (ADR-0005): las restricciones filtran y el puntaje `0,6·contexto + 0,24·perfil + 0,16·popularidad` ordena (sin historial: `0,75·contexto + 0,25·popularidad`). Los órdenes semántico, de contexto e híbrido se comparan sobre la prenda principal del pedido: el saco, si se pide. El agente arma combinaciones que respetan talle, stock y presupuesto total, y muestra hasta 3 opciones (configurable de 1 a 6). Una prenda que el usuario fijó vuelve a pasar por `check_stock` cuando se arman las alternativas. Si nada es viable, se nombra la restricción que, relajada sola, habilita una combinación, eligiendo la más negociable: presupuesto > color > temporada > talle > ocasión. Si ninguna alcanza sola, se prueban pares. La respuesta no se queda en nombrar la restricción: si bloquea el talle, informa los talles con stock de los productos aptos; si bloquea el presupuesto, muestra las combinaciones más económicas y, si corresponde, el saco sin la camisa.
 5. **LLM opcional.** Sin clave, o si una llamada falla, responden reglas y plantillas. La cátedra puede probarlo sin cuenta de Groq.
+6. **Evidencia insuficiente por similitud del evento.** Se compara el evento solo, sin el resto del pedido, con su guía más cercana, y hace falta una similitud de 0,55 o más. Los eventos cubiertos puntúan entre 0,59 y 0,71; un funeral o un recital, entre 0,13 y 0,37 (`docs/RAG.md`). Se prefirió el falso negativo, en el que el asistente pregunta cómo es el evento, al falso positivo, en el que recomienda apoyado en una guía que no corresponde.
+7. **Grafo con decisiones explícitas, no un agente que planifica** (ADR-0009). Se descartaron el agente ReAct, que elige libremente qué herramienta llamar, y DeepAgents, que aporta planificación, sistema de archivos virtual y subagentes para tareas largas y abiertas. Acá el flujo es corto y sus etapas son fijas: un agente que planifica podría saltarse `check_stock` o cambiar la precedencia de las decisiones, y la evaluación lo penaliza. Con el grafo, cada decisión se puede explicar y probar por separado.
+8. **Pregunta pendiente.** En una versión anterior, en la que el LLM era el único lector del pedido, contestar «m» o «talle m» a la pregunta por el talle de la camisa no se entendía, y el asistente volvía a preguntar. El modelo no recibía la pregunta que se le había hecho al usuario, y su instrucción decía que un talle sin aclarar era el del saco. Ahora el asistente recuerda qué datos pidió y lee una respuesta corta contra esa pregunta. Además, los sacos van por número y las camisas por letra (XS, S, M, L, XL y XXL), así que un talle con letra es siempre de la camisa.
+9. **Contexto acumulado entre turnos.** El asistente conserva las prendas propias, los talles, el presupuesto y las preferencias hasta que el usuario los cambia. También registra colores descartados («que no sea azul»), una camisa opcional («si alcanza, una camisa») y el pedido de otra opción. El usuario puede fijar un producto ya mostrado, por su código o con el botón «Mantener esta prenda», y pedir alternativas de una categoría («Otro pantalón»).
+10. **Modelos de familias distintas para el agente y el juez.** `AGENT_MODEL` y `JUDGE_MODEL` se configuran por separado y los dos corren a temperatura 0. Son de familias distintas para evitar la autopreferencia: un juez tiende a valorar mejor las salidas de su propia familia de modelos (ADR-0008). `run_judge.py` se niega a correr si comparten familia (sección 7).
+11. **Tres formas de probar el flujo completo.** La página en Streamlit, la API en FastAPI y `python -m src.demo`, que corre entradas preparadas en la terminal. La página tiene la lista de conversaciones guardadas, el selector del cliente que conversa, botones con entradas preparadas y, debajo de cada respuesta, la sección «¿Cómo llegó a esta respuesta?»: el contexto entendido, las fuentes recuperadas con su similitud, las llamadas a `check_stock`, los tres órdenes del ranking y la duración de cada etapa. El panel de administración (`/admin`) permite editar el catálogo y las guías, importar y exportar el catálogo en CSV, asociar una imagen a cada producto, que el chat muestra junto a la recomendación, y configurar el modelo, la temperatura, los prompts, las respuestas fijas, los umbrales del RAG, los pesos del ranking y el vocabulario de las reglas. Cada sección parte de los valores del código y se puede restaurar. Todo cambio se valida antes de aplicarse, y un cambio del catálogo reconstruye la base de stock y el índice RAG.
 
 ## 5. Evaluación
 
 **Mecanismo.** Benchmark de 5 casos (`eval/fixtures/cases.json`). El harness reproduce cada caso turno a turno contra el agente real y nunca le pasa el caso. Cada caso se valida con:
 
-- 10 invariantes del contrato: productos reales, `check_stock` que respalda cada producto, citas recuperadas, etapas, etc.;
+- 10 invariantes del contrato (`docs/CONTRACT.md`): entre otras, cada producto existe con su precio real y stock mayor que cero en el talle, una llamada a `check_stock` lo respalda en el mismo turno, toda cita está entre las fuentes recuperadas y las etapas van en el orden canónico;
 - checks del caso contra el esperado escrito a mano: decisión de cada turno, los 6 slots del contexto, viabilidad de la combinación, prendas propias, citas y restricción nombrada;
 - métricas de recuperación (recall, precision y MRR) y de ordenamiento (NDCG de estilo y de utilidad, τ de Kendall, porcentaje de consultas con el primer candidato viable);
 - un juez LLM para lo que el código no puede juzgar, la prosa (`eval/judge/`), y las métricas semánticas de RAGAS y DeepEval (sección 7).
@@ -111,9 +135,21 @@ Decisiones principales:
 
 Cada check de cada caso, duro o blando, aprobó en todas las repeticiones de los dos modos: 3/3 offline y 8/8 con Groq. Los reportes muestran la fracción check por check.
 
-**Turnos que cayeron a reglas.** En `final-groq`, 5 de los 72 turnos tuvieron `llm_errors`: falló la llamada de `understand_request` y leyeron las reglas. Fueron el primer turno de `insufficient_evidence` en las repeticiones 4 y 6, el primero y el segundo de `preference_change` en las repeticiones 4 y 7, y el tercero de `typical_case` en la repetición 8. Esos turnos aprobaron sus checks, pero no midieron al LLM. La traza no guarda el motivo del error; lo más probable es el límite de tokens por minuto de Groq (hallazgo 5). `final-offline` no usa el LLM: 0 de 27.
+**Turnos que cayeron a reglas.** En `final-groq`, 5 de los 72 turnos tuvieron `llm_errors`: falló la llamada de `understand_request` y leyeron las reglas.
+
+| Caso | Decisiones observadas | Repeticiones aprobadas | Turnos que leyeron las reglas |
+| --- | --- | --- | --- |
+| `typical_case` | clarify → recommend → recommend | 8/8 | 1 (repetición 8, turno 3) |
+| `missing_data` | clarify | 8/8 | 0 |
+| `insufficient_evidence` | no_evidence | 8/8 | 2 (repeticiones 4 y 6, turno 1) |
+| `unmet_constraint` | ask_change | 8/8 | 0 |
+| `preference_change` | recommend → recommend → recommend | 8/8 | 2 (repetición 4, turno 1; repetición 7, turno 2) |
+
+Esos turnos aprobaron sus checks, pero no midieron al LLM. La traza no guarda el motivo del error; lo más probable es el límite de tokens por minuto de Groq (hallazgo 5). `final-offline` no usa el LLM: 0 de 27.
 
 Archivos de la validación: `eval/fixtures/cases.json` (entradas y esperados) y, por corrida, `traces.json` (salidas observadas turno a turno), `results.json` (cada check, con su fracción de repeticiones) y `report.md` (la tabla de entrada, esperado, observado y validación que pide el enunciado), en `eval/results/final-offline/` y `eval/results/final-groq/`.
+
+**Catálogo de instalación.** El benchmark corre sobre el catálogo reducido. Con el de instalación se comprobó, sin LLM, que las categorías se pueden pedir por separado y que las prendas elegidas quedan fijas. «Para un casamiento de noche en enero, busco solo pantalón talle 44, hasta $180.000» devuelve tres opciones de un pantalón cada una. Con el saco SAC-1003 y el pantalón PAN-4037 elegidos, pedir camisas blancas da tres opciones que solo cambian la camisa. Después de elegir una y pedir zapatos, las tres opciones conservan las tres prendas y solo cambian el calzado (`test_selected_outfit_stays_fixed_when_shopping_for_shirts_and_shoes`, en `tests/agent/test_assistant.py`; en la página, `tests/e2e/browser_garment_options.py`).
 
 **Recuperación (turno final, contra `relevant_contexts`).**
 
@@ -154,7 +190,7 @@ Entre corchetes, el mínimo y el máximo entre repeticiones. La precisión es ba
 
 ## 7. Juez LLM, RAGAS y DeepEval
 
-**Configuración.** El modelo juez es `gpt-6-luna` (`JUDGE_MODEL`) en OpenAI, a temperatura 0 con `reasoning_effort` `none` (ADR-0011). Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`): `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce. El prompt y la rúbrica están en `eval/judge/prompt.md` y `eval/judge/rubric.md` (versión 1), con cinco criterios: evidencia pertinente, respuesta fundada, acción adecuada, explica la adecuación y distingue prendas propias.
+**Configuración.** El modelo juez es `gpt-6-luna` (`JUDGE_MODEL`) en OpenAI, a temperatura 0 con `reasoning_effort` `none`, porque con cualquier otro esfuerzo el modelo rechaza la temperatura 0 (ADR-0011). Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`): `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce. El prompt y la rúbrica están en `eval/judge/prompt.md` y `eval/judge/rubric.md` (versión 1), con cinco criterios: evidencia pertinente, respuesta fundada, acción adecuada, explica la adecuación y distingue prendas propias.
 
 **Calibración.** Sobre los 10 ejemplos firmados de `eval/judge/calibration.json`, el juez coincide con la etiqueta humana en 1,0 de `relevant_evidence`, 1,0 de `grounded_answer`, 0,8 de `right_action`, 0,8 de `explains_fit` y 0,9 de `separates_own_garments` ([archivo](../eval/results/judge/calibration-20261201-192843.json)). Los 5 desacuerdos se explican en `manual_review.md`: dos de `right_action` muestran el sesgo de abajo, dos de `explains_fit` piden más de lo que pide la rúbrica, y en uno de `separates_own_garments` el juez no vio una mezcla.
 
@@ -192,7 +228,7 @@ Qué función cumple cada framework (ADR-0011): RAGAS mide al retriever y al gen
 
 ## 8. Limitaciones
 
-- **Muestra chica.** Son 5 casos y 25 documentos. Con 8 de 8 repeticiones sin fallas, la tasa de falla por caso puede llegar al 31% sin que se note, con 95% de confianza. Las métricas indican un orden de magnitud, no una distribución.
+- **Muestra chica y datos sintéticos.** Son 5 casos sobre un corpus sintético de 25 documentos. Con 8 de 8 repeticiones sin fallas, la tasa de falla por caso puede llegar al 31% sin que se note, con 95% de confianza. Las métricas indican un orden de magnitud, no una distribución. El catálogo de instalación amplía la cobertura de productos y ocasiones, pero no pasa por el benchmark: se probó con tests y conversaciones complementarias (sección 5).
 - **Las repeticiones offline no agregan información:** sin LLM el agente es determinista, así que 3 de 3 confirman eso, no la robustez.
 - **5 de 72 turnos de `final-groq` no midieron al LLM:** falló su llamada y leyeron las reglas. La traza no guarda el motivo, así que no se puede separar un 429 de otra falla.
 - **La latencia con Groq mide la cuota del plan gratuito** (hallazgo 5). Una cuota mayor daría otros números.
@@ -225,7 +261,13 @@ Es un trabajo tedioso, y crece con cada evento, temporada y prenda propia que se
 
 ## 9. Reproducción
 
-El [README](../README.md#inicio-rápido-desde-una-copia-limpia) contiene los comandos de instalación y arranque desde el repositorio original. Para la prueba del catálogo completo, elegí un saco y un pantalón, pedí camisas blancas y seleccioná una opción. Al pedir zapatos, las tres prendas elegidas quedan fijas mientras varía el calzado.
+El [README](../README.md#inicio-rápido-desde-una-copia-limpia) contiene los comandos de instalación y arranque desde el repositorio original. Con el catálogo reducido (`python run.py --seed`), trae las entradas de un caso exitoso y de uno problemático ([Cómo probarlo](../README.md#cómo-probarlo)).
+
+Entradas para probar el catálogo de instalación:
+
+- **Una sola categoría.** «Para un casamiento de noche en enero, busco solo pantalón talle 44, hasta $180.000» devuelve solo pantalones.
+- **Mantener una prenda.** Pedí un conjunto completo, tocá «Mantener esta prenda» en el saco y escribí «Mostrame opciones de camisa»: las tres opciones conservan el saco y cambian la camisa.
+- **Mantener varias.** Elegí un saco y un pantalón, pedí camisas blancas y seleccioná una opción. Al pedir zapatos, las tres prendas elegidas quedan fijas mientras varía el calzado.
 
 Las corridas de este informe se regeneran desde el commit `9171b71`, sin `storage/admin_settings.json`:
 
@@ -238,3 +280,24 @@ python -m eval.judge.run_judge --run-id final-groq
 ```
 
 `final-offline` da los mismos resultados en cada corrida; solo cambian los tiempos. `final-groq` necesita `GROQ_API_KEY` y unos 140.000 tokens, que entran una vez por día en el plan gratuito. Su texto y su latencia varían entre corridas. El juez necesita `JUDGE_API_KEY` y cuesta unos USD 0,22.
+
+## 10. Conclusiones
+
+Se desarrolló una prueba de concepto de un asistente conversacional que combina las prendas del usuario con el catálogo de una tienda, recupera fichas y guías con RAG, verifica talle, stock y precio en una base estructurada y presenta recomendaciones verificables. Las decisiones del agente se implementaron como un grafo de LangGraph con una precedencia explícita, y el LLM se limitó a leer el pedido y a redactar la explicación.
+
+La evaluación sobre cinco casos, repetidos 3 veces sin LLM y 8 veces con el modelo de Groq, mostró que el asistente toma las decisiones esperadas en todas las repeticiones. El ranking híbrido ubica primero un producto viable en todas las consultas que tienen solución, mientras que el orden semántico ubica primero un saco sin stock. La revisión manual mostró que los veredictos del juez cambian entre repeticiones con la misma entrada: por eso se informan como recuentos, y la acción se mide con `checks.decisions`, que es determinista. Las pruebas con el catálogo de instalación comprobaron la compra por categoría y que se puede mantener una prenda y variar otra.
+
+## 11. Bibliografía
+
+- Enunciado del Trabajo Práctico Grupal, Módulo 6. Diplomatura Universitaria en Inteligencia Artificial, Facultad de Ciencias Exactas, UNICEN, 2026.
+- Material de las clases 1 a 6 del Módulo 6 y notebooks de la cátedra (RAG con Chroma, agentes y evaluación con LLM como juez).
+- LangChain. Documentación oficial. <https://python.langchain.com>
+- LangGraph. Documentación oficial. <https://langchain-ai.github.io/langgraph>
+- Chroma. Documentación oficial. <https://docs.trychroma.com>
+- Reimers, N. y Gurevych, I. (2019). *Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks*. EMNLP 2019.
+- Groq. Documentación de la API y catálogo de modelos. <https://console.groq.com/docs>
+- Zheng, L. et al. (2023). *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*. NeurIPS 2023.
+- Es, S., James, J., Espinosa-Anke, L. y Schockaert, S. (2024). *RAGAS: Automated Evaluation of Retrieval Augmented Generation*. EACL 2024 (System Demonstrations).
+- RAGAS. Documentación oficial. <https://docs.ragas.io>
+- DeepEval. Documentación oficial. <https://deepeval.com/docs>
+- OpenAI. Documentación de la API. <https://developers.openai.com>

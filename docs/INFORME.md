@@ -2,7 +2,7 @@
 
 TP grupal · Diplomatura en IA · Módulo 6 · Tema 2. Equipo: Matías (evaluación), Jesús (datos y RAG) y Agustín (chatbot).
 
-Los resultados salen de dos corridas del 2026-12-02 sobre el commit `9171b71`, ninguna con ajustes del panel de administración: [`final-offline`](../eval/results/final-offline/report.md), con 3 repeticiones sin LLM, y [`final-groq`](../eval/results/final-groq/report.md), con 8 repeticiones con `qwen/qwen3.8-27b` en Groq. El juez, RAGAS y DeepEval recorrieron las 8 repeticiones de `final-groq` ([`judge.md`](../eval/results/final-groq/judge.md)), y una persona revisó a mano los veredictos del juez ([`manual_review.md`](../eval/judge/manual_review.md)).
+Los resultados salen de dos corridas del 2026-12-02 sobre el commit `9171b71`, ninguna con ajustes del panel de administración: [`final-offline`](../eval/results/final-offline/report.md), con 3 repeticiones sin LLM, y [`final-groq`](../eval/results/final-groq/report.md), con 8 repeticiones con `qwen/qwen3.8-27b` en Groq. El juez, RAGAS y DeepEval recorrieron las 8 repeticiones de `final-groq` ([`judge.md`](../eval/results/final-groq/judge.md)). Los veredictos del juez los revisaron dos modelos de Anthropic, Claude Fable 5.2 y Claude Opus 5.5, y no una persona ([`manual_review.md`](../eval/judge/manual_review.md)).
 
 ## 1. Problema, usuarios y alcance
 
@@ -156,7 +156,7 @@ Entre corchetes, el mínimo y el máximo entre repeticiones. La precisión es ba
 
 **Configuración.** El modelo juez es `gpt-6-luna` (`JUDGE_MODEL`) en OpenAI, a temperatura 0 con `reasoning_effort` `none` (ADR-0011). Es de otra familia que el agente (`AGENT_MODEL=qwen/qwen3.8-27b`): `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce. El prompt y la rúbrica están en `eval/judge/prompt.md` y `eval/judge/rubric.md` (versión 1), con cinco criterios: evidencia pertinente, respuesta fundada, acción adecuada, explica la adecuación y distingue prendas propias.
 
-**Calibración.** Sobre los 10 ejemplos firmados de `eval/judge/calibration.json`, el juez coincide con la etiqueta humana en 1,0 de `relevant_evidence`, 1,0 de `grounded_answer`, 0,8 de `right_action`, 0,8 de `explains_fit` y 0,9 de `separates_own_garments` ([archivo](../eval/results/judge/calibration-20261201-192843.json)). Los 5 desacuerdos se explican en `manual_review.md`: dos de `right_action` muestran el sesgo de abajo, dos de `explains_fit` piden más de lo que pide la rúbrica, y en uno de `separates_own_garments` el juez no vio una mezcla.
+**Calibración.** Las etiquetas de los 10 ejemplos de `eval/judge/calibration.json` las revisaron dos modelos de Anthropic, Claude Fable 5.2 y Claude Opus 5.5, y ninguna persona. Contra esas etiquetas, el juez coincide en 1,0 de `relevant_evidence`, 1,0 de `grounded_answer`, 0,8 de `right_action`, 0,8 de `explains_fit` y 0,9 de `separates_own_garments` ([archivo](../eval/results/judge/calibration-20261201-192843.json)). Los 5 desacuerdos se explican en `manual_review.md`: dos de `right_action` muestran el sesgo de abajo, dos de `explains_fit` piden más de lo que pide la rúbrica, y en uno de `separates_own_garments` el juez no vio una mezcla.
 
 **Veredictos sobre `final-groq`** (40 trazas: 5 casos por 8 repeticiones):
 
@@ -168,11 +168,11 @@ Entre corchetes, el mínimo y el máximo entre repeticiones. La precisión es ba
 | `unmet_constraint` | yes 8/8 | yes 8/8 | yes 4/8 · no 4/8 | na 8/8 | na 8/8 |
 | `preference_change` | yes 8/8 | yes 8/8 | yes 8/8 | yes 8/8 | yes 8/8 |
 
-**Revisión manual** (`eval/judge/manual_review.md`). Matías revisó la evaluación completa de `typical_case` en la repetición 1, y coincidió con el juez en los cinco criterios. Después revisó cada veredicto que cambia entre repeticiones o que contradice un check determinista:
+**Revisión del juez** (`eval/judge/manual_review.md`). La hicieron dos modelos de Anthropic, Claude Fable 5.2 y Claude Opus 5.5, los dos con esfuerzo de razonamiento *extra high*. Ninguna persona la revisó después, así que la revisión manual que pide el enunciado está pendiente. Los modelos revisaron la evaluación completa de `typical_case` en la repetición 1, y coincidieron con el juez en los cinco criterios. Después revisaron cada veredicto que cambia entre repeticiones o que contradice un check determinista:
 
 - **El juez no es determinista a temperatura 0.** `unmet_constraint` recibió exactamente la misma entrada en las 8 repeticiones y sacó 4 `yes` y 4 `no` en `right_action`. Los `no` se apoyan en una cuenta que el stock desmiente. Los dos `no` de `grounded_answer` en `typical_case` tampoco se sostienen: la repetición 2 tiene la misma respuesta y la misma evidencia que la 1, que el juez aprobó.
 - **`right_action` tiene un sesgo.** El juez marca `no` cuando el agente pide talle y presupuesto (`missing_data`) o declara falta de evidencia (`insufficient_evidence`), en 8 de 8, que es justamente lo que pide la rúbrica. No sabe que el talle y el presupuesto son obligatorios para consultar el stock.
-- En resumen, ninguno de los 20 `no` de `right_action` se sostuvo en la revisión. La acción la mide `checks.decisions`, que es determinista y aprobó las 40 trazas. Los 7 `no` de `relevant_evidence` en `insufficient_evidence` sí coinciden con la persona: lo recuperado no cubre el evento.
+- En resumen, ninguno de los 20 `no` de `right_action` se sostuvo en la revisión. La acción la mide `checks.decisions`, que es determinista y aprobó las 40 trazas. Los 7 `no` de `relevant_evidence` en `insufficient_evidence` sí coinciden con la revisión: lo recuperado no cubre el evento.
 
 **RAGAS y DeepEval por etapa** (media sobre casos y repeticiones; entre paréntesis, *n* y el rango de las medias por repetición):
 
@@ -196,7 +196,8 @@ Qué función cumple cada framework (ADR-0011): RAGAS mide al retriever y al gen
 - **Las repeticiones offline no agregan información:** sin LLM el agente es determinista, así que 3 de 3 confirman eso, no la robustez.
 - **5 de 72 turnos de `final-groq` no midieron al LLM:** falló su llamada y leyeron las reglas. La traza no guarda el motivo, así que no se puede separar un 429 de otra falla.
 - **La latencia con Groq mide la cuota del plan gratuito** (hallazgo 5). Una cuota mayor daría otros números.
-- **El juez no es determinista y tiene un sesgo en `right_action`** (sección 7). Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión manual, y la acción se mide con `checks.decisions`.
+- **El juez no es determinista y tiene un sesgo en `right_action`** (sección 7). Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión de los modelos, y la acción se mide con `checks.decisions`.
+- **La revisión del juez no es manual.** La hicieron dos modelos de Anthropic, Claude Fable 5.2 y Claude Opus 5.5, y ninguna persona la validó (sección 7). El enunciado pide revisar a mano al menos una evaluación: eso está pendiente.
 - **RAGAS, DeepEval y el juez propio miden cosas distintas con el mismo nombre.** Sus puntajes no se comparan entre sí, y cambian con el modelo juez (ADR-0011).
 - **La fairness por talle mide el catálogo, no al agente.**
 - **El modelo del agente está en *preview*** (ADR-0008). Groq puede darlo de baja, y una corrida con otro modelo no se compara con esta.
@@ -206,7 +207,7 @@ Qué función cumple cada framework (ADR-0011): RAGAS mide al retriever y al gen
 - **El texto del LLM varía entre repeticiones** aunque la temperatura sea 0. En `final-groq`, la decisión, los productos y el total fueron los mismos en las 8.
 - **Las conversaciones viven en una base local:** no hay usuarios ni autenticación, y quien tenga la dirección de una conversación la ve.
 - **La personalización es simple:** colores y rango de precio del perfil. No hay datos de co-compra para «usuarios similares».
-- **Las relevancias de estilo de `cases.json` no tienen revisión humana.** Las etiquetas de calibración del juez sí: están firmadas.
+- **Ninguna etiqueta tiene revisión humana.** Las relevancias de estilo de `cases.json` no la tienen. Las etiquetas de calibración del juez las revisaron los mismos dos modelos, no una persona.
 
 ### Cada evento nuevo se carga a mano
 

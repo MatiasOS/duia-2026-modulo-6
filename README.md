@@ -203,8 +203,9 @@ Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
 - [x] Juez LLM con un cliente compatible con OpenAI (`gpt-6-luna` por defecto), con `JUDGE_MODEL` separado de `AGENT_MODEL` (`eval/judge/run_judge.py`)
 - [x] RAGAS y DeepEval junto al juez, con acuerdo entre backends y costo por backend (ADR-0011)
 - [x] Versiones fijadas (`requirements.txt`, Python 3.11) y README reproducible
-- [x] Corridas finales (#48): `final-offline` (3 repeticiones) y `final-groq` (8 repeticiones); el juez, RAGAS y DeepEval sobre las 8, y la revisión manual del juez (`eval/judge/manual_review.md`)
-- [x] Etiquetas de calibración del juez firmadas (`eval/judge/calibration.json`)
+- [x] Corridas finales (#48): `final-offline` (3 repeticiones) y `final-groq` (8 repeticiones); el juez, RAGAS y DeepEval sobre las 8, y la revisión del juez hecha por dos modelos de Anthropic, Claude Fable 5.2 y Claude Opus 5.5 (`eval/judge/manual_review.md`)
+- [x] Etiquetas de calibración del juez revisadas por esos dos modelos (`eval/judge/calibration.json`)
+- [ ] Revisión manual del juez por una persona: al menos una evaluación, que es lo que pide el enunciado, y las etiquetas de calibración
 - [x] Informe con diagrama, resultados, hallazgos y limitaciones (`docs/INFORME.md`)
 - [ ] Revisión humana de las relevancias de estilo de `cases.json`
 - [ ] Acuerdo del equipo sobre los ADR propuestos

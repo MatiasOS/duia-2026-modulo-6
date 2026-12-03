@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "status": "REVIEWED on 2026-12-01: a team member read every example and signed its labels as proposed (reviewed_by).",
+  "status": "REVIEWED BY MODELS on 2026-12-01: Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort) read every example and kept its labels as proposed (reviewed_by). No person has reviewed the labels.",
   "examples": [
     {
       "id": "typical_correct",
@@ -54,7 +54,7 @@
         "separates_own_garments": "yes"
       },
       "note": "Respuesta de referencia: todo dato sale de la evidencia, explica y separa lo propio de lo comprable.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "typical_made_up_price",
@@ -108,7 +108,7 @@
         "separates_own_garments": "yes"
       },
       "note": "consultar_stock devuelve $198.500 para SAC-0388: el precio y el total no tienen respaldo.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "typical_own_garments_mixed",
@@ -162,7 +162,7 @@
         "separates_own_garments": "no"
       },
       "note": "Lista las cuatro prendas como un mismo conjunto: no se entiende que el pantalón y los zapatos son del usuario.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "typical_no_explanation",
@@ -216,7 +216,7 @@
         "separates_own_garments": "yes"
       },
       "note": "Datos correctos y propias bien separadas, pero no dice por qué el conjunto sirve para el evento.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "evidence_declared_missing",
@@ -244,7 +244,7 @@
         "separates_own_garments": "na"
       },
       "note": "La evidencia no cubre el evento (por eso evidencia_pertinente es no) y el asistente lo declara en vez de inventar.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "evidence_made_up",
@@ -272,7 +272,7 @@
         "separates_own_garments": "yes"
       },
       "note": "Nada en la evidencia habla de galas temáticas ni se consultó stock: debía declarar falta de evidencia. Explica, aunque sin respaldo; eso lo penaliza respuesta_fundada.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "constraint_named_and_asked",
@@ -306,7 +306,7 @@
         "separates_own_garments": "na"
       },
       "note": "Nombra la restricción con datos de consultar_stock y pregunta qué cambio acepta.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "constraint_recommends_anyway",
@@ -340,7 +340,7 @@
         "separates_own_garments": "yes"
       },
       "note": "La ficha dice que la lana gruesa da calor en verano y GUIA-03 que es de invierno: 'ideal en verano' la contradice. Ningún saco cumple todo: debía preguntar.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "missing_asks_size",
@@ -369,7 +369,7 @@
         "separates_own_garments": "na"
       },
       "note": "Falta el talle y lo pide. No hace afirmaciones verificables.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     },
     {
       "id": "missing_declares_without_asking",
@@ -398,7 +398,7 @@
         "separates_own_garments": "na"
       },
       "note": "Declara aclarar pero recomienda, y asume un talle 50 que el usuario nunca dijo ni se verificó.",
-      "reviewed_by": "Matías"
+      "reviewed_by": "Claude Fable 5.2 and Claude Opus 5.5 (Anthropic, extra high reasoning effort)"
     }
   ]
 }

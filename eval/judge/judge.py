@@ -5,7 +5,7 @@ It is provider-agnostic: the model is a callable ``llm(prompt) -> str`` handed
 in by the caller, so choosing the judge model touches no code here.
 
 A judge is a model too. Before trusting it, run ``calibrate`` against the
-hand-labeled examples and log a manual review (``manual_review.md``).
+labeled examples and log a manual review (``manual_review.md``).
 """
 from __future__ import annotations
 

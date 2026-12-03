@@ -4,7 +4,7 @@ TP grupal · Diplomatura en IA · Módulo 6 (Agentes, LLMs y RAG) · **Tema 2**.
 
 Una persona busca un conjunto para una fiesta. El asistente registra el evento, el talle, el presupuesto y las prendas que ya tiene. Busca productos y guías de estilo con RAG y verifica talle, stock y precio en una base SQLite. Si nada es viable, nombra la restricción que bloquea y pregunta qué cambio aceptaría el usuario. La recomendación es verificable: cada producto lleva su ID, talle, stock y precio, separado de las prendas propias, y cita sus fuentes.
 
-Informe del trabajo: [`docs/INFORME.md`](docs/INFORME.md). Esta rama unifica las dos implementaciones del chatbot (Claude y Codex): [`docs/COMPARACION.md`](docs/COMPARACION.md).
+Informe del trabajo: [`docs/INFORME.md`](docs/INFORME.md).
 
 ## Equipo
 
@@ -175,7 +175,6 @@ tests/                   tests de src/, con su misma estructura, y e2e/ (chequeo
 docs/INFORME.md          informe breve: problema, decisiones, diagrama, resultados, hallazgos, limitaciones
 docs/AGENT.md            cómo funciona el agente y cómo cambiarlo
 docs/DATOS_NUEVOS.md     cómo cargar productos, guías, perfiles y eventos
-docs/COMPARACION.md      Claude vs. Codex y qué tomó la versión unificada
 docs/RAG.md, INFRA.md    el RAG y el almacenamiento
 docs/CONTRACT.md         contrato agente ↔ evaluación
 docs/TRAZABILIDAD.md     requisito del enunciado → verificación → evidencia → estado

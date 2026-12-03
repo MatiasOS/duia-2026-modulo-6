@@ -44,7 +44,7 @@ Read them before deciding.
 6. A contract change goes into `docs/CONTRACT.md` and `eval/contract.py` at once, coordinated with the evaluation.
 7. A change to `data/*.json` goes together with the expected results in `eval/fixtures/cases.json`. `eval/tests/test_fixtures.py` fails if they drift apart.
 8. Secrets (`.env`, API keys) live outside the repo.
-9. **Code is written in English**: identifiers, names of code and data files, JSON keys and vocabulary values, docstrings, prompts and every text the code emits (errors, console, report). Only content for readers goes in Spanish: the documentation (`*.md`), the assistant's answers and the domain data (product names, guide texts, the cases' messages). `eval/tests/test_code_language.py` fails on a Spanish identifier. Exception: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` stays as it is. This file (and `CLAUDE.md`, its symlink) is in English, and so are `docs/workflow.md`, `docs/claude-code.md`, `docs/agents/` and `.claude/skills/`, which come from skills-template and are kept in sync with it.
+9. **Code is written in English**: identifiers, names of code and data files, JSON keys and vocabulary values, docstrings, prompts and every text the code emits (errors, console, report). Only content for readers goes in Spanish: the documentation (`*.md`), the assistant's answers and the domain data (product names, guide texts, the cases' messages). `eval/tests/test_code_language.py` fails on a Spanish identifier. Exception: `PROTOTYPE-vestuario-fiesta-ui.standalone.html` stays as it is. This file (and `CLAUDE.md`, its symlink) is in English, and so are `docs/agents/` and `.claude/skills/`, which come from skills-template and are kept in sync with it.
 10. **Docstrings only.** What the code needs to explain goes in a docstring: of a module, a class, a function or an attribute (a string on the line after the constant or the field). Before explaining, try a clearer name. A `#` is used only for tool directives (`# noqa: …`, `# pragma: no cover`, `# type: …`, `# pyright: …`) and the shebang. `ruff check .` flags commented-out code; review checks the rest. Two cautions: the class docstring of a Pydantic model passed to `with_structured_output` is part of the LLM's prompt; and in the Streamlit pages (`src/ui/app.py`, `src/ui/pages/`) a bare string that is not the first one in a module or a function shows on screen, so explanations there go in the module's or the function's docstring.
 
 ## Pipeline
@@ -82,7 +82,7 @@ The agent uses the LLM when `GROQ_API_KEY` is set (`AGENT_LLM=auto|on|off`). The
 
 ## Workflow
 
-Three systems, one owner per stage. Detailed rules: [docs/workflow.md](docs/workflow.md). Diagram, commands and limitations: [docs/claude-code.md](docs/claude-code.md).
+Three systems, one owner per stage. Plugin setup for a clone: `docs/MCP_Y_SKILLS.md`.
 
 - **Discovery and specification: Matt Pocock skills** (`mattpocock-skills:*`). An idea that fits one session starts with `grill-with-docs`; a large or greenfield one starts with `wayfinder`. Both end in `to-spec` (the spec issue) and `to-tickets` (the implementation issues). These entry skills, `triage` and `setup-matt-pocock-skills` are user-invoked: the human types `/mattpocock-skills:<name>`, so they are absent from the model's skill list by design.
 - **Implementation: Superpowers** (`superpowers:*`), the only orchestrator. Every implementation issue enters through `superpowers:using-superpowers`, which picks the skills that follow.

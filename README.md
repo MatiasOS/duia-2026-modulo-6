@@ -181,15 +181,13 @@ docs/TRAZABILIDAD.md     requisito del enunciado → verificación → evidencia
 docs/MCP_Y_SKILLS.md     MCP y skills de Claude Code para este stack, y cómo instalarlos
 docs/adr/                decisiones de arquitectura
 AGENTS.md                reglas del proyecto y del flujo con Claude Code; CLAUDE.md es un symlink a este archivo
-docs/workflow.md         reglas del flujo con Claude Code
-docs/claude-code.md      guía del flujo con Claude Code: diagrama, comandos, setup
 docs/agents/             cómo los skills usan GitHub Issues, labels y docs de dominio
 .claude/                 settings (plugins, permisos) y skills de principios de ingeniería
 scripts/                 bootstrap de las labels de GitHub
 ```
 
 Para contribuir: `AGENTS.md` (reglas) y `CONTRIBUTING.md` (flujo).
-Si trabajás con Claude Code: `docs/claude-code.md` (skills, plugins, comandos).
+Si trabajás con Claude Code: `AGENTS.md` (reglas y flujo) y `docs/MCP_Y_SKILLS.md` (plugins y setup).
 
 ## Estado
 

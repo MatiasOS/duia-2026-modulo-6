@@ -26,8 +26,8 @@ El flujo de arriba sigue igual: issue, rama desde `main`, verificación y PR.
 Con Claude Code, los issues salen de `/mattpocock-skills:to-spec` y
 `/mattpocock-skills:to-tickets`, y cada ticket se implementa con
 `/superpowers:using-superpowers implement #<n>` en la rama `issue-<n>-<slug>`.
-Setup por clon, comandos y limitaciones: `docs/claude-code.md`. Reglas para
-agentes: `CLAUDE.md` y `docs/workflow.md`.
+Setup por clon: `docs/MCP_Y_SKILLS.md`. Reglas para agentes: `AGENTS.md`
+(`CLAUDE.md` es un symlink a ese archivo).
 
 ## Definición de hecho (definition of done)
 

@@ -55,6 +55,13 @@ class QueryTest(unittest.TestCase):
             "saco y camisa para casamiento de noche en verano con pantalón negro de vestir color verde",
         )
 
+    def test_the_own_garments_can_be_left_out_of_the_query(self):
+        context = night_wedding(own_garments=["trousers"])
+        self.assertEqual(
+            build_query(context, own_descriptions=["pantalón negro de vestir"], with_own=False),
+            "saco y camisa para casamiento de noche en verano",
+        )
+
     def test_without_descriptions_the_query_names_the_own_garment_types(self):
         query = build_query(night_wedding(own_garments=["trousers", "shoes"]))
         self.assertIn("con pantalón y zapatos", query)
@@ -159,6 +166,12 @@ class RetrieveTest(unittest.TestCase):
         found = self.retriever().find(query, guide.id, "guide")
         self.assertEqual((found.id, found.kind, found.score), (guide.id, "guide", guide.score))
         self.assertIsNone(self.retriever().find(query, "SAC-9999", "sheet"))
+
+    def test_the_turns_query_leaves_the_own_garments_out_and_keeps_their_facet(self):
+        context = night_wedding(own_garments=["trousers"])
+        retrieval = self.retriever(facet_threshold=0.0).retrieve(context, own_descriptions=["pantalón negro de vestir"])
+        self.assertNotIn("pantalón", retrieval.query)
+        self.assertIn("own:pantalón negro de vestir", retrieval.facet_guides)
 
     def test_the_query_is_returned_for_the_trace(self):
         retrieval = self.retriever().retrieve(night_wedding())

@@ -24,6 +24,7 @@ from src.infra.corpus_index import (
     CorpusIndex,
     EmbeddingModelMismatchError,
     IndexNotBuiltError,
+    SourceDocument,
     documents_from_seed,
 )
 from tests.storage import model_download_fails
@@ -46,6 +47,57 @@ def fake_embedder(texts: list[str]) -> list[list[float]]:
 
 def cosine(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b))
+
+
+def closest(query: str, documents) -> dict[str, float]:
+    """Document id -> cosine similarity of ``query`` with the closest of its vectors."""
+    query_vector = fake_embedder([query])[0]
+    return {d.id: max(cosine(query_vector, v) for v in fake_embedder(list(d.embedded))) for d in documents}
+
+
+class SeveralVectorsTest(unittest.TestCase):
+    """A source with several vectors is stored once per vector and returned once."""
+
+    def setUp(self):
+        if chromadb is None:
+            self.skipTest("chromadb is not installed")
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        self.index = CorpusIndex(Path(self._tmp.name) / "chroma", MODEL, embedder=fake_embedder)
+        self.addCleanup(self.index.close)
+        self.documents = [
+            SourceDocument("A", "sheet", "saco azul", {"kind": "sheet"}, ("saco azul", "boda nocturna elegante")),
+            SourceDocument("B", "sheet", "camisa blanca", {"kind": "sheet"}),
+            SourceDocument("C", "sheet", "pantalón gris", {"kind": "sheet"}),
+        ]
+
+    def test_the_count_is_of_sources(self):
+        self.assertEqual(self.index.rebuild(self.documents), 3)
+        self.assertEqual(self.index.count(), 3)
+
+    def test_a_source_is_found_by_any_of_its_vectors_and_returned_once_with_its_text(self):
+        self.index.rebuild(self.documents)
+        hits = self.index.search("boda nocturna elegante", 3)
+        self.assertEqual([h.id for h in hits][0], "A")
+        self.assertEqual(sorted(h.id for h in hits), ["A", "B", "C"])
+        self.assertEqual(hits[0].text, "saco azul")
+        self.assertAlmostEqual(hits[0].score, 1.0, places=3)
+
+    def test_tied_sources_come_in_id_order(self):
+        twins = [SourceDocument(i, "sheet", "saco azul", {"kind": "sheet"}) for i in ("Z", "M", "A")]
+        self.index.rebuild(twins + self.documents[1:])
+        self.assertEqual([h.id for h in self.index.search("saco azul", 3)], ["A", "M", "Z"])
+
+    def test_k_counts_sources_not_vectors(self):
+        self.index.rebuild(self.documents)
+        self.assertEqual(len(self.index.search("saco azul boda", 2)), 2)
+
+    def test_an_index_of_the_older_layout_asks_to_be_rebuilt(self):
+        self.index.rebuild(self.documents)
+        collection = self.index._client.get_collection("corpus", embedding_function=None)
+        collection.modify(metadata={"embedding_model": MODEL, "note": "older layout"})
+        with self.assertRaisesRegex(IndexNotBuiltError, "older layout"):
+            self.index.count()
 
 
 class DocumentsTest(unittest.TestCase):
@@ -107,14 +159,14 @@ class CorpusIndexTest(unittest.TestCase):
         self.assertEqual(hits[0].kind, "sheet")
         self.assertEqual(hits[0].text, target.text)
 
-    def test_score_is_the_cosine_similarity(self):
+    def test_score_is_the_cosine_similarity_of_the_closest_vector(self):
         query = "saco azul liviano para verano"
         hits = self.index.search(query, k=len(self.documents))
-        query_vector = fake_embedder([query])[0]
-        by_id = {d.id: fake_embedder([d.text])[0] for d in self.documents}
+        expected = closest(query, self.documents)
+        self.assertEqual(len(hits), len(self.documents))
         for hit in hits:
             with self.subTest(id=hit.id):
-                self.assertAlmostEqual(hit.score, cosine(query_vector, by_id[hit.id]), places=3)
+                self.assertAlmostEqual(hit.score, expected[hit.id], places=3)
 
     def test_hits_come_ordered_by_decreasing_score(self):
         scores = [h.score for h in self.index.search("casamiento de noche", k=10)]
@@ -149,11 +201,10 @@ class CorpusIndexTest(unittest.TestCase):
         self.assertEqual(hit.id, "GUIA-07")
         self.assertAlmostEqual(hit.score, 1.0, places=3)
         query = "saco azul liviano para verano"
-        query_vector = fake_embedder([query])[0]
-        by_id = {d.id: fake_embedder([d.text])[0] for d in self.documents}
+        expected = closest(query, self.documents)
         for hit in reopened.search(query, k=len(self.documents)):
             with self.subTest(id=hit.id):
-                self.assertAlmostEqual(hit.score, cosine(query_vector, by_id[hit.id]), places=3)
+                self.assertAlmostEqual(hit.score, expected[hit.id], places=3)
 
     def test_opening_with_another_model_is_refused(self):
         other = CorpusIndex(self.chroma_dir, "another/model", embedder=fake_embedder)

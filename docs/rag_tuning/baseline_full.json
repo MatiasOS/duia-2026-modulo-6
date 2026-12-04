@@ -1,0 +1,886 @@
+{
+ "config": {
+  "data": "data/full",
+  "configuration": "previous",
+  "split": "tune",
+  "seed": 42,
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "products": 200,
+  "guides": 15,
+  "sheets_per_garment": 40,
+  "guides_per_query": 3,
+  "evidence_threshold": 0.55,
+  "facet_threshold": 0.5,
+  "own_garments_in_query": true
+ },
+ "sheets": {
+  "agent": {
+   "queries": 76,
+   "mrr": {
+    "mean": 0.5693,
+    "n": 76
+   },
+   "at": {
+    "3": {
+     "precision": {
+      "mean": 0.3991,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.2156,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5566,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.3684,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "5": {
+     "precision": {
+      "mean": 0.3842,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.2832,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5754,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.5263,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "8": {
+     "precision": {
+      "mean": 0.3569,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.3717,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5769,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.6447,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "12": {
+     "precision": {
+      "mean": 0.3344,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.4872,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5961,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.7632,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "20": {
+     "precision": {
+      "mean": 0.2954,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.6821,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.6189,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.9079,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "40": {
+     "precision": {
+      "mean": 0.2309,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.9036,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.7415,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.9737,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    }
+   }
+  },
+  "ask": {
+   "queries": 76,
+   "mrr": {
+    "mean": 0.5272,
+    "n": 76
+   },
+   "at": {
+    "3": {
+     "precision": {
+      "mean": 0.3816,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.1885,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5652,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.3684,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "5": {
+     "precision": {
+      "mean": 0.3789,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.2849,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5691,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.5395,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "8": {
+     "precision": {
+      "mean": 0.3553,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.3856,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5784,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.6316,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "12": {
+     "precision": {
+      "mean": 0.3333,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.5004,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5992,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.75,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "20": {
+     "precision": {
+      "mean": 0.2776,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.6391,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.6065,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.8684,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "40": {
+     "precision": {
+      "mean": 0.2289,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.9008,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.7361,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.9605,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    }
+   }
+  },
+  "casual": {
+   "queries": 76,
+   "mrr": {
+    "mean": 0.4948,
+    "n": 76
+   },
+   "at": {
+    "3": {
+     "precision": {
+      "mean": 0.3421,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.178,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5269,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.3289,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "5": {
+     "precision": {
+      "mean": 0.3368,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.2487,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5451,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.4079,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "8": {
+     "precision": {
+      "mean": 0.3438,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.3752,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5704,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.5658,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "12": {
+     "precision": {
+      "mean": 0.3158,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.4877,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.5832,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.7632,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "20": {
+     "precision": {
+      "mean": 0.2809,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.6482,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.608,
+      "n": 76
+     },
+     "viable": {
+      "mean": 0.8684,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    },
+    "40": {
+     "precision": {
+      "mean": 0.2342,
+      "n": 76
+     },
+     "recall": {
+      "mean": 0.9296,
+      "n": 76
+     },
+     "ndcg": {
+      "mean": 0.7316,
+      "n": 76
+     },
+     "viable": {
+      "mean": 1.0,
+      "n": 76
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 76
+     }
+    }
+   }
+  },
+  "all": {
+   "queries": 228,
+   "mrr": {
+    "mean": 0.5304,
+    "n": 228
+   },
+   "at": {
+    "3": {
+     "precision": {
+      "mean": 0.3743,
+      "n": 228
+     },
+     "recall": {
+      "mean": 0.194,
+      "n": 228
+     },
+     "ndcg": {
+      "mean": 0.5496,
+      "n": 228
+     },
+     "viable": {
+      "mean": 0.3553,
+      "n": 228
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 228
+     }
+    },
+    "5": {
+     "precision": {
+      "mean": 0.3667,
+      "n": 228
+     },
+     "recall": {
+      "mean": 0.2722,
+      "n": 228
+     },
+     "ndcg": {
+      "mean": 0.5632,
+      "n": 228
+     },
+     "viable": {
+      "mean": 0.4912,
+      "n": 228
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 228
+     }
+    },
+    "8": {
+     "precision": {
+      "mean": 0.352,
+      "n": 228
+     },
+     "recall": {
+      "mean": 0.3775,
+      "n": 228
+     },
+     "ndcg": {
+      "mean": 0.5753,
+      "n": 228
+     },
+     "viable": {
+      "mean": 0.614,
+      "n": 228
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 228
+     }
+    },
+    "12": {
+     "precision": {
+      "mean": 0.3279,
+      "n": 228
+     },
+     "recall": {
+      "mean": 0.4918,
+      "n": 228
+     },
+     "ndcg": {
+      "mean": 0.5928,
+      "n": 228
+     },
+     "viable": {
+      "mean": 0.7588,
+      "n": 228
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 228
+     }
+    },
+    "20": {
+     "precision": {
+      "mean": 0.2846,
+      "n": 228
+     },
+     "recall": {
+      "mean": 0.6564,
+      "n": 228
+     },
+     "ndcg": {
+      "mean": 0.6111,
+      "n": 228
+     },
+     "viable": {
+      "mean": 0.8816,
+      "n": 228
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 228
+     }
+    },
+    "40": {
+     "precision": {
+      "mean": 0.2314,
+      "n": 228
+     },
+     "recall": {
+      "mean": 0.9113,
+      "n": 228
+     },
+     "ndcg": {
+      "mean": 0.7364,
+      "n": 228
+     },
+     "viable": {
+      "mean": 0.9781,
+      "n": 228
+     },
+     "chance_precision": {
+      "mean": 0.2158,
+      "n": 228
+     }
+    }
+   }
+  }
+ },
+ "guides": {
+  "queries": 32,
+  "recall@1": {
+   "mean": 0.625,
+   "n": 32
+  },
+  "recall@3": {
+   "mean": 0.875,
+   "n": 32
+  },
+  "mrr": {
+   "mean": 0.7453,
+   "n": 32
+  }
+ },
+ "facets": {
+  "requests": 10,
+  "retrieved": {
+   "mean": 0.9231,
+   "n": 26
+  },
+  "cited": {
+   "mean": 0.6923,
+   "n": 26
+  },
+  "cited_precision": {
+   "mean": 0.85,
+   "n": 10
+  },
+  "extra_guides": {
+   "mean": 2.0,
+   "n": 10
+  }
+ },
+ "events": {
+  "clear": {
+   "events": 27,
+   "false_evidence": 0,
+   "missed_evidence": 5,
+   "accuracy": 0.8148,
+   "cost": 5.0,
+   "right_guide": {
+    "mean": 0.7857,
+    "n": 14
+   },
+   "rows": [
+    {
+     "event": "casamiento de noche",
+     "covered": true,
+     "score": 0.7036,
+     "guide": "GUIA-07",
+     "right_guide": true
+    },
+    {
+     "event": "boda de noche",
+     "covered": true,
+     "score": 0.7136,
+     "guide": "GUIA-20",
+     "right_guide": true
+    },
+    {
+     "event": "fiesta de casamiento a la noche",
+     "covered": true,
+     "score": 0.7041,
+     "guide": "GUIA-07",
+     "right_guide": true
+    },
+    {
+     "event": "entrevista de trabajo",
+     "covered": true,
+     "score": 0.5906,
+     "guide": "GUIA-01",
+     "right_guide": true
+    },
+    {
+     "event": "primer día en la oficina",
+     "covered": true,
+     "score": 0.3925,
+     "guide": "GUIA-01",
+     "right_guide": true
+    },
+    {
+     "event": "reunión en la oficina",
+     "covered": true,
+     "score": 0.4733,
+     "guide": "GUIA-01",
+     "right_guide": true
+    },
+    {
+     "event": "evento de día al aire libre",
+     "covered": true,
+     "score": 0.7047,
+     "guide": "GUIA-05",
+     "right_guide": true
+    },
+    {
+     "event": "almuerzo al aire libre",
+     "covered": true,
+     "score": 0.4861,
+     "guide": "GUIA-18",
+     "right_guide": false
+    },
+    {
+     "event": "picnic de día en un parque",
+     "covered": true,
+     "score": 0.481,
+     "guide": "GUIA-05",
+     "right_guide": true
+    },
+    {
+     "event": "salida casual de fin de semana",
+     "covered": true,
+     "score": 0.6588,
+     "guide": "GUIA-18",
+     "right_guide": true
+    },
+    {
+     "event": "asado de fin de semana con amigos",
+     "covered": true,
+     "score": 0.611,
+     "guide": "GUIA-18",
+     "right_guide": true
+    },
+    {
+     "event": "after office con compañeros",
+     "covered": true,
+     "score": 0.441,
+     "guide": "GUIA-01",
+     "right_guide": false
+    },
+    {
+     "event": "evento black tie",
+     "covered": true,
+     "score": 0.6433,
+     "guide": "GUIA-20",
+     "right_guide": true
+    },
+    {
+     "event": "casamiento de día",
+     "covered": true,
+     "score": 0.634,
+     "guide": "GUIA-07",
+     "right_guide": false
+    },
+    {
+     "event": "funeral",
+     "covered": false,
+     "score": 0.1576,
+     "guide": "GUIA-26",
+     "right_guide": null
+    },
+    {
+     "event": "recital de rock",
+     "covered": false,
+     "score": 0.2734,
+     "guide": "GUIA-26",
+     "right_guide": null
+    },
+    {
+     "event": "excursión de trekking en la montaña",
+     "covered": false,
+     "score": 0.2303,
+     "guide": "GUIA-05",
+     "right_guide": null
+    },
+    {
+     "event": "bautismo en una iglesia",
+     "covered": false,
+     "score": 0.2517,
+     "guide": "GUIA-20",
+     "right_guide": null
+    },
+    {
+     "event": "carrera de maratón",
+     "covered": false,
+     "score": 0.3128,
+     "guide": "GUIA-15",
+     "right_guide": null
+    },
+    {
+     "event": "fiesta de egresados en un salón",
+     "covered": false,
+     "score": 0.4411,
+     "guide": "GUIA-23",
+     "right_guide": null
+    },
+    {
+     "event": "día de pesca",
+     "covered": false,
+     "score": 0.2844,
+     "guide": "GUIA-23",
+     "right_guide": null
+    },
+    {
+     "event": "visita al dentista",
+     "covered": false,
+     "score": 0.2104,
+     "guide": "GUIA-01",
+     "right_guide": null
+    },
+    {
+     "event": "partido de pádel",
+     "covered": false,
+     "score": 0.4153,
+     "guide": "GUIA-26",
+     "right_guide": null
+    },
+    {
+     "event": "campamento en la sierra",
+     "covered": false,
+     "score": 0.3578,
+     "guide": "GUIA-23",
+     "right_guide": null
+    },
+    {
+     "event": "carnaval en la calle",
+     "covered": false,
+     "score": 0.4822,
+     "guide": "GUIA-05",
+     "right_guide": null
+    },
+    {
+     "event": "torneo de golf",
+     "covered": false,
+     "score": 0.2715,
+     "guide": "GUIA-05",
+     "right_guide": null
+    },
+    {
+     "event": "entrenamiento en el gimnasio",
+     "covered": false,
+     "score": 0.3026,
+     "guide": "GUIA-15",
+     "right_guide": null
+    }
+   ]
+  },
+  "borderline": {
+   "events": 6,
+   "false_evidence": 0,
+   "missed_evidence": 2,
+   "accuracy": 0.6667,
+   "cost": 2.0,
+   "right_guide": {
+    "mean": 0.3333,
+    "n": 3
+   },
+   "rows": [
+    {
+     "event": "cóctel",
+     "covered": true,
+     "score": 0.4577,
+     "guide": "GUIA-21",
+     "right_guide": false
+    },
+    {
+     "event": "cóctel o after office",
+     "covered": true,
+     "score": 0.3802,
+     "guide": "GUIA-15",
+     "right_guide": true
+    },
+    {
+     "event": "boda civil por la mañana",
+     "covered": true,
+     "score": 0.5919,
+     "guide": "GUIA-20",
+     "right_guide": false
+    },
+    {
+     "event": "cena de trabajo formal",
+     "covered": false,
+     "score": 0.5488,
+     "guide": "GUIA-20",
+     "right_guide": null
+    },
+    {
+     "event": "acto de graduación universitaria",
+     "covered": false,
+     "score": 0.3169,
+     "guide": "GUIA-20",
+     "right_guide": null
+    },
+    {
+     "event": "fiesta de fin de año de la empresa",
+     "covered": false,
+     "score": 0.4856,
+     "guide": "GUIA-23",
+     "right_guide": null
+    }
+   ]
+  }
+ },
+ "cost": {
+  "sources": {
+   "mean": 44.4,
+   "n": 10
+  },
+  "characters": {
+   "mean": 9139.3,
+   "n": 10
+  },
+  "milliseconds_p50": 73.0
+ }
+}

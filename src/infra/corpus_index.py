@@ -2,7 +2,9 @@
 
 Pattern from ``RAG_Chroma_Colab.ipynb`` (Class 2): a multilingual
 sentence-transformers model, normalized embeddings, a cosine collection and
-``upsert`` by id. Two lessons from that notebook are enforced here:
+``upsert`` by id. A source can have several vectors (``representations.py``): the
+collection holds one record per vector, and a search returns each source once,
+scored by its closest one. Two lessons from that notebook are enforced here:
 
 * the cosine metric and the model name are set when ``rebuild`` creates the
   collection, and Chroma keeps them on reopen (without the metric a collection
@@ -21,7 +23,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from src.infra.representations import sheet_texts
+
 COLLECTION_NAME = "corpus"
+LAYOUT = "vectors-per-source"
+"""Recorded in the collection: an index built before a source could have several vectors lacks it and is rebuilt."""
 
 Embedder = Callable[[list[str]], list[list[float]]]
 """Texts -> one embedding per text."""
@@ -44,6 +50,12 @@ class SourceDocument:
     text: str
     metadata: dict
     """Only str / int / float / bool values (Chroma rejects None)."""
+    vector_texts: tuple[str, ...] = ()
+    """The texts that get a vector, when it is not just ``text``."""
+
+    @property
+    def embedded(self) -> tuple[str, ...]:
+        return self.vector_texts or (self.text,)
 
 
 @dataclass(frozen=True)
@@ -52,11 +64,14 @@ class SearchHit:
     kind: str
     text: str
     score: float
-    """Cosine similarity (1 - distance); higher is closer."""
+    """Cosine similarity (1 - distance) of the source's closest vector; higher is closer."""
 
 
 def documents_from_seed(products: list[dict], guides: list[dict]) -> list[SourceDocument]:
-    """One document per product sheet (its description) and per guide (its text)."""
+    """One document per product sheet (its description) and per guide (its text).
+
+    A sheet is embedded as ``representations.sheet_texts``.
+    """
     documents = [
         SourceDocument(
             id=product["id"],
@@ -68,6 +83,7 @@ def documents_from_seed(products: list[dict], guides: list[dict]) -> list[Source
                 "season": product["season"],
                 "color_name": product["color_name"],
             },
+            vector_texts=tuple(sheet_texts(product)),
         )
         for product in products
     ]
@@ -105,8 +121,13 @@ class CorpusIndex:
             path=str(chroma_dir), settings=chromadb.Settings(anonymized_telemetry=False)
         )
 
-    def _collection_metadata(self) -> dict:
-        return {"hnsw:space": "cosine", "embedding_model": self.model_name}
+    def _collection_metadata(self, documents: list[SourceDocument]) -> dict:
+        return {
+            "hnsw:space": "cosine",
+            "embedding_model": self.model_name,
+            "layout": LAYOUT,
+            "sources": len(documents),
+        }
 
     def _not_built(self, reason: str) -> IndexNotBuiltError:
         return IndexNotBuiltError(
@@ -128,10 +149,12 @@ class CorpusIndex:
             )
         if collection.count() == 0:
             raise self._not_built("empty")
+        if collection.metadata.get("layout") != LAYOUT:
+            raise self._not_built("outdated: built with an older layout")
         return collection
 
     def rebuild(self, documents: list[SourceDocument]) -> int:
-        """Drop the collection and index ``documents`` again. Returns how many were indexed.
+        """Drop the collection and index ``documents`` again. Returns how many sources were indexed.
 
         The embeddings are computed before anything is dropped, so a failure while
         embedding (the model download dies, say) leaves the previous index as it was.
@@ -139,25 +162,27 @@ class CorpusIndex:
         """
         from chromadb.errors import NotFoundError
 
-        embeddings = self._embed([d.text for d in documents]) if documents else []
+        records = [(d, n, text) for d in documents for n, text in enumerate(d.embedded)]
+        embeddings = self._embed([text for _, _, text in records]) if records else []
         try:
             self._client.delete_collection(COLLECTION_NAME)
         except NotFoundError:
             pass
         collection = self._client.create_collection(
-            COLLECTION_NAME, metadata=self._collection_metadata(), embedding_function=None
+            COLLECTION_NAME, metadata=self._collection_metadata(documents), embedding_function=None
         )
-        if documents:
+        if records:
             collection.upsert(
-                ids=[d.id for d in documents],
-                documents=[d.text for d in documents],
+                ids=[f"{d.id}#{n}" for d, n, _ in records],
+                documents=[d.text for d, _, _ in records],
                 embeddings=embeddings,
-                metadatas=[d.metadata for d in documents],
+                metadatas=[{**d.metadata, "source": d.id} for d, _, _ in records],
             )
-        return collection.count()
+        return len(documents)
 
     def count(self) -> int:
-        return self._open().count()
+        """How many sources are indexed."""
+        return self._open().metadata["sources"]
 
     def close(self) -> None:
         """Release the store files (Windows will not delete them while they are open)."""
@@ -170,27 +195,30 @@ class CorpusIndex:
         kind: Optional[str] = None,
         product_type: Optional[str] = None,
     ) -> list[SearchHit]:
-        """The ``k`` closest documents to ``query``.
+        """The ``k`` closest sources to ``query``.
 
         ``kind`` keeps only sheets or only guides; ``product_type`` (``"jacket"``,
         ``"shirt"``) keeps only the sheets of that garment. Both filters apply
         inside the vector search, not after it.
+
+        Every matching vector is asked for: products with the same attributes get identical
+        lines and tie, and a cut among tied records would depend on how the index was built.
+        Ties are ordered by id, so the same data always answers the same.
         """
         collection = self._open()
         filters = [{name: value} for name, value in (("kind", kind), ("type", product_type)) if value]
         result = collection.query(
             query_embeddings=self._embed([query]),
-            n_results=min(k, max(collection.count(), 1)),
+            n_results=collection.count(),
             where=(filters[0] if len(filters) == 1 else {"$and": filters}) if filters else None,
         )
-        return [
-            SearchHit(
-                id=doc_id,
-                kind=metadata["kind"],
-                text=text,
-                score=round(1.0 - distance, 4),
-            )
-            for doc_id, metadata, text, distance in zip(
-                result["ids"][0], result["metadatas"][0], result["documents"][0], result["distances"][0]
-            )
-        ]
+        hits: dict[str, SearchHit] = {}
+        closest_first = sorted(
+            zip(result["distances"][0], (m["source"] for m in result["metadatas"][0]), result["metadatas"][0],
+                result["documents"][0]),
+            key=lambda record: record[:2],
+        )
+        for distance, source, metadata, text in closest_first:
+            if source not in hits:
+                hits[source] = SearchHit(id=source, kind=metadata["kind"], text=text, score=round(1.0 - distance, 4))
+        return list(hits.values())[:k]

@@ -30,7 +30,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | Requisito | Verificación o entregable | Dueño | Estado |
 | --- | --- | --- | --- |
 | Desarrollar en Python; indicar qué función cumple cada framework y justificar alternativas | `docs/INFORME.md` §4, ADR-0009 | Agustín | listo |
-| Documentar el corpus y la estrategia de recuperación | `docs/INFRA.md`, `docs/RAG.md` (incluye guías por faceta) | Jesús | listo |
+| Documentar el corpus y la estrategia de recuperación | `docs/INFRA.md`, `docs/RAG.md` (incluye guías por faceta), `docs/RAG_TUNING.md` (ajuste de parámetros) | Jesús | listo |
 | Identificar las fuentes que respaldan la respuesta | `Turn.citations`; `conformance.sources` | Agustín | listo |
 | Contemplar la evidencia insuficiente | caso `insufficient_evidence` | Agustín | listo: 3/3 offline, 8/8 con Groq |
 | Documentar la procedencia de los datos | `data/README.md` | Matías | listo |

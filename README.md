@@ -11,7 +11,7 @@ Informe del trabajo: [`docs/INFORME.md`](docs/INFORME.md).
 | Integrante | Parte | Dónde |
 | --- | --- | --- |
 | **Matías** | Evaluación: contrato, benchmark, métricas, juez LLM | `eval/`, `docs/CONTRACT.md`, ADR 0001–0006 y 0011 |
-| **Jesús** | Datos y RAG: base de stock, índice Chroma, retriever, generador | `src/infra/`, `src/rag/`, ADR 0007–0008 |
+| **Jesús** | Datos y RAG: base de stock, índice Chroma, retriever, generador | `src/infra/`, `src/rag/`, ADR 0007–0008 y 0012 |
 | **Agustín** | Chatbot: agente LangGraph, API, página Streamlit, arranque único | `src/agent/`, `src/api/`, `src/ui/`, `run.py`, ADR 0009 |
 
 El informe, el README y las decisiones abiertas son de los tres.
@@ -63,7 +63,7 @@ Los siguientes resultados por SKU son reproducibles con `python run.py --seed`. 
 **Caso exitoso** (perfil `U-2041`, tres mensajes):
 
 1. `Tengo un casamiento a la noche en enero. Busco un saco que combine con mi pantalón negro de vestir.` → pide el talle y el presupuesto.
-2. `Talle 50. Hasta $280.000, y si alcanza una camisa M.` → recomienda SAC-0388 (talle 50, $198.500) + CAM-1102 (M, $54.900): total $253.400. Explica que SAC-0417, el más parecido, está agotado en talle 50, y cita GUIA-07, GUIA-03 y GUIA-12.
+2. `Talle 50. Hasta $280.000, y si alcanza una camisa M.` → recomienda SAC-0388 (talle 50, $198.500) + CAM-1102 (M, $54.900): total $253.400. Explica que SAC-0233, el más parecido, está agotado en talle 50, y cita GUIA-07, GUIA-03 y GUIA-12.
 3. `Estos son los zapatos (Oxford negros, formales).` → mantiene la recomendación y suma los zapatos a las prendas propias.
 
 **Caso problemático** (usuario nuevo, un mensaje):
@@ -167,7 +167,7 @@ src/api/                 API FastAPI, conversaciones persistentes (SQLite) y ent
 src/admin/               catálogo, guías y ajustes que se editan desde /admin (validación, respaldo, rebuild)
 src/ui/                  Streamlit: main.py (navegación), app.py (chat), pages/admin.py (/admin)
 src/demo.py              entradas preparadas en la terminal
-src/rag/                 retriever (incluye guías por faceta), evidencia, prompt, generador Groq
+src/rag/                 retriever (incluye guías por faceta), evidencia, prompt, generador Groq y experimentos de ajuste
 src/infra/               base de stock SQLite (check_stock), índice Chroma, validador de datos y build
 data/                    seed sintético: catálogo, guías, perfiles, popularidad
 eval/                    contrato, harness, benchmark, métricas, juez LLM, RAGAS y DeepEval (run_judge.py)
@@ -176,6 +176,7 @@ docs/INFORME.md          informe breve: problema, decisiones, diagrama, resultad
 docs/AGENT.md            cómo funciona el agente y cómo cambiarlo
 docs/DATOS_NUEVOS.md     cómo cargar productos, guías, perfiles y eventos
 docs/RAG.md, INFRA.md    el RAG y el almacenamiento
+docs/RAG_TUNING.md       cómo se ajustó y evaluó el RAG
 docs/CONTRACT.md         contrato agente ↔ evaluación
 docs/TRAZABILIDAD.md     requisito del enunciado → verificación → evidencia → estado
 docs/MCP_Y_SKILLS.md     MCP y skills de Claude Code para este stack, y cómo instalarlos

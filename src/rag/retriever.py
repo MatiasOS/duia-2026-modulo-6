@@ -5,7 +5,7 @@ This is the ``retrieval`` stage of the pipeline (AGENTS.md). It takes the
 contract needs in ``Turn``: the standalone query (``retrieval_query``), the
 sources (``retrieved_contexts``) and whether the evidence is enough.
 
-Three design choices, each one explained in docs/RAG.md:
+Four design choices, each one explained in docs/RAG.md:
 
 * Sheets are searched once per garment the user is shopping for, with the
   garment as a metadata filter (``product_type``); guides are searched without it.
@@ -13,6 +13,9 @@ Three design choices, each one explained in docs/RAG.md:
   season). The contract asks for three rankings of the *same* candidates, so the
   constraints are applied later, in the ranking stage, not here.
 * Evidence is judged on the event alone (see ``evidence.py``).
+* The turn's query does not name the garments the user already has: they pulled it away
+  from the occasion, the season and the color (docs/RAG_TUNING.md, experiment E6). Each of
+  them is still asked for on its own, as a facet.
 """
 from __future__ import annotations
 
@@ -103,11 +106,15 @@ def event_phrase(context: RequestContext, event_text: str = "") -> str:
     return event_text.strip() or EVENT_TEXT.get(context.event or "", "")
 
 
-def build_query(context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = ()) -> str:
+def build_query(
+    context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = (), with_own: bool = True
+) -> str:
     """The standalone query of the turn: what is searched, for what, with which own garments.
 
     Standalone means it can be understood without the conversation: what the user
     said in an earlier turn is already in ``context`` (accumulated by the agent).
+    ``with_own=False`` leaves the garments the user already has out of the query; they are
+    still not searched, and their facets still ask for their guides.
     """
     parts = [" y ".join(GARMENT_WORD.get(g, g) for g in garments_to_search(context))]
     event = event_phrase(context, event_text)
@@ -116,7 +123,7 @@ def build_query(context: RequestContext, event_text: str = "", own_descriptions:
     if context.season:
         parts.append(f"en {SEASON_WORD[context.season]}")
     own = list(own_descriptions) or [GARMENT_WORD.get(g, g) for g in context.own_garments]
-    if own:
+    if own and with_own:
         parts.append("con " + " y ".join(own))
     if context.color:
         parts.append(f"color {context.color}")
@@ -124,7 +131,11 @@ def build_query(context: RequestContext, event_text: str = "", own_descriptions:
 
 
 def facet_queries(
-    context: RequestContext, event_text: str = "", own_descriptions: Sequence[str] = ()
+    context: RequestContext,
+    event_text: str = "",
+    own_descriptions: Sequence[str] = (),
+    season_question: str = SEASON_QUESTION,
+    own_garment_question: str = OWN_GARMENT_QUESTION,
 ) -> dict[str, str]:
     """One short question per facet of the request: ``{facet: query}``.
 
@@ -136,10 +147,10 @@ def facet_queries(
     if event:
         queries["event"] = event
     if context.season:
-        queries["season"] = SEASON_QUESTION.format(season=SEASON_WORD[context.season])
+        queries["season"] = season_question.format(season=SEASON_WORD[context.season])
     own = list(own_descriptions) or [GARMENT_WORD.get(g, g) for g in context.own_garments]
     for description in own:
-        queries[f"own:{description}"] = OWN_GARMENT_QUESTION.format(garment=description)
+        queries[f"own:{description}"] = own_garment_question.format(garment=description)
     return queries
 
 
@@ -151,12 +162,18 @@ class Retriever:
         guides_per_query: int = GUIDES_PER_QUERY,
         evidence_threshold: float = EVIDENCE_THRESHOLD,
         facet_threshold: float = FACET_THRESHOLD,
+        season_question: str = SEASON_QUESTION,
+        own_garment_question: str = OWN_GARMENT_QUESTION,
+        own_garments_in_query: bool = False,
     ) -> None:
         self.index = index
         self.sheets_per_garment = sheets_per_garment
         self.guides_per_query = guides_per_query
         self.evidence_threshold = evidence_threshold
         self.facet_threshold = facet_threshold
+        self.season_question = season_question
+        self.own_garment_question = own_garment_question
+        self.own_garments_in_query = own_garments_in_query
 
     def search(
         self, query: str, k: int = 5, kind: Optional[str] = None, product_type: Optional[str] = None
@@ -188,7 +205,7 @@ class Retriever:
         facet keeps its closest guide only when it is close enough; the event facet reuses the
         event search, and an event without evidence covers nothing.
         """
-        query = build_query(context, event_text, own_descriptions)
+        query = build_query(context, event_text, own_descriptions, self.own_garments_in_query)
 
         sheets: list[Context] = []
         for garment in garments_to_search(context):
@@ -206,7 +223,10 @@ class Retriever:
 
         evidence = has_evidence(event_score, self.evidence_threshold)
         facet_guides: dict[str, Context] = {}
-        for facet, facet_query in facet_queries(context, event_text, own_descriptions).items():
+        questions = facet_queries(
+            context, event_text, own_descriptions, self.season_question, self.own_garment_question
+        )
+        for facet, facet_query in questions.items():
             if facet == "event":
                 hits = event_hits if evidence else []
             else:

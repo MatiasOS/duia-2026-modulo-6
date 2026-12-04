@@ -1,6 +1,6 @@
 # ADR-0007 · Almacenamiento local: SQLite para el stock, Chroma para el RAG
 
-**Estado:** Aceptada
+**Estado:** Aceptada. ADR-0012 (propuesta) amplía la decisión 2: una fuente puede tener varios vectores.
 
 ## Contexto
 

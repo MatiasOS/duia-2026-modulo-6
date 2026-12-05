@@ -111,7 +111,7 @@ def outfit_queries(request, products: Sequence[dict], seed: int = tuning_set.SEE
     def query(garments: dict, owned: bool) -> str:
         context = RequestContext(event="night_wedding" if night else "other", season=request.season,
                                  sizes=garments, color=request.color, own_garments=[own] if owned else [])
-        return build_query(context, event_text, [OWN_DESCRIPTIONS[own]] if owned else [])
+        return build_query(context, event_text, [OWN_DESCRIPTIONS[own]] if owned else [], with_own=True)
 
     both, one = {request.garment: request.size, other: size}, {request.garment: request.size}
     colored = f" {request.color}" if request.color else ""
@@ -268,7 +268,7 @@ def combination(request, products: Sequence[dict]) -> tuple[object, dict[str, st
     def query(owned: bool) -> str:
         context = RequestContext(event="night_wedding" if night else "other", season=request.season,
                                  sizes={request.garment: request.size}, own_garments=[own] if owned else [])
-        return build_query(context, event_text, [description] if owned else [])
+        return build_query(context, event_text, [description] if owned else [], with_own=True)
 
     return graded, {"turn": query(True), "turn_without_own": query(False)}
 

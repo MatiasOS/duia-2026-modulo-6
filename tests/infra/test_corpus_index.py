@@ -21,12 +21,14 @@ from eval.seed import load
 from src.infra import seed_data
 from src.infra.config import ROOT
 from src.infra.corpus_index import (
+    COLLECTION_NAME,
     CorpusIndex,
     EmbeddingModelMismatchError,
     IndexNotBuiltError,
     SourceDocument,
     documents_from_seed,
 )
+from src.infra.representations import occasion_line
 from tests.storage import model_download_fails
 
 DIMENSIONS = 64
@@ -49,6 +51,13 @@ def cosine(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b))
 
 
+def stored_collection(test: unittest.TestCase, chroma_dir: Path):
+    """The collection through Chroma's own client, to look at or damage what was stored."""
+    client = chromadb.PersistentClient(path=str(chroma_dir), settings=chromadb.Settings(anonymized_telemetry=False))
+    test.addCleanup(client.close)
+    return client.get_collection(COLLECTION_NAME, embedding_function=None)
+
+
 def closest(query: str, documents) -> dict[str, float]:
     """Document id -> cosine similarity of ``query`` with the closest of its vectors."""
     query_vector = fake_embedder([query])[0]
@@ -63,7 +72,8 @@ class SeveralVectorsTest(unittest.TestCase):
             self.skipTest("chromadb is not installed")
         self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
-        self.index = CorpusIndex(Path(self._tmp.name) / "chroma", MODEL, embedder=fake_embedder)
+        self.chroma_dir = Path(self._tmp.name) / "chroma"
+        self.index = CorpusIndex(self.chroma_dir, MODEL, embedder=fake_embedder)
         self.addCleanup(self.index.close)
         self.documents = [
             SourceDocument("A", "sheet", "saco azul", {"kind": "sheet"}, ("saco azul", "boda nocturna elegante")),
@@ -74,6 +84,11 @@ class SeveralVectorsTest(unittest.TestCase):
     def test_the_count_is_of_sources(self):
         self.assertEqual(self.index.rebuild(self.documents), 3)
         self.assertEqual(self.index.count(), 3)
+
+    def test_the_count_is_of_what_is_stored(self):
+        self.index.rebuild(self.documents)
+        stored_collection(self, self.chroma_dir).delete(where={"source": "B"})
+        self.assertEqual(self.index.count(), 2)
 
     def test_a_source_is_found_by_any_of_its_vectors_and_returned_once_with_its_text(self):
         self.index.rebuild(self.documents)
@@ -94,7 +109,7 @@ class SeveralVectorsTest(unittest.TestCase):
 
     def test_an_index_of_the_older_layout_asks_to_be_rebuilt(self):
         self.index.rebuild(self.documents)
-        collection = self.index._client.get_collection("corpus", embedding_function=None)
+        collection = stored_collection(self, self.chroma_dir)
         collection.modify(metadata={"embedding_model": MODEL, "note": "older layout"})
         with self.assertRaisesRegex(IndexNotBuiltError, "older layout"):
             self.index.count()
@@ -236,6 +251,25 @@ class IndexLifecycleTest(unittest.TestCase):
         self.assertEqual(reopened.count(), len(self.documents))
         target = next(d for d in self.documents if d.id == "GUIA-07")
         self.assertEqual(reopened.search(target.text, k=1)[0].id, "GUIA-07")
+
+    def test_rebuilding_with_other_data_forgets_what_is_gone(self):
+        products = seed_data.load_products(ROOT / "data")
+        guides = seed_data.load_guides(ROOT / "data")
+        changed = next(p for p in products if p.get("occasions"))
+        removed = next(p for p in products if p is not changed)
+        gone_line = occasion_line(changed, changed["occasions"][0])
+        index = self.open_index()
+
+        def score(source_id: str) -> float:
+            return next(h.score for h in index.search(gone_line, index.count()) if h.id == source_id)
+
+        index.rebuild(documents_from_seed(products, guides))
+        self.assertAlmostEqual(score(changed["id"]), 1.0, places=3)
+        kept = [{**p, "occasions": p["occasions"][1:]} if p is changed else p for p in products if p is not removed]
+        self.assertEqual(index.rebuild(documents_from_seed(kept, guides)), len(products) + len(guides) - 1)
+        self.assertEqual(index.count(), len(products) + len(guides) - 1)
+        self.assertNotIn(removed["id"], [h.id for h in index.search(removed["description"], index.count())])
+        self.assertLess(score(changed["id"]), 0.999)
 
     def test_failed_first_build_leaves_no_index(self):
         index = self.open_index(model_download_fails)

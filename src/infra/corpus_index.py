@@ -12,7 +12,8 @@ scored by its closest one. Two lessons from that notebook are enforced here:
 * the same model must index and query, so the collection records the model name
   and refuses to open with another one.
 
-Reading never creates: a missing or empty index raises ``IndexNotBuiltError``.
+Reading never creates: a missing or empty index, or one built with an older layout, raises
+``IndexNotBuiltError``.
 
 The index only retrieves. Deciding that the evidence is insufficient is the
 agent's job, which is why the similarity score is returned with every hit.
@@ -38,7 +39,7 @@ class EmbeddingModelMismatchError(RuntimeError):
 
 
 class IndexNotBuiltError(RuntimeError):
-    """The index is missing or empty, for example after a build that was cut short: build it."""
+    """The index is missing, empty (a build that was cut short) or of an older layout: build it."""
 
 
 @dataclass(frozen=True)
@@ -121,13 +122,8 @@ class CorpusIndex:
             path=str(chroma_dir), settings=chromadb.Settings(anonymized_telemetry=False)
         )
 
-    def _collection_metadata(self, documents: list[SourceDocument]) -> dict:
-        return {
-            "hnsw:space": "cosine",
-            "embedding_model": self.model_name,
-            "layout": LAYOUT,
-            "sources": len(documents),
-        }
+    def _collection_metadata(self) -> dict:
+        return {"hnsw:space": "cosine", "embedding_model": self.model_name, "layout": LAYOUT}
 
     def _not_built(self, reason: str) -> IndexNotBuiltError:
         return IndexNotBuiltError(
@@ -154,7 +150,7 @@ class CorpusIndex:
         return collection
 
     def rebuild(self, documents: list[SourceDocument]) -> int:
-        """Drop the collection and index ``documents`` again. Returns how many sources were indexed.
+        """Drop the collection and index ``documents`` again. Returns how many sources were stored.
 
         The embeddings are computed before anything is dropped, so a failure while
         embedding (the model download dies, say) leaves the previous index as it was.
@@ -169,7 +165,7 @@ class CorpusIndex:
         except NotFoundError:
             pass
         collection = self._client.create_collection(
-            COLLECTION_NAME, metadata=self._collection_metadata(documents), embedding_function=None
+            COLLECTION_NAME, metadata=self._collection_metadata(), embedding_function=None
         )
         if records:
             collection.upsert(
@@ -178,11 +174,12 @@ class CorpusIndex:
                 embeddings=embeddings,
                 metadatas=[{**d.metadata, "source": d.id} for d, _, _ in records],
             )
-        return len(documents)
+        return self.count() if records else 0
 
     def count(self) -> int:
-        """How many sources are indexed."""
-        return self._open().metadata["sources"]
+        """How many sources are stored: counted from the records, a source once however many vectors it has."""
+        stored = self._open().get(include=["metadatas"])["metadatas"]
+        return len({metadata["source"] for metadata in stored})
 
     def close(self) -> None:
         """Release the store files (Windows will not delete them while they are open)."""

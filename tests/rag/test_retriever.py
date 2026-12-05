@@ -51,19 +51,19 @@ class QueryTest(unittest.TestCase):
     def test_the_query_says_what_for_when_and_with_what(self):
         context = night_wedding(own_garments=["trousers"], color="verde")
         self.assertEqual(
-            build_query(context, own_descriptions=["pantalón negro de vestir"]),
+            build_query(context, own_descriptions=["pantalón negro de vestir"], with_own=True),
             "saco y camisa para casamiento de noche en verano con pantalón negro de vestir color verde",
         )
 
-    def test_the_own_garments_can_be_left_out_of_the_query(self):
+    def test_by_default_the_query_leaves_the_own_garments_out_as_the_retriever_does(self):
         context = night_wedding(own_garments=["trousers"])
         self.assertEqual(
-            build_query(context, own_descriptions=["pantalón negro de vestir"], with_own=False),
+            build_query(context, own_descriptions=["pantalón negro de vestir"]),
             "saco y camisa para casamiento de noche en verano",
         )
 
     def test_without_descriptions_the_query_names_the_own_garment_types(self):
-        query = build_query(night_wedding(own_garments=["trousers", "shoes"]))
+        query = build_query(night_wedding(own_garments=["trousers", "shoes"]), with_own=True)
         self.assertIn("con pantalón y zapatos", query)
 
     def test_the_query_is_standalone(self):

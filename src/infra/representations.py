@@ -6,13 +6,13 @@ the catalog's attributes. A sheet is found by its closest vector and is always r
 its description.
 
 The lines are there because the descriptions seldom say the season and name only some of the
-occasions a product declares; the measurements are in ``docs/RAG_TUNING.md`` (experiment E1).
+occasions a product declares; the measurements are in ``docs/RAG.md`` (experiment E1).
 Every vocabulary here covers the one ``validate.py`` accepts (tests compare them).
 """
 from __future__ import annotations
 
 GARMENT_NAME = {"jacket": "saco", "shirt": "camisa", "trousers": "pantalón", "shoes": "zapatos"}
-"""Spanish, here and below: the users and the corpus are."""
+"""Spanish, here and below: the users and the corpus are. The retriever writes its queries with these words."""
 SEASON_NAMES = {"summer": "verano", "winter": "invierno", "all": "verano e invierno"}
 OCCASION_NAMES = {
     "night_wedding": "casamiento de noche",

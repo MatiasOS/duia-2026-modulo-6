@@ -1,19 +1,15 @@
 """Tests of src/infra/representations.py: the texts a source is found by."""
 import unittest
 
-from src.infra import seed_data
-from src.infra.config import ROOT
 from src.infra.representations import GARMENT_NAME, OCCASION_NAMES, SEASON_NAMES, occasion_line, sheet_texts
-from src.infra.validate import ID_PREFIX, OCCASIONS
+from src.infra.validate import GARMENT_TYPES, OCCASIONS, SEASONS
 
 
 class VocabularyTest(unittest.TestCase):
     def test_every_value_the_validator_accepts_has_a_name(self):
         self.assertEqual(set(OCCASION_NAMES), set(OCCASIONS))
-        self.assertEqual(set(GARMENT_NAME), set(ID_PREFIX))
-        for data_dir in (ROOT / "data", ROOT / "data" / "full"):
-            for product in seed_data.load_products(data_dir):
-                self.assertIn(product["season"], SEASON_NAMES)
+        self.assertEqual(set(GARMENT_NAME), set(GARMENT_TYPES))
+        self.assertEqual(set(SEASON_NAMES), set(SEASONS))
 
 
 class SheetTextsTest(unittest.TestCase):

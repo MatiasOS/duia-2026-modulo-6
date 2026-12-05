@@ -47,9 +47,17 @@ def describe_product(product_id: str, name: str, size, stock: int, price: int) -
     return f"{product_id} ({name}), size {size}: {stock} units in stock, price {money(price)}"
 
 
+def one_line(text: str) -> str:
+    """``text`` with every run of whitespace, line breaks included, as one space."""
+    return " ".join(text.split())
+
+
 def format_sources(contexts: Sequence[Context]) -> str:
-    """One line per source: ``[GUIA-07] (guide) text``."""
-    return "\n".join(f"[{c.id}] ({c.kind}) {c.text}" for c in contexts)
+    """One line per source: ``[GUIA-07] (guide) text``.
+
+    One line each, so that a text from the catalog cannot open a block of its own.
+    """
+    return "\n".join(f"[{c.id}] ({c.kind}) {one_line(c.text)}" for c in contexts)
 
 
 def build_messages(question: str, contexts: Sequence[Context], facts: Sequence[str] = ()) -> list[tuple[str, str]]:
@@ -57,6 +65,6 @@ def build_messages(question: str, contexts: Sequence[Context], facts: Sequence[s
     system = SYSTEM_PROMPT + "\nSources:\n" + format_sources(contexts)
     if facts:
         system += "\n\nVerified data (stock and price come from the store's database):\n" + "\n".join(
-            f"- {fact}" for fact in facts
+            f"- {one_line(fact)}" for fact in facts
         )
     return [("system", system), ("human", question)]

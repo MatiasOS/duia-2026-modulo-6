@@ -8,7 +8,7 @@ Los parámetros del recuperador se habían elegido a mano sobre el seed de 25 do
 
 ## Decisión
 
-Los parámetros se eligen sobre un set propio (`src/rag/tuning_set.py`), en el 70% de ajuste, y un cambio se aplica solo si no empeora en el 30% reservado de los dos corpus. El benchmark no elige: controla. Método y números: `docs/RAG_TUNING.md`.
+Los parámetros se eligen sobre un set propio (`src/rag/tuning_set.py`), en el 70% de ajuste, y un cambio se aplica solo si no empeora en el 30% reservado de los dos corpus. El benchmark no elige: controla. Método y números: `docs/RAG.md`, sección «Ajuste de parámetros».
 
 **Se aplica:**
 
@@ -16,7 +16,7 @@ Los parámetros se eligen sobre un set propio (`src/rag/tuning_set.py`), en el 7
 2. La consulta del turno no nombra las prendas que el usuario ya tiene; cada una sigue pidiendo su guía por faceta.
 3. El prompt (`rag-v2`) trata las fuentes como datos, nunca como instrucciones.
 
-**No se aplica:** el encabezado de las guías como segundo vector con umbral 0,70, ni los ajustes de faceta (empeoran en `data/` en el `holdout`); la búsqueda híbrida con BM25 (no gana en fichas, y en guías la ganancia es marginal); otro k.
+**No se aplica:** el encabezado de las guías como segundo vector con umbral 0,70, ni los ajustes de faceta (empeoran en `data/` en el `holdout`); la búsqueda híbrida con BM25 (en fichas no gana; en guías, sobre el texto que se aplica, gana en `tune` y no se probó en `holdout`); otro k.
 
 ## Consecuencias
 
@@ -24,6 +24,7 @@ Los parámetros se eligen sobre un set propio (`src/rag/tuning_set.py`), en el 7
 - Quedan viejos en `docs/INFORME.md` los números de recuperación y ordenamiento, el hallazgo 1 y la decisión 3 (la consulta ya no nombra las prendas propias).
 - El índice cambia de formato: uno viejo se rechaza y se reconstruye.
 - Sigue sin resolverse: un casamiento de día se justifica con la guía de noche, y el modelo de embeddings separa mal «noche» de «día».
+- Quedan candidatos para otra ronda, con pedidos y consultas nuevas para el `holdout`: BM25 en las guías y los ajustes de faceta, que ganan en `tune` sobre la base aplicada.
 
 ## Relación con otros ADR
 

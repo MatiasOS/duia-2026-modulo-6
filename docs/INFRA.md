@@ -74,9 +74,8 @@ Dos reglas que vienen del curso (`RAG_Chroma_Colab.ipynb`, filminas Clase 2):
 
 - La métrica (coseno) y el nombre del modelo se fijan cuando `rebuild` crea la colección; Chroma los conserva al reabrirla, y `test_the_index_persists_and_keeps_the_cosine_metric` lo verifica.
 - El mismo modelo indexa y consulta. La colección guarda el nombre del modelo y lanza `EmbeddingModelMismatchError` si se abre con otro: hay que reconstruir con `python3 -m src.infra.build --index-only`.
-
-Un índice armado antes de que una fuente pudiera tener varios vectores se rechaza con `IndexNotBuiltError`; `run.py` lo reconstruye solo.
 - Si el índice falta o está vacío (por ejemplo, tras un build cortado), leerlo lanza `IndexNotBuiltError`, el asistente no arranca y hay que correr `python3 -m src.infra.build`. Un build que falla al calcular los embeddings deja el índice anterior intacto.
+- Un índice armado antes de que una fuente pudiera tener varios vectores se rechaza con `IndexNotBuiltError`; `run.py` lo reconstruye solo.
 
 ### Scores observados
 

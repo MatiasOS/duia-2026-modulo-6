@@ -175,8 +175,7 @@ tests/                   tests de src/, con su misma estructura, y e2e/ (chequeo
 docs/INFORME.md          informe breve: problema, decisiones, diagrama, resultados, hallazgos, limitaciones
 docs/AGENT.md            cómo funciona el agente y cómo cambiarlo
 docs/DATOS_NUEVOS.md     cómo cargar productos, guías, perfiles y eventos
-docs/RAG.md, INFRA.md    el RAG y el almacenamiento
-docs/RAG_TUNING.md       cómo se ajustó y evaluó el RAG
+docs/RAG.md, INFRA.md    el RAG, su ajuste y evaluación, y el almacenamiento
 docs/CONTRACT.md         contrato agente ↔ evaluación
 docs/TRAZABILIDAD.md     requisito del enunciado → verificación → evidencia → estado
 docs/MCP_Y_SKILLS.md     MCP y skills de Claude Code para este stack, y cómo instalarlos

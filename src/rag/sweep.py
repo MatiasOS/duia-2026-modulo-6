@@ -97,25 +97,26 @@ def ranked_sheets(retriever: Retriever, requests: Sequence) -> list[tuple]:
     ]
 
 
-def per_request(rows: Sequence[tuple]) -> dict[str, dict]:
-    """Request key -> nDCG@8 and reciprocal rank averaged over its phrasings.
+def per_cell(rows: Sequence[tuple]) -> dict[str, dict]:
+    """Cell -> nDCG@8 and reciprocal rank averaged over its requests and their phrasings.
 
-    The phrasings of a request are not independent, so the request is the unit resampled.
+    Neither the phrasings of a request nor the requests of a cell (with a color and without)
+    are independent, and the split is by cell: the cell is the unit resampled.
     """
     found: dict[str, dict] = {}
     for request, _, ids in rows:
-        values = found.setdefault(request.key, {"ndcg": [], "mrr": []})
+        values = found.setdefault(request.cell, {"ndcg": [], "mrr": []})
         values["ndcg"].append(ndcg_at_k(ids, request.grades, COMPARED_AT))
         values["mrr"].append(reciprocal_rank(ids, request.relevant))
     return {key: {m: statistics.fmean(v) for m, v in values.items()} for key, values in found.items()}
 
 
 def indexed_sheets(products, guides, requests, embedder) -> dict:
-    """E1 for the sheets: every variant, compared with the previous one request by request."""
+    """E1 for the sheets: every variant, compared with the previous one cell by cell."""
     report, scores = {}, {}
     for name in SHEET_VARIANTS:
         retriever = Retriever(VectorIndex(products, guides, embedder, sheets=name))
-        scores[name] = per_request(ranked_sheets(retriever, requests))
+        scores[name] = per_cell(ranked_sheets(retriever, requests))
         report[name] = evaluate_sheets(retriever, requests, CUTOFFS)
     for name, result in report.items():
         result["gain"] = {

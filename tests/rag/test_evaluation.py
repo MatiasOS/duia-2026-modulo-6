@@ -60,6 +60,11 @@ class RankingMetricsTest(unittest.TestCase):
         self.assertLess(ndcg_at_k(["B", "A"], grades, 2), 1.0)
         self.assertIsNone(ndcg_at_k(["A"], {"A": 0}, 2))
 
+    def test_ndcg_discounts_by_position_and_counts_the_relevant_it_missed(self):
+        """Worked by hand: gain = grade, discount = log2(position + 1), over the ideal order."""
+        self.assertAlmostEqual(ndcg_at_k(["B", "A"], {"A": 2, "B": 1}, 2), 0.8597, places=4)
+        self.assertAlmostEqual(ndcg_at_k(["A"], {"A": 1, "B": 1}, 2), 0.6131, places=4)
+
     def test_viable_at_k_asks_only_whether_something_can_be_bought(self):
         self.assertEqual(viable_at_k(self.ranked, {"C"}, 3), 1.0)
         self.assertEqual(viable_at_k(self.ranked, {"D"}, 3), 0.0)

@@ -30,6 +30,12 @@ class RuleTest(unittest.TestCase):
         self.assertLessEqual(found["low"], found["mean"])
         self.assertLessEqual(found["mean"], found["high"])
 
+    def test_a_cell_with_and_without_color_is_one_unit_to_resample(self):
+        requests = tuning_set.sheet_requests(seed_data.load_products(ROOT / "data"))
+        units = sweep.per_cell([(r, "agent", sorted(r.grades)) for r in requests])
+        self.assertEqual(set(units), {r.cell for r in requests})
+        self.assertLess(len(units), len(requests))
+
     def test_the_previous_facet_questions_are_part_of_the_grid(self):
         self.assertEqual(sweep.SEASON_QUESTIONS[0], SEASON_QUESTION)
         self.assertEqual(sweep.OWN_GARMENT_QUESTIONS[0], OWN_GARMENT_QUESTION)
@@ -77,7 +83,18 @@ class RunTest(unittest.TestCase):
         self.assertIn(self.report["indexed_guides"]["chosen"], GUIDE_VARIANTS)
 
     def test_nothing_is_measured_on_the_holdout(self):
-        self.assertEqual(self.report["config"]["split"], "tune")
+        ids = {g["id"] for g in seed_data.load_guides(ROOT / "data")}
+        variant = self.report["indexed_guides"]["variants"]["text"]
+        measured = {
+            tuning_set.guide_queries: variant["guides"]["queries"],
+            tuning_set.facet_requests: variant["facets_at_best"]["requests"],
+            tuning_set.event_phrases: sum(found["events"] for found in variant["events_at_best"].values()),
+        }
+        for items_of, count in measured.items():
+            items = items_of(ids)
+            with self.subTest(items=items_of.__name__):
+                self.assertEqual(count, sum(item.split == tuning_set.TUNE for item in items))
+                self.assertLess(count, len(items))
 
     def test_the_chosen_k_keeps_the_viability(self):
         for found in self.report["sheets_per_garment"].values():

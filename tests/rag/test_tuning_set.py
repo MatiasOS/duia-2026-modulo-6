@@ -7,12 +7,14 @@ from src.infra.config import ROOT
 from src.rag.sample_queries import GUIDE_QUERIES
 from src.rag.tuning_set import (
     HOLDOUT,
+    HOLDOUT_SHARE,
     OCCASION_TEXT,
     TUNE,
     event_phrases,
     facet_requests,
     guide_queries,
     sheet_requests,
+    split_keys,
 )
 
 SEED_DIR = ROOT / "data"
@@ -21,6 +23,29 @@ FULL_DIR = ROOT / "data" / "full"
 
 def guide_ids(data_dir):
     return {guide["id"] for guide in seed_data.load_guides(data_dir)}
+
+
+class SplitTest(unittest.TestCase):
+    def test_a_keys_side_is_fixed_by_the_seed_and_the_key(self):
+        keys = ["shirt|night_wedding|summer", "shirt|cocktail|summer"]
+        self.assertEqual(split_keys(keys), {keys[0]: TUNE, keys[1]: HOLDOUT})
+
+    def test_adding_a_key_does_not_move_the_others(self):
+        keys = [f"key {n}" for n in range(40)]
+        before = split_keys(keys)
+        after = split_keys(["a new one", *keys])
+        self.assertEqual({key: after[key] for key in keys}, before)
+
+    def test_about_the_share_is_held_out(self):
+        splits = split_keys(f"key {n}" for n in range(2000))
+        held = sum(side == HOLDOUT for side in splits.values()) / len(splits)
+        self.assertAlmostEqual(held, HOLDOUT_SHARE, delta=0.03)
+
+    def test_a_cell_falls_on_the_same_side_in_both_corpora(self):
+        sides = [{r.cell: r.split for r in sheet_requests(seed_data.load_products(d))} for d in (SEED_DIR, FULL_DIR)]
+        common = set(sides[0]) & set(sides[1])
+        self.assertTrue(common)
+        self.assertEqual({c: sides[0][c] for c in common}, {c: sides[1][c] for c in common})
 
 
 class SheetRequestTest(unittest.TestCase):

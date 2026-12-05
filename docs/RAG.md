@@ -161,9 +161,12 @@ Los parámetros se eligen sobre un set propio y se controlan en una parte reserv
 
 ### Cómo repetirlo
 
+Los JSON de `docs/rag_tuning/` son de la primera ronda y **se reproducen en el commit `7f3338b`**. Después de ese commit la partición pasó a asignarse por hash y el bootstrap a remuestrear celdas: con el código actual los mismos comandos miden otra partición, que no tiene un `holdout` sin leer.
+
 Desde la raíz, sin LLM y sin tocar `storage/` (se arman índices temporales o en memoria):
 
 ```bash
+git switch --detach 7f3338b
 python3 -m src.rag.experiments --data data/full --config previous --out docs/rag_tuning/baseline_full.json
 python3 -m src.rag.experiments --data data --config previous --out docs/rag_tuning/baseline_seed.json
 python3 -m src.rag.sweep --out docs/rag_tuning/sweep.json
@@ -187,6 +190,8 @@ python3 -m src.rag.experiments --data data --out docs/rag_tuning/applied_seed.js
 | Frases de evento | cubiertas, no cubiertas y de zona gris, según el corpus | 48 | 48 |
 
 - **Partición 70/30** (`tune` / `holdout`) con semilla 42. Los parámetros se eligen en `tune`; `holdout` se leyó una sola vez, para controlar la elección.
+- En la primera ronda se barajó cada lista de claves. Desde la segunda, el lado de cada clave sale de un hash de la semilla y la clave (`split_keys`): es el mismo en los dos corpus y no cambia al agregar claves. La proporción queda cerca del 30%, y en un corpus chico puede alejarse: las 3 combinaciones de fichas de `data/` caen todas en `tune`.
+- Una ronda nueva necesita ítems nuevos para el `holdout`: los actuales ya se leyeron.
 - Un pedido conserva su partición entre redacciones. Las 12 consultas que ya habían calibrado los valores anteriores quedan en `tune`.
 - **El benchmark no elige parámetros.** Solo controla que nada empeore.
 - `data/full` **elige**; `data/` **controla**.
@@ -223,7 +228,7 @@ En `data/` (4 pedidos, 12 consultas: solo control) con k=8: precision 0,31, azar
 
 Ningún texto pasa de 71 tokens (el modelo lee 128): partir por tamaño no tiene qué partir. Se comparó **qué texto recibe un vector**. Con varios vectores, la ficha puntúa por el más cercano y se devuelve su texto original (RAG multivectorial, filmina 34 de la clase 2). Cada experimento tiene su regla de elección escrita en `src/rag/sweep.py`.
 
-`data/full`, `tune`. La ganancia es la diferencia de nDCG@8 contra el texto anterior, con intervalo bootstrap del 95% remuestreando pedidos.
+`data/full`, `tune`. La ganancia es la diferencia de nDCG@8 contra el texto anterior, con intervalo bootstrap del 95% remuestreando pedidos (el código actual remuestrea celdas de prenda, ocasión y temporada, que es la unidad de la partición).
 
 | Variante | MRR | nDCG@8 | Ganancia [95%] | viable@8 |
 | --- | --- | --- | --- | --- |
@@ -376,7 +381,7 @@ Piden pedidos y consultas nuevas para el `holdout`, no volver a leer el de esta.
 - **En `data/full` las guías quedan más abajo en la lista de fuentes.** Las líneas cortas puntúan cerca de 0,90 y las guías cerca de 0,75: en el caso exitoso del README, GUIA-07 pasa del puesto 2 al 27 de 85 (medición puntual). Las citas no cambian, pero la pestaña de fuentes las muestra abajo y una métrica que pondera el orden (context precision) puede bajar ahí.
 - **Productos con los mismos atributos empatan.** Se ordenan por id, así que en el orden semántico siempre sale primero el mismo.
 - **La ganancia de las fichas es en parte por construcción:** la relevancia se define por los atributos del catálogo, y la variante ganadora los escribe en los vectores. Son datos reales del catálogo y mejora también con paráfrasis, pero no mide afinidad de estilo. El benchmark es el control independiente.
-- **El set de ajuste es chico y sintético.** La propuesta se midió donde se eligió, así que los números de `tune` son optimistas; las consultas de guías y las frases de evento se escribieron a mano y nadie las revisó. Una combinación de prenda, ocasión y temporada puede caer en lados distintos de la partición en cada corpus (pasa con una: camisa, casamiento de noche, verano).
+- **El set de ajuste es chico y sintético.** La propuesta se midió donde se eligió, así que los números de `tune` son optimistas; las consultas de guías y las frases de evento se escribieron a mano y nadie las revisó. En la primera ronda, además, una combinación quedó en lados distintos de la partición en cada corpus (camisa, casamiento de noche, verano: 2 de los 30 pedidos del `holdout` de `data/full`), y los intervalos remuestreaban pedidos en lugar de combinaciones, así que quedan angostos. Ninguna de las dos cosas se corrigió volviendo a leer ese `holdout`.
 - **Groq a temperatura 0 no repite el texto.** Con el mismo prompt, dos corridas dieron redacciones distintas (las citas coincidieron). La evaluación tiene que repetir las corridas y promediar (`--repetitions`, filmina 32 de Clase 5), no esperar texto idéntico.
 - **Límites del plan gratuito.** Por modelo: 30 pedidos por minuto, 1.000 por día, 8.000 tokens por minuto y 200.000 por día. Se observó un error 429 ("output tokens per minute") una vez, sin causa aislada. Ante un 429, la espera sale del encabezado `retry-after` o del texto del error («try again in 13m25.152s»). La llamada se reintenta solo mientras el total dormido no pase de 30 s (`RETRY_WAIT_BUDGET`); si Groq no dice cuánto esperar, `Generator` espera 20 s y vuelve a probar una vez. Una espera más larga, como la del tope diario, corta al instante y el turno responde con reglas y plantilla. La cantidad de reintentos queda en `usage`. El benchmark completo (cinco casos, varias repeticiones) puede rozar el tope diario.
 - **El modelo está en *preview*.** Groq puede discontinuarlo con poco aviso (ADR-0008).

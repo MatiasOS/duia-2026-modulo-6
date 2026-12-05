@@ -72,6 +72,8 @@ BASES = {"previous": (PREVIOUS_SHEETS, PREVIOUS_GUIDES, PREVIOUS_SETTINGS["evide
 LEXICAL_WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0)
 NARROW, AGENT_K = 12, 40
 """The cutoff where the proposed texts still miss, and what the agent asks per garment."""
+MEASURES = ("recall@12", "viable@12", "recall@40", "viable@40", "ndcg@8_fused", "ndcg@8", "mrr")
+"""What ``measures`` returns."""
 
 TURN_QUERIES = ("turn", "turn_without_own")
 """Variants of the turn's query: they change the order too."""
@@ -149,30 +151,52 @@ def by_score(selected: Sequence[str], similarity: Sequence[str]) -> list[str]:
 
 
 def compare(rows: dict[str, list[tuple]], baseline: str) -> dict:
-    """Name -> averages of its measures and their gain over ``baseline``, resampling requests."""
-    def per_request(found):
+    """Name -> averages of its measures and their gain over ``baseline``.
+
+    ``rows`` are ``(cell, measures)``; the gain resamples cells. Without requests (a split can
+    leave a corpus with none) every measure is undefined.
+    """
+    def per_unit(found):
         grouped: dict[str, list[dict]] = {}
         for key, values in found:
             grouped.setdefault(key, []).append(values)
         return {k: {m: statistics.fmean(v[m] for v in vs if v[m] is not None)
                     for m in vs[0] if any(v[m] is not None for v in vs)} for k, vs in grouped.items()}
 
-    reference = per_request(rows[baseline])
+    def gain(differences: list[float]) -> dict:
+        return bootstrap_interval(differences) if differences else {"mean": None, "low": None, "high": None}
+
+    reference = per_unit(rows[baseline])
     report = {}
     for name, found in rows.items():
-        mine = per_request(found)
+        mine = per_unit(found)
         report[name] = {
             "queries": len(found),
-            **{m: mean([v[m] for _, v in found]) for m in found[0][1]},
-            "gain": {m: bootstrap_interval([mine[k][m] - reference[k][m] for k in mine if m in mine[k]])
+            **{m: mean([v[m] for _, v in found]) for m in MEASURES},
+            "gain": {m: gain([mine[k][m] - reference[k][m] for k in mine if m in mine[k]])
                      for m in ("recall@12", "viable@12", "ndcg@8")},
         }
     return report
 
 
 def pick(report: dict, candidates: Sequence[str], gain: Callable[[str], str], default: str) -> str:
-    passed = [n for n in candidates if report[n]["gain"][gain(n)]["low"] > 0]
+    passed = [n for n in candidates if (report[n]["gain"][gain(n)]["low"] or 0) > 0]
     return max(passed, key=lambda n: report[n]["recall@12"]["mean"], default=default)
+
+
+def choose_query(report: dict, checked: Optional[dict] = None) -> str:
+    """E6: the variant of the query that passes the rules, the agent's when none does.
+
+    ``checked`` is the report of ``compatibility``: a variant that drops the own garments is out
+    when the turn's query without them has a lower mean nDCG@8 there. Without those requests
+    there is nothing that speaks against it.
+    """
+    keeps = True
+    if checked is not None:
+        named, dropped = (checked[name]["ndcg@8"]["mean"] for name in TURN_QUERIES)
+        keeps = named is None or dropped is None or dropped >= named
+    candidates = [n for n in report if n != "turn" and (keeps or n not in DROPPING_OWN)]
+    return pick(report, candidates, lambda n: "recall@12" if n in SELECTIONS else "ndcg@8", "turn")
 
 
 def hybrid_sheets(products, guides, requests, embedder, base: str) -> dict:
@@ -222,7 +246,7 @@ def hybrid_guides(products, guides, queries, events, embedder, base: str) -> dic
     return {"weights": report, "chosen": chosen}
 
 
-def query_variants(products, guides, requests, embedder, base: str) -> dict:
+def query_variants(products, guides, requests, embedder, base: str, checked: Optional[dict] = None) -> dict:
     """E6: the variants of the query of a whole outfit, over the vector search."""
     sheets, guide_variant, _ = BASES[base]
     index = VectorIndex(products, guides, embedder, sheets=sheets, guide_variant=guide_variant)
@@ -232,18 +256,16 @@ def query_variants(products, guides, requests, embedder, base: str) -> dict:
         turn = _search(index, queries["turn"], r.garment)
         for name in TURN_QUERIES:
             ranked = _search(index, queries[name], r.garment)
-            rows[name].append((r.key, measures(r, ranked, ranked)))
+            rows[name].append((r.cell, measures(r, ranked, ranked)))
         selections = {
             "per_garment": _search(index, queries["per_garment"], r.garment),
             "per_garment_without_own": _search(index, queries["per_garment_without_own"], r.garment),
             "expansion": fuse([(turn, 0.5), (_search(index, queries["attributes"], r.garment), 0.5)]),
         }
         for name, ranked in selections.items():
-            rows[name].append((r.key, measures(r, ranked, by_score(ranked, turn))))
+            rows[name].append((r.cell, measures(r, ranked, by_score(ranked, turn))))
     report = compare(rows, "turn")
-    chosen = pick(report, [n for n in report if n != "turn"],
-                  lambda n: "recall@12" if n in SELECTIONS else "ndcg@8", "turn")
-    return {"variants": report, "chosen": chosen}
+    return {"variants": report, "chosen": choose_query(report, checked)}
 
 
 def combination(request, products: Sequence[dict]) -> tuple[object, dict[str, str]]:
@@ -284,7 +306,7 @@ def compatibility(products, guides, requests, embedder, base: str) -> dict:
             continue
         for name, query in queries.items():
             ranked = _search(index, query, request.garment)
-            rows[name].append((request.key, measures(graded, ranked, ranked)))
+            rows[name].append((request.cell, measures(graded, ranked, ranked)))
     return compare(rows, "turn")
 
 
@@ -294,13 +316,14 @@ def run(data_dir: Path, embedder: Embedder) -> dict:
     requests = [r for r in tuning_set.sheet_requests(products) if r.split == tuning_set.TUNE]
     queries = [q for q in tuning_set.guide_queries(ids) if q.split == tuning_set.TUNE]
     events = [e for e in tuning_set.event_phrases(ids) if e.split == tuning_set.TUNE]
+    checked = {base: compatibility(products, guides, requests, embedder, base) for base in BASES}
     return {
         "config": {"data": data_dir.resolve().relative_to(ROOT).as_posix(), "split": tuning_set.TUNE,
                    "seed": tuning_set.SEED, "requests": len(requests)},
         "hybrid_sheets": {base: hybrid_sheets(products, guides, requests, embedder, base) for base in BASES},
         "hybrid_guides": {base: hybrid_guides(products, guides, queries, events, embedder, base) for base in BASES},
-        "queries": {base: query_variants(products, guides, requests, embedder, base) for base in BASES},
-        "compatibility": {base: compatibility(products, guides, requests, embedder, base) for base in BASES},
+        "queries": {base: query_variants(products, guides, requests, embedder, base, checked[base]) for base in BASES},
+        "compatibility": checked,
     }
 
 

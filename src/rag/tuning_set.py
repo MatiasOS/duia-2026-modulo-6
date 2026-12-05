@@ -11,11 +11,14 @@ Nothing here comes from the benchmark: ``eval/fixtures/`` is the evaluation's gr
 * event phrases, covered by a guide of the corpus or not, to place the evidence threshold.
 
 Every item belongs to ``tune`` or ``holdout``. Parameters are chosen on ``tune``; ``holdout`` is
-read once, to check the choice (Class 1, slide 53: the test set is used only once). The split
-is seeded, and a request keeps it in both corpora and across its paraphrases.
+read once, to check the choice (Class 1, slide 53: the test set is used only once). An item's
+side comes from a hash of the seed and its key (``split_keys``), so a request keeps it in both
+corpora, across its paraphrases and whatever else is added to the set. A new round needs new
+items to hold out: the ones here have been read.
 """
 from __future__ import annotations
 
+import hashlib
 import random
 import statistics
 from dataclasses import dataclass
@@ -179,6 +182,14 @@ class SheetRequest:
     viable: frozenset
     """The relevant sheets with stock in ``size`` and a price within ``budget``."""
 
+    @property
+    def cell(self) -> str:
+        """Garment, occasion and season: the unit the split and the resampling work on.
+
+        The request with a color and the one without share it, so they are not independent.
+        """
+        return f"{self.garment}|{self.occasion}|{self.season}"
+
 
 @dataclass(frozen=True)
 class GuideQuery:
@@ -218,12 +229,20 @@ class EventPhrase:
         return bool(self.expected)
 
 
+def _position(seed: int, key: str) -> float:
+    """A number in [0, 1) fixed by ``seed`` and ``key``."""
+    digest = hashlib.sha256(f"{seed}|{key}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") / 2 ** 64
+
+
 def split_keys(keys: Iterable[str], seed: int = SEED) -> dict[str, str]:
-    """Key -> ``tune`` or ``holdout``, ``HOLDOUT_SHARE`` of them held out."""
-    shuffled = sorted(set(keys))
-    random.Random(seed).shuffle(shuffled)
-    held = round(len(shuffled) * HOLDOUT_SHARE)
-    return {key: HOLDOUT if position < held else TUNE for position, key in enumerate(shuffled)}
+    """Key -> ``tune`` or ``holdout``, about ``HOLDOUT_SHARE`` of them held out.
+
+    The side of a key comes from a hash of the seed and the key alone: it is the same in both
+    corpora and it does not move when keys are added. The first round shuffled the whole list
+    instead (``docs/RAG.md``, "Cómo repetirlo").
+    """
+    return {key: HOLDOUT if _position(seed, key) < HOLDOUT_SHARE else TUNE for key in keys}
 
 
 def _queries(garment: str, size: str, occasion: str, season: str, color: Optional[str]) -> dict[str, str]:
@@ -323,12 +342,8 @@ def facet_requests(guide_ids: set, seed: int = SEED) -> list[FacetRequest]:
 
 
 def event_phrases(guide_ids: set, seed: int = SEED) -> list[EventPhrase]:
-    """Every event phrase, labeled against the corpus. The split is stratified by kind."""
-    splits: dict[str, str] = {}
-    for borderline in (False, True):
-        for covered in (False, True):
-            group = [t for t, guides, edge in EVENTS if edge == borderline and bool(guides) == covered]
-            splits.update(split_keys(group, seed))
+    """Every event phrase, labeled against the corpus."""
+    splits = split_keys((text for text, _, _ in EVENTS), seed)
     return [
         EventPhrase(text, tuple(g for g in guides if g in guide_ids), borderline, splits[text])
         for text, guides, borderline in EVENTS

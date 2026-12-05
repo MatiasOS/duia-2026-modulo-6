@@ -12,11 +12,13 @@ try:
 except ImportError:  # pragma: no cover
     chromadb = None
 
+from src.agent import OutfitAssistant
 from src.infra.config import ROOT
 from src.rag import experiments
 from src.rag.retriever import SHEETS_PER_GARMENT
 from src.rag.tuning_set import HOLDOUT, TUNE
 from tests.infra.test_corpus_index import MODEL, fake_embedder
+from tests.storage import offline_storage
 
 
 class AgentRuleTest(unittest.TestCase):
@@ -24,6 +26,18 @@ class AgentRuleTest(unittest.TestCase):
         self.assertEqual(experiments.agent_sheets_per_garment(17), SHEETS_PER_GARMENT)
         self.assertEqual(experiments.agent_sheets_per_garment(200), 40)
         self.assertEqual(experiments.agent_sheets_per_garment(201), 41)
+
+    @unittest.skipIf(chromadb is None, "chromadb is not installed")
+    def test_it_is_the_rule_the_agent_loads_the_installed_catalog_with(self):
+        """The rule is copied from ``src/agent/assistant.py``: this fails if the two drift apart."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            assistant = OutfitAssistant(settings=offline_storage(Path(folder), data_dir=ROOT / "data" / "full"),
+                                        mode="off")
+            try:
+                self.assertEqual(assistant.retriever.sheets_per_garment,
+                                 experiments.agent_sheets_per_garment(assistant.stock_counts["products"]))
+            finally:
+                assistant.close()
 
 
 class MeanTest(unittest.TestCase):

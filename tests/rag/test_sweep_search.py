@@ -1,6 +1,7 @@
 """Tests of src/rag/sweep_search.py with the deterministic fake embedder."""
 import json
 import unittest
+from unittest import mock
 
 from src.infra import seed_data
 from src.infra.config import ROOT
@@ -57,6 +58,36 @@ class CombinationTest(unittest.TestCase):
             self.assertIn(request.occasion, by_id[sku]["occasions"])
         self.assertIn("pantalón negro de vestir", queries["turn"])
         self.assertNotIn("pantalón", queries["turn_without_own"])
+
+
+class RuleTest(unittest.TestCase):
+    def test_a_comparison_without_requests_leaves_its_measures_undefined(self):
+        report = sweep_search.compare({"turn": [], "turn_without_own": []}, "turn")
+        found = report["turn_without_own"]
+        self.assertEqual(found["queries"], 0)
+        self.assertIsNone(found["recall@12"]["mean"])
+        self.assertIsNone(found["ndcg@8"]["mean"])
+        self.assertIsNone(found["gain"]["ndcg@8"]["low"])
+
+    def test_the_gains_resample_cells_not_each_color_of_them(self):
+        products, guides = seed_data.load_products(ROOT / "data"), seed_data.load_guides(ROOT / "data")
+        requests = tuning_set.sheet_requests(products)
+        with mock.patch.object(sweep_search, "bootstrap_interval", wraps=sweep_search.bootstrap_interval) as resampled:
+            sweep_search.query_variants(products, guides, requests, fake_embedder, "proposed")
+        self.assertLess(len({r.cell for r in requests}), len(requests))
+        self.assertEqual({len(call.args[0]) for call in resampled.call_args_list}, {len({r.cell for r in requests})})
+
+    def test_dropping_the_own_garments_must_not_lose_on_the_compatibility_requests(self):
+        def found(low, recall):
+            return {"gain": {"recall@12": {"low": low}, "ndcg@8": {"low": low}}, "recall@12": {"mean": recall}}
+
+        def compatibility(without):
+            return {"turn": {"ndcg@8": {"mean": 0.8}}, "turn_without_own": {"ndcg@8": {"mean": without}}}
+
+        report = {"turn": found(0.0, 0.5), "turn_without_own": found(0.1, 0.8), "expansion": found(0.1, 0.7)}
+        self.assertEqual(sweep_search.choose_query(report, compatibility(0.7)), "expansion")
+        self.assertEqual(sweep_search.choose_query(report, compatibility(0.8)), "turn_without_own")
+        self.assertEqual(sweep_search.choose_query(report, compatibility(None)), "turn_without_own")
 
 
 class RunTest(unittest.TestCase):

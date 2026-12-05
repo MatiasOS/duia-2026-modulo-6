@@ -15,6 +15,10 @@ in both corpora, the measures it was chosen by are not worse than before.
 A measure a corpus has no holdout request for does not count there. The holdout is small
 (a few requests in ``data/``): this check rejects a change that does harm, it does not prove
 the gain.
+
+The first round's reading is ``docs/rag_tuning/holdout.json``, taken with an earlier partition
+(``docs/RAG.md``, "Cómo repetirlo"). A new round has to add items to hold out before it runs
+this: the current ones have been read.
 """
 from __future__ import annotations
 

@@ -25,6 +25,7 @@ Los parámetros se eligen sobre un set propio (`src/rag/tuning_set.py`), en el 7
 - El índice cambia de formato: uno viejo se rechaza y se reconstruye.
 - Sigue sin resolverse: un casamiento de día se justifica con la guía de noche, y el modelo de embeddings separa mal «noche» de «día».
 - Quedan candidatos para otra ronda, con pedidos y consultas nuevas para el `holdout`: BM25 en las guías y los ajustes de faceta, que ganan en `tune` sobre la base aplicada.
+- Para esas rondas, el lado de cada clave de la partición sale de un hash, así que no cambia entre corpus ni al agregar claves. Los números de la primera se reproducen en el commit `7f3338b`.
 
 ## Relación con otros ADR
 

@@ -2,10 +2,19 @@
 import json
 import unittest
 
+from src.infra import seed_data
 from src.infra.config import ROOT
-from src.rag import sweep
-from src.rag.retriever import OWN_GARMENT_QUESTION, SEASON_QUESTION, facet_queries
-from src.rag.variants import GUIDE_VARIANTS, SHEET_VARIANTS
+from src.rag import sweep, tuning_set
+from src.rag.experiments import agent_sheets_per_garment, evaluate_facets
+from src.rag.retriever import (
+    FACET_THRESHOLD,
+    GUIDES_PER_QUERY,
+    OWN_GARMENT_QUESTION,
+    SEASON_QUESTION,
+    Retriever,
+    facet_queries,
+)
+from src.rag.variants import APPLIED_GUIDES, APPLIED_SHEETS, GUIDE_VARIANTS, SHEET_VARIANTS, VectorIndex
 from tests.infra.test_corpus_index import MODEL, fake_embedder
 
 
@@ -44,6 +53,16 @@ class PoolTest(unittest.TestCase):
         self.assertEqual((found["best"]["guides_per_query"], found["best"]["cited"]), (1, 0.8))
         self.assertEqual(found["previous"]["cited"], 0.7)
 
+    def test_a_combination_that_cites_nothing_has_no_precision_and_does_not_win(self):
+        def row(per_query, cited, precision):
+            settings = {**sweep.previous_facet_settings(), "guides_per_query": per_query}
+            return {**settings, "cited": cited, "cited_precision": precision, "extra_guides": 0.0}
+
+        now = sweep.previous_facet_settings()["guides_per_query"]
+        found = sweep.pooled_facets([[row(now, 0.5, 0.8), row(1, 0.0, None)], [row(now, 0.5, None), row(1, 0.0, None)]])
+        self.assertEqual((found["best"]["guides_per_query"], found["best"]["cited_precision"]), (now, 0.8))
+        self.assertIsNone(found["top"][1]["cited_precision"])
+
 
 class RunTest(unittest.TestCase):
     @classmethod
@@ -72,6 +91,24 @@ class RunTest(unittest.TestCase):
         self.assertEqual(set(candidate["settings"]), {"evidence_threshold", *sweep.FACET_SETTINGS})
         self.assertEqual(candidate["measured"]["seed"]["previous"]["events"]["clear"]["rows"][0]["covered"],
                          candidate["measured"]["seed"]["candidate"]["events"]["clear"]["rows"][0]["covered"])
+
+    def test_the_facet_settings_are_also_measured_over_the_applied_retriever(self):
+        applied = self.whole["applied_facets"]
+        self.assertEqual({k: applied["pooled"]["previous"][k] for k in sweep.FACET_SETTINGS},
+                         {"guides_per_query": GUIDES_PER_QUERY, "facet_threshold": FACET_THRESHOLD,
+                          "season_question": SEASON_QUESTION, "own_garment_question": OWN_GARMENT_QUESTION})
+        self.assertEqual(applied["pooled"]["combinations"], self.whole["pooled_facets"]["combinations"])
+        products, guides = seed_data.load_products(ROOT / "data"), seed_data.load_guides(ROOT / "data")
+        index = VectorIndex(products, guides, fake_embedder, sheets=APPLIED_SHEETS, guide_variant=APPLIED_GUIDES)
+        retriever = Retriever(index, sheets_per_garment=agent_sheets_per_garment(len(products)))
+        facets = [f for f in tuning_set.facet_requests({g["id"] for g in guides}) if f.split == tuning_set.TUNE]
+        found = evaluate_facets(retriever, facets)
+        measured = applied["by_corpus"]["seed"]["applied"]
+        self.assertEqual({k: measured[k] for k in sweep.FACET_METRICS},
+                         {k: found[k]["mean"] for k in sweep.FACET_METRICS})
+        self.assertEqual(set(applied["by_corpus"]), {"full", "seed"})
+        self.assertEqual({k: applied["by_corpus"]["seed"]["best"][k] for k in sweep.FACET_SETTINGS},
+                         {k: applied["pooled"]["best"][k] for k in sweep.FACET_SETTINGS})
 
     def test_the_report_is_json(self):
         json.dumps(self.whole)

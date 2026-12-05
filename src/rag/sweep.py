@@ -18,8 +18,9 @@ Each experiment states the rule it picks with, so a rerun reaches the same choic
 * **E4, evidence threshold.** The lowest cost (a false "with evidence" weighs double); among
   equals, the middle of the widest run of thresholds.
 
-``candidate`` puts the choices together and measures them against the previous retriever. The
-number of sheets per garment stays the agent's: see ``docs/RAG_TUNING.md``.
+``candidate`` puts the choices together and measures them against the previous retriever.
+``applied_facets`` repeats E3 over what was finally applied. The number of sheets per garment
+stays the agent's: see ``docs/RAG.md``.
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from src.infra.config import DEFAULT_EMBEDDING_MODEL, ROOT
 from src.infra.corpus_index import Embedder, SentenceTransformerEmbedder
 from src.rag import tuning_set
 from src.rag.evaluation import evidence_errors, ndcg_at_k, reciprocal_rank, viable_at_k
+from src.rag.evidence import EVIDENCE_THRESHOLD
 from src.rag.experiments import (
     PHRASINGS,
     agent_sheets_per_garment,
@@ -48,6 +50,7 @@ from src.rag.experiments import (
 )
 from src.rag.retriever import Retriever
 from src.rag.variants import (
+    APPLIED_GUIDES,
     GUIDE_VARIANTS,
     PREVIOUS_GUIDES,
     PREVIOUS_RETRIEVER,
@@ -175,26 +178,35 @@ def sheets_per_garment(retriever: Retriever, requests: Sequence, share: float = 
     return {"chosen": chosen, "viable": {str(k): round(v, 4) for k, v in curve.items()}}
 
 
-def facet_grid(products, guides, facets, embedder, guide_variant, evidence_threshold, sheets) -> list[dict]:
+def facet_grid(products, guides, facets, embedder, guide_variant, evidence_threshold, sheets,
+               *, own_garments_in_query: bool) -> list[dict]:
     """E3 on one corpus: every combination of guides per query, facet threshold and questions."""
     index = VectorIndex(products, guides, embedder, guide_variant=guide_variant)
     results = []
     for values in itertools.product(GUIDES_PER_QUERY, FACET_THRESHOLDS, SEASON_QUESTIONS, OWN_GARMENT_QUESTIONS):
         settings = dict(zip(FACET_SETTINGS, values))
         retriever = Retriever(index, sheets_per_garment=sheets, evidence_threshold=evidence_threshold,
-                              own_garments_in_query=True, **settings)
+                              own_garments_in_query=own_garments_in_query, **settings)
         found = evaluate_facets(retriever, facets)
         results.append({**settings, **{k: found[k]["mean"] for k in FACET_METRICS}})
     return results
 
 
 def pooled_facets(grids: Sequence[Sequence[dict]]) -> dict:
-    """E3: the grids of both corpora averaged combination by combination, and the best one."""
+    """E3: the grids of both corpora averaged combination by combination, and the best one.
+
+    A metric a corpus leaves undefined (the precision of a combination that cites nothing) is
+    averaged over the other one, and stays undefined when both do.
+    """
+    def average(values: Sequence[Optional[float]]) -> Optional[float]:
+        defined = [v for v in values if v is not None]
+        return round(statistics.fmean(defined), 4) if defined else None
+
     pooled = []
     for rows in zip(*grids, strict=True):
         settings = {k: rows[0][k] for k in FACET_SETTINGS}
-        pooled.append({**settings, **{k: round(statistics.fmean(r[k] for r in rows), 4) for k in FACET_METRICS}})
-    order = lambda r: (-r["cited"], -r["cited_precision"], r["extra_guides"])  # noqa: E731
+        pooled.append({**settings, **{k: average([r[k] for r in rows]) for k in FACET_METRICS}})
+    order = lambda r: (-(r["cited"] or 0), -(r["cited_precision"] or 0), r["extra_guides"] or 0)  # noqa: E731
     ranked = sorted(pooled, key=order)
     ties = [r for r in ranked if order(r) == order(ranked[0])]
     previous = next(r for r in pooled if all(r[k] == v for k, v in previous_facet_settings().items()))
@@ -204,6 +216,31 @@ def pooled_facets(grids: Sequence[Sequence[dict]]) -> dict:
 
 def previous_facet_settings() -> dict:
     return {name: PREVIOUS_SETTINGS[name] for name in FACET_SETTINGS}
+
+
+def applied_facets(full_dir: Path, seed_dir: Path, embedder: Embedder) -> dict:
+    """E3 over the retriever as it was applied, on ``tune``.
+
+    The grid of ``run_all`` stands on the proposed guide texts and threshold, which the holdout
+    rejected. This one stands on what the app runs: the previous guide texts and evidence
+    threshold, and a turn's query without the own garments. The facet settings stayed the
+    previous ones, so in ``pooled`` they are ``previous``. Nothing is applied from here: the
+    holdout of this round was read already.
+    """
+    grids = {}
+    for name, folder in (("full", full_dir), ("seed", seed_dir)):
+        products, guides = seed_data.load_products(folder), seed_data.load_guides(folder)
+        facets = [f for f in tuning_set.facet_requests({g["id"] for g in guides}) if f.split == tuning_set.TUNE]
+        grids[name] = facet_grid(products, guides, facets, embedder, APPLIED_GUIDES, EVIDENCE_THRESHOLD,
+                                 agent_sheets_per_garment(len(products)), own_garments_in_query=False)
+    pooled = pooled_facets(list(grids.values()))
+
+    def row(grid: Sequence[dict], settings: dict) -> dict:
+        return next(r for r in grid if all(r[k] == settings[k] for k in FACET_SETTINGS))
+
+    return {"pooled": pooled,
+            "by_corpus": {name: {"applied": row(grid, previous_facet_settings()), "best": row(grid, pooled["best"])}
+                          for name, grid in grids.items()}}
 
 
 def measure(data_dir: Path, embedder: Embedder, sheets: str, guide_variant: str, settings: dict,
@@ -272,7 +309,7 @@ def run_all(full_dir: Path = ROOT / "data" / "full", seed_dir: Path = ROOT / "da
         products, guides = seed_data.load_products(folder), seed_data.load_guides(folder)
         facets = [f for f in tuning_set.facet_requests({g["id"] for g in guides}) if f.split == tuning_set.TUNE]
         grids.append(facet_grid(products, guides, facets, embedder, chosen_guides, threshold,
-                                agent_sheets_per_garment(len(products))))
+                                agent_sheets_per_garment(len(products)), own_garments_in_query=True))
     facets = pooled_facets(grids)
     candidate = {"sheets": chosen_sheets, "guides": chosen_guides,
                  "settings": {"evidence_threshold": threshold, **{k: facets["best"][k] for k in FACET_SETTINGS}}}
@@ -282,7 +319,8 @@ def run_all(full_dir: Path = ROOT / "data" / "full", seed_dir: Path = ROOT / "da
                                     {**candidate["settings"], "own_garments_in_query": True})}
         for name, folder in (("full", full_dir), ("seed", seed_dir))
     }
-    return {"corpora": corpora, "pooled_facets": facets, "candidate": candidate}
+    return {"corpora": corpora, "pooled_facets": facets, "candidate": candidate,
+            "applied_facets": applied_facets(full_dir, seed_dir, embedder)}
 
 
 def corpus_summary(report: dict) -> list[str]:
@@ -320,6 +358,13 @@ def summary(report: dict) -> str:
     lines.append(f"E3 facets pooled ({facets['combinations']} combinations, {len(facets['tied_with_best'])} tied)")
     lines.append(f"  before  {facets['previous']}")
     lines.append(f"  best    {facets['best']}")
+    applied = report["applied_facets"]
+    lines.append(f"E3 over the applied retriever, not checked on holdout ({len(applied['pooled']['tied_with_best'])} tied)")
+    lines.append(f"  applied {applied['pooled']['previous']}")
+    lines.append(f"  best    {applied['pooled']['best']}")
+    for name, rows in applied["by_corpus"].items():
+        lines.append(f"  {name:4} " + " | ".join(
+            f"{label} " + " ".join(f"{m} {row[m]}" for m in FACET_METRICS) for label, row in rows.items()))
     lines.append(f"candidate: sheets {candidate['sheets']}, guides {candidate['guides']}, {candidate['settings']}")
     for name, measured in candidate["measured"].items():
         for label, m in measured.items():

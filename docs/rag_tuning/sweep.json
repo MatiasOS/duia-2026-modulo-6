@@ -5134,7 +5134,7 @@
         "mean": 9574.6,
         "n": 10
        },
-       "milliseconds_p50": 22.2
+       "milliseconds_p50": 20.2
       },
       "40": {
        "sources": {
@@ -5213,7 +5213,7 @@
         "mean": 8667.9,
         "n": 10
        },
-       "milliseconds_p50": 0.5
+       "milliseconds_p50": 0.4
       },
       "40": {
        "sources": {
@@ -5224,7 +5224,7 @@
         "mean": 9101.9,
         "n": 10
        },
-       "milliseconds_p50": 0.5
+       "milliseconds_p50": 0.4
       }
      }
     }
@@ -12186,7 +12186,7 @@
         "mean": 1287.9,
         "n": 10
        },
-       "milliseconds_p50": 0.2
+       "milliseconds_p50": 0.1
       }
      }
     },
@@ -12227,7 +12227,7 @@
         "mean": 1302.0,
         "n": 10
        },
-       "milliseconds_p50": 0.2
+       "milliseconds_p50": 0.1
       }
      }
     }
@@ -16326,6 +16326,219 @@
       },
       "milliseconds_p50": 0.1
      }
+    }
+   }
+  }
+ },
+ "applied_facets": {
+  "pooled": {
+   "combinations": 324,
+   "best": {
+    "guides_per_query": 1,
+    "facet_threshold": 0.6,
+    "season_question": "qué telas usar en {season}",
+    "own_garment_question": "qué va con {garment}",
+    "cited": 0.7821,
+    "cited_precision": 0.875,
+    "extra_guides": 0.55
+   },
+   "tied_with_best": [
+    {
+     "guides_per_query": 1,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.875,
+     "extra_guides": 0.55
+    }
+   ],
+   "previous": {
+    "guides_per_query": 3,
+    "facet_threshold": 0.5,
+    "season_question": "qué telas usar en {season}",
+    "own_garment_question": "colores que combinan con {garment}",
+    "cited": 0.735,
+    "cited_precision": 0.8084,
+    "extra_guides": 2.3
+   },
+   "top": [
+    {
+     "guides_per_query": 1,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.875,
+     "extra_guides": 0.55
+    },
+    {
+     "guides_per_query": 2,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.875,
+     "extra_guides": 1.3
+    },
+    {
+     "guides_per_query": 3,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.875,
+     "extra_guides": 2.15
+    },
+    {
+     "guides_per_query": 5,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.875,
+     "extra_guides": 3.65
+    },
+    {
+     "guides_per_query": 1,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 0.6
+    },
+    {
+     "guides_per_query": 1,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "con qué combinar {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 0.6
+    },
+    {
+     "guides_per_query": 2,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 1.3
+    },
+    {
+     "guides_per_query": 2,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "con qué combinar {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 1.3
+    },
+    {
+     "guides_per_query": 3,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 2.15
+    },
+    {
+     "guides_per_query": 3,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "con qué combinar {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 2.15
+    },
+    {
+     "guides_per_query": 5,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 3.65
+    },
+    {
+     "guides_per_query": 5,
+     "facet_threshold": 0.55,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "con qué combinar {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.8583,
+     "extra_guides": 3.65
+    },
+    {
+     "guides_per_query": 1,
+     "facet_threshold": 0.45,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.85,
+     "extra_guides": 0.65
+    },
+    {
+     "guides_per_query": 1,
+     "facet_threshold": 0.5,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.85,
+     "extra_guides": 0.65
+    },
+    {
+     "guides_per_query": 2,
+     "facet_threshold": 0.45,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7821,
+     "cited_precision": 0.85,
+     "extra_guides": 1.3
+    }
+   ]
+  },
+  "by_corpus": {
+   "full": {
+    "applied": {
+     "guides_per_query": 3,
+     "facet_threshold": 0.5,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "colores que combinan con {garment}",
+     "cited": 0.6923,
+     "cited_precision": 0.85,
+     "extra_guides": 2.2
+    },
+    "best": {
+     "guides_per_query": 1,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.7308,
+     "cited_precision": 0.8833,
+     "extra_guides": 0.6
+    }
+   },
+   "seed": {
+    "applied": {
+     "guides_per_query": 3,
+     "facet_threshold": 0.5,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "colores que combinan con {garment}",
+     "cited": 0.7778,
+     "cited_precision": 0.7667,
+     "extra_guides": 2.4
+    },
+    "best": {
+     "guides_per_query": 1,
+     "facet_threshold": 0.6,
+     "season_question": "qué telas usar en {season}",
+     "own_garment_question": "qué va con {garment}",
+     "cited": 0.8333,
+     "cited_precision": 0.8667,
+     "extra_guides": 0.5
     }
    }
   }

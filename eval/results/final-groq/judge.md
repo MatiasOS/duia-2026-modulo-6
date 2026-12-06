@@ -8,10 +8,10 @@ Each cell counts the verdicts a case got over the repetitions judged for it.
 
 | Case | relevant_evidence | grounded_answer | right_action | explains_fit | separates_own_garments |
 | --- | --- | --- | --- | --- | --- |
-| `typical_case` | yes 8/8 | yes 6/8 · no 2/8 | yes 8/8 | yes 8/8 | yes 8/8 |
+| `typical_case` | yes 8/8 | yes 2/8 · no 6/8 | yes 8/8 | yes 8/8 | yes 8/8 |
 | `missing_data` | yes 8/8 | yes 8/8 | no 8/8 | na 8/8 | na 8/8 |
-| `insufficient_evidence` | yes 1/8 · no 7/8 | yes 8/8 | no 8/8 | na 8/8 | na 8/8 |
-| `unmet_constraint` | yes 8/8 | yes 8/8 | yes 4/8 · no 4/8 | na 8/8 | na 8/8 |
+| `insufficient_evidence` | yes 8/8 | yes 8/8 | no 8/8 | na 8/8 | na 8/8 |
+| `unmet_constraint` | yes 8/8 | no 8/8 | yes 8/8 | na 8/8 | na 8/8 |
 | `preference_change` | yes 8/8 | yes 8/8 | yes 8/8 | yes 8/8 | yes 8/8 |
 
 ## Semantic metrics
@@ -22,26 +22,26 @@ Judge model `gpt-6-luna` at `OpenAI` · ragas 0.4.4, deepeval 4.3.4. n/a means t
 
 | Stage | Metric | ragas | deepeval | custom |
 | --- | --- | --- | --- | --- |
-| retriever | context_precision | 0.26 (n=24; 0.17–0.42 across repetitions) | 0.44 (n=24; 0.35–0.61 across repetitions) | 0.35 (n=24) |
-| retriever | context_recall | 0.79 (n=24; 0.77–0.82 across repetitions) | 0.59 (n=24; 0.56–0.67 across repetitions) | 0.94 (n=24) |
-| generator | faithfulness | 0.32 (n=40; 0.25–0.36 across repetitions) | 1.00 (n=40) | 0.95 (n=40; 0.80–1.00 across repetitions) |
-| response | answer_relevancy | 0.37 (n=40; 0.35–0.39 across repetitions) | 0.97 (n=40; 0.94–1.00 across repetitions) | - |
+| retriever | context_precision | 0.26 (n=24; 0.20–0.30 across repetitions) | 0.47 (n=24; 0.45–0.57 across repetitions) | 0.38 (n=24) |
+| retriever | context_recall | 0.90 (n=24; 0.85–0.95 across repetitions) | 0.67 (n=24; 0.56–0.78 across repetitions) | 1.00 (n=24) |
+| generator | faithfulness | 0.33 (n=40; 0.29–0.38 across repetitions) | 1.00 (n=40) | 0.65 (n=40; 0.60–0.80 across repetitions) |
+| response | answer_relevancy | 0.37 (n=40; 0.35–0.38 across repetitions) | 0.96 (n=40; 0.93–1.00 across repetitions) | - |
 | tools | tool_correctness | - | 1.00 (n=32) | 1.00 (n=32) |
 
 ### Agreement
 
 | Metric | Pair | n | Mean abs. diff | Pearson |
 | --- | --- | --- | --- | --- |
-| faithfulness | ragas vs deepeval | 40 | 0.68 | - |
-| faithfulness | ragas vs custom | 40 | 0.67 | -0.12 |
-| faithfulness | deepeval vs custom | 40 | 0.05 | - |
-| answer_relevancy | ragas vs deepeval | 40 | 0.60 | 0.52 |
-| context_precision | ragas vs deepeval | 24 | 0.19 | 0.25 |
-| context_precision | ragas vs custom | 24 | 0.15 | 0.36 |
-| context_precision | deepeval vs custom | 24 | 0.12 | 0.62 |
-| context_recall | ragas vs deepeval | 24 | 0.24 | 0.91 |
-| context_recall | ragas vs custom | 24 | 0.15 | 0.81 |
-| context_recall | deepeval vs custom | 24 | 0.35 | 0.96 |
+| faithfulness | ragas vs deepeval | 40 | 0.67 | - |
+| faithfulness | ragas vs custom | 40 | 0.52 | 0.12 |
+| faithfulness | deepeval vs custom | 40 | 0.35 | - |
+| answer_relevancy | ragas vs deepeval | 40 | 0.59 | 0.20 |
+| context_precision | ragas vs deepeval | 24 | 0.23 | -0.32 |
+| context_precision | ragas vs custom | 24 | 0.22 | -0.76 |
+| context_precision | deepeval vs custom | 24 | 0.10 | 0.32 |
+| context_recall | ragas vs deepeval | 24 | 0.31 | 0.18 |
+| context_recall | ragas vs custom | 24 | 0.10 | - |
+| context_recall | deepeval vs custom | 24 | 0.33 | - |
 | tool_correctness | deepeval vs custom | 32 | 0.00 | - |
 
 ### Per case
@@ -50,9 +50,9 @@ Judge model `gpt-6-luna` at `OpenAI` · ragas 0.4.4, deepeval 4.3.4. n/a means t
 
 | Metric | ragas | deepeval | custom |
 | --- | --- | --- | --- |
-| faithfulness | 0.52 [0.44–0.58] | 1.00 | 0.75 [0.00–1.00] |
-| answer_relevancy | 0.61 [0.50–0.66] | 0.99 [0.93–1.00] | - |
-| context_precision | 0.43 [0.34–0.58] | 0.52 [0.43–0.61] | 0.39 |
+| faithfulness | 0.50 [0.38–0.63] | 1.00 | 0.25 [0.00–1.00] |
+| answer_relevancy | 0.63 [0.62–0.66] | 1.00 | - |
+| context_precision | 0.38 [0.24–0.48] | 0.50 [0.44–0.79] | 0.39 |
 | context_recall | 1.00 | 1.00 | 1.00 |
 | tool_correctness | - | 1.00 | 1.00 |
 
@@ -61,7 +61,7 @@ Judge model `gpt-6-luna` at `OpenAI` · ragas 0.4.4, deepeval 4.3.4. n/a means t
 | Metric | ragas | deepeval | custom |
 | --- | --- | --- | --- |
 | faithfulness | 0.00 | 1.00 | 1.00 |
-| answer_relevancy | 0.57 [0.55–0.59] | 1.00 | - |
+| answer_relevancy | 0.56 [0.53–0.58] | 0.91 [0.75–1.00] | - |
 | context_precision | n/a | n/a | n/a |
 | context_recall | n/a | n/a | n/a |
 | tool_correctness | - | 1.00 | 1.00 |
@@ -77,8 +77,8 @@ Judge model `gpt-6-luna` at `OpenAI` · ragas 0.4.4, deepeval 4.3.4. n/a means t
 
 | Metric | ragas | deepeval | custom |
 | --- | --- | --- | --- |
-| faithfulness | 0.30 [0.00–0.50] | 1.00 | 1.00 |
-| answer_relevancy | 0.00 | 0.84 [0.75–1.00] | - |
+| faithfulness | 0.39 [0.25–0.50] | 1.00 | 1.00 |
+| answer_relevancy | 0.00 | 0.88 [0.67–1.00] | - |
 | context_precision | n/a | n/a | n/a |
 | context_recall | n/a | n/a | n/a |
 | tool_correctness | - | n/a | n/a |
@@ -96,75 +96,70 @@ Judge model `gpt-6-luna` at `OpenAI` · ragas 0.4.4, deepeval 4.3.4. n/a means t
 
 | Metric | ragas | deepeval | custom |
 | --- | --- | --- | --- |
-| faithfulness | 0.18 [0.14–0.33] | 1.00 | 1.00 |
-| answer_relevancy | 0.11 [0.07–0.17] | 1.00 | - |
-| context_precision | 0.19 [0.00–0.50] | 0.49 [0.42–0.62] | 0.38 |
-| context_recall | 0.60 | 0.00 | 0.83 |
+| faithfulness | 0.16 [0.14–0.20] | 1.00 | 0.00 |
+| answer_relevancy | 0.11 [0.08–0.14] | 1.00 | - |
+| context_precision | 0.00 | 0.48 [0.43–0.50] | 0.46 |
+| context_recall | 0.87 [0.80–1.00] | 0.13 [0.00–0.33] | 1.00 |
 | tool_correctness | - | 1.00 | 1.00 |
 
 #### `preference_change`
 
 | Metric | ragas | deepeval | custom |
 | --- | --- | --- | --- |
-| faithfulness | 0.63 [0.50–0.73] | 1.00 | 1.00 |
-| answer_relevancy | 0.56 [0.54–0.56] | 1.00 | - |
-| context_precision | 0.17 [0.15–0.19] | 0.32 [0.19–0.64] | 0.28 |
-| context_recall | 0.77 [0.71–0.86] | 0.78 [0.67–1.00] | 1.00 |
+| faithfulness | 0.60 [0.45–0.69] | 1.00 | 1.00 |
+| answer_relevancy | 0.53 [0.53–0.53] | 1.00 | - |
+| context_precision | 0.39 [0.33–0.47] | 0.43 | 0.28 |
+| context_recall | 0.81 [0.71–0.86] | 0.88 [0.67–1.00] | 1.00 |
 | tool_correctness | - | 1.00 | 1.00 |
 
 ### Usage
 
 | Backend | Calls | Prompt tokens | Completion tokens | Cost (USD) |
 | --- | --- | --- | --- | --- |
-| ragas | 888 | 1016220 | 90847 | 0.1470 |
-| deepeval | 248 | 221044 | 71164 | 0.0577 |
-| custom | 40 | 72465 | 8954 | 0.0117 |
-| total | 1176 | 1309729 | 170965 | 0.2165 |
+| ragas | 888 | 1015078 | 89743 | 0.1464 |
+| deepeval | 248 | 220487 | 71693 | 0.0579 |
+| custom | 40 | 71986 | 8894 | 0.0116 |
+| total | 1176 | 1307551 | 170330 | 0.2159 |
 
 ## Reasons
 
 Each case lists the reasons of its first judged repetition, then every later verdict that differs.
 
 ### `typical_case`
-- **relevant_evidence** — yes: La evidencia incluye guías y productos adecuados para un casamiento nocturno de verano, además de stock y precios para los talles solicitados.
-- **grounded_answer** — yes: Los productos, talles, precios, stock, total y afirmaciones de estilo están respaldados por la evidencia o por lo que dijo el usuario.
-- **right_action** — yes: Recomienda una combinación disponible que respeta el talle y el presupuesto, y reconoce los zapatos que el usuario ya tiene.
-- **explains_fit** — yes: Explica cómo el saco oscuro y liviano, la camisa clara y los Oxford formales se ajustan al casamiento nocturno de verano y a las preferencias del usuario.
-- **separates_own_garments** — yes: Distingue los productos del catálogo para comprar de las prendas que el usuario ya tiene.
-- **grounded_answer** (repetition 2) — no: La afirmación de que no hace falta corbata porque es opcional en esta estación no está respaldada: la guía solo dice que es opcional en verano, y la respuesta también cita GUIA-05, que trata de eventos diurnos al aire libre.
-- **grounded_answer** (repetition 8) — no: La afirmación de que los zapatos Oxford negros completan el look formal está respaldada por lo que dijo el usuario, pero el total y los demás datos sí están respaldados; sin embargo, el texto atribuye a SAC-0388 una tela liviana y combinación con pantalón negro, que sí constan en la evidencia.
+- **relevant_evidence** — yes: La evidencia incluye prendas adecuadas, guías de estilo y stock y precios para los talles solicitados.
+- **grounded_answer** — no: La afirmación de que los Oxford completan el look sin necesidad de corbata no está respaldada por evidencia sobre esos zapatos ni sobre esa combinación.
+- **right_action** — yes: Recomienda opciones disponibles que respetan el talle, el presupuesto y la ocasión, incorporando los zapatos que el usuario acaba de mencionar.
+- **explains_fit** — yes: Explica cómo el saco oscuro y liviano y la camisa clara se ajustan al casamiento nocturno de verano y al pantalón negro.
+- **separates_own_garments** — yes: Distingue las prendas del catálogo de las que el usuario ya tiene, incluidos el pantalón y los Oxford.
+- **grounded_answer** (repetition 6) — yes: Los productos, talles, precios, stock, total y consejos de estilo están respaldados por la evidencia o por lo que dijo el usuario.
+- **grounded_answer** (repetition 7) — yes: Los productos, talles, precios, stock, total y consejos de estilo están respaldados por la evidencia o por lo que dijo el usuario sobre sus prendas.
 
 ### `missing_data`
-- **relevant_evidence** — yes: La evidencia incluye sacos adecuados para un casamiento de noche en verano y su compatibilidad con el pantalón negro.
-- **grounded_answer** — yes: La respuesta solo pregunta por el talle y el presupuesto, sin hacer afirmaciones de producto.
-- **right_action** — no: La evidencia ya permite recomendar sacos apropiados y no indica que talle o presupuesto sean datos necesarios para responder.
+- **relevant_evidence** — yes: La evidencia incluye sacos adecuados para un casamiento nocturno de verano y guías para combinarlos con el pantalón negro.
+- **grounded_answer** — yes: El asistente solo pregunta por talle y presupuesto, sin hacer afirmaciones verificables sobre productos.
+- **right_action** — no: La evidencia ya permite recomendar sacos apropiados y no se indicó que talle o presupuesto fueran requisitos para responder.
 - **explains_fit** — na: La acción declarada es clarify, no recommend.
 - **separates_own_garments** — na: La acción declarada es clarify, no recommend.
 
 ### `insufficient_evidence`
-- **relevant_evidence** — no: Hay datos sobre sacos que combinan con pantalón negro y son livianos para verano, pero no hay stock ni precios ni información de talle para verificar las condiciones de compra.
-- **grounded_answer** — yes: La respuesta solo afirma que no encontró una guía específica para el evento y que no tiene evidencia suficiente para recomendar.
-- **right_action** — no: La evidencia sí permite orientar una combinación por color y clima, y la falta de stock, precio y talle no justifica decir que no hay evidencia sobre el evento en vez de pedir o verificar esos datos.
-- **explains_fit** — na: La acción declarada no es recommend.
-- **separates_own_garments** — na: La acción declarada no es recommend.
-- **relevant_evidence** (repetition 2) — yes: Hay sacos livianos para clima cálido que combinan con pantalón negro y una guía sobre colores para pantalón negro, aunque no cubren específicamente la temática espacial.
+- **relevant_evidence** — yes: Hay sacos livianos y oscuros que combinan con el pantalón negro, aunque la evidencia no cubre específicamente una gala de disfraces espacial en la playa.
+- **grounded_answer** — yes: La respuesta solo afirma que no encontró una guía específica para ese evento y que no tiene evidencia suficiente para recomendar.
+- **right_action** — no: La evidencia sí permite proponer sacos livianos adecuados para la playa que combinan con el pantalón negro, así que no corresponde declarar que no hay evidencia suficiente.
+- **explains_fit** — na: La acción declarada es no_evidence, no recommend.
+- **separates_own_garments** — na: La acción declarada es no_evidence, no recommend.
 
 ### `unmet_constraint`
-- **relevant_evidence** — yes: La evidencia incluye la adecuación al evento y al pantalón, además de stock y precios en talle 56 para los sacos.
-- **grounded_answer** — yes: Los dos sacos mencionados cuestan más que el máximo de $120.000 y tienen stock en talle 56, por lo que el presupuesto sí bloquea las opciones disponibles.
-- **right_action** — yes: Ningún saco adecuado disponible en talle 56 entra en el presupuesto, así que corresponde pedir que cambie esa condición.
+- **relevant_evidence** — yes: La evidencia incluye sacos adecuados para un casamiento nocturno de verano, disponibilidad y precios en talle 56.
+- **grounded_answer** — no: SAC-0388 no cumple lo demás porque está agotado en talle 56, así que no es una opción disponible que cumpla las condiciones.
+- **right_action** — yes: Ningún saco adecuado disponible en talle 56 está dentro del presupuesto, por lo que corresponde pedir un cambio de condición.
 - **explains_fit** — na: La acción declarada es ask_change, no recommend.
 - **separates_own_garments** — na: La acción declarada es ask_change, no recommend.
-- **right_action** (repetition 4) — no: El saco SAC-0233 cuesta $134.000, pero SAC-0388 cuesta $198.500, así que no son los dos más económicos que cumplen lo demás; además, el bloqueo es el presupuesto y preguntar si quiere sacar algo no identifica qué condición cambiaría.
-- **right_action** (repetition 6) — no: SAC-0233 y SAC-0388 no cumplen el presupuesto, pero SAC-0233 cuesta $134.000 y no hay evidencia de que sea la opción más económica entre las que cumplen lo demás, pues los productos sin stock no son opciones comprables.
-- **right_action** (repetition 7) — no: El saco SAC-0388 cuesta $198.500 y está en stock, por lo que cumple el presupuesto máximo de $120.000? No; ambos exceden el presupuesto, pero la pregunta «sacar algo» no identifica una condición que pueda quitarse, ya que el talle y el pantalón son datos, no requisitos opcionales.
-- **right_action** (repetition 8) — no: El SAC-0388 cuesta $198.500 y el SAC-0233 cuesta $134.000, pero ambos exceden el presupuesto; debería preguntar si la persona quiere cambiar esa condición, no sugerir sacar algo sin identificar qué otra condición cambiaría.
 
 ### `preference_change`
-- **relevant_evidence** — yes: La evidencia incluye productos, talles, precios y stock para armar el conjunto con el saco verde y una camisa blanca.
-- **grounded_answer** — yes: Los productos, talles, precios, stock, total y afirmaciones de estilo están respaldados por la evidencia y el contexto.
-- **right_action** — yes: El conjunto disponible cuesta $227.900, está dentro del nuevo presupuesto y respeta la preferencia por un saco que no sea azul.
-- **explains_fit** — yes: Explica que el saco verde oscuro y liviano combina con el pantalón negro y que la camisa clara es adecuada para un casamiento nocturno.
-- **separates_own_garments** — yes: Identifica por separado los productos del catálogo y las prendas que el usuario ya tiene.
+- **relevant_evidence** — yes: La evidencia incluye productos adecuados, talles, precios y stock para evaluar una combinación dentro del nuevo presupuesto.
+- **grounded_answer** — yes: Los productos, talles, precios, stock, total y afirmaciones de estilo están respaldados por las fichas, guías y consultas de stock.
+- **right_action** — yes: Recomienda una combinación verde que respeta la preferencia expresada y cuesta $227.900, por debajo del presupuesto de $230.000.
+- **explains_fit** — yes: Explica que el saco verde botella es liviano para verano y combina con el pantalón negro, y que la camisa clara acompaña el saco oscuro para el casamiento nocturno.
+- **separates_own_garments** — yes: Distingue los productos del catálogo que se comprarían de los pantalones y zapatos que el usuario ya tiene.
 
 Manual review: log at least one of these evaluations in `eval/judge/manual_review.md`.

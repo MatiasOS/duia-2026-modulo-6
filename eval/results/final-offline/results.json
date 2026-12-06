@@ -1,11 +1,11 @@
 {
   "summary": {
     "run_id": "final-offline",
-    "date": "2026-12-02 13:46:35",
+    "date": "2026-12-05 21:26:54",
     "assistant": "src.agent:OutfitAssistant",
     "repetitions": 3,
     "python": "3.11.15",
-    "commit": "9171b71",
+    "commit": "cb5a626",
     "agent_meta": {
       "llm": "offline",
       "llm_mode": "off",
@@ -13,75 +13,75 @@
       "agent_model": "qwen/qwen3.8-27b",
       "temperature": 0.0,
       "max_tokens": 1024,
-      "prompt_version": "rag-v1",
-      "prompt_hash": "2fa8cf6133f6",
+      "prompt_version": "rag-v2",
+      "prompt_hash": "c7b1cee85630",
       "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
       "admin_overrides": []
     },
     "cases": 5,
     "cases_passed": 5,
     "first_viable": {
-      "semantic": 0.0,
+      "semantic": 0.5,
       "context": 1.0,
       "hybrid": 1.0
     },
     "latency": {
       "measured_turns": {
         "n": 27,
-        "min": 40.00395897310227,
-        "p50": 85.9766659559682,
-        "mean": 439.3647947365901,
-        "p95": 92.05404191743582,
-        "max": 9932.677334058098
+        "min": 42.935041012242436,
+        "p50": 92.60241594165564,
+        "mean": 228.8572870246652,
+        "p95": 97.56358293816447,
+        "max": 4115.617542061955
       },
       "reported_stages": {
         "understand_request": {
           "n": 27,
-          "min": 0.3775409422814846,
-          "p50": 0.552042038179934,
-          "mean": 0.8498241314319549,
-          "p95": 4.760207957588136,
-          "max": 5.135166924446821
+          "min": 0.35624997690320015,
+          "p50": 0.5512910429388285,
+          "mean": 0.8711033690444849,
+          "p95": 4.990166984498501,
+          "max": 5.294792121276259
         },
         "retrieval": {
           "n": 27,
-          "min": 38.46525005064905,
-          "p50": 78.70570907834917,
-          "mean": 436.95117132652,
-          "p95": 89.59341689478606,
-          "max": 9924.723334028386
+          "min": 41.3144170306623,
+          "p50": 84.93341715075076,
+          "mean": 226.30387970625802,
+          "p95": 95.11712496168911,
+          "max": 4106.733582913876
         },
         "generate_response": {
           "n": 27,
-          "min": 0.0037919962778687477,
-          "p50": 0.04441593773663044,
-          "mean": 0.03410329076427,
-          "p95": 0.05954096559435129,
-          "max": 0.06883300375193357
+          "min": 0.0038330908864736557,
+          "p50": 0.04220893606543541,
+          "mean": 0.03427479209171401,
+          "p95": 0.05945796146988869,
+          "max": 0.06358418613672256
         },
         "profile": {
           "n": 18,
-          "min": 0.0009579816833138466,
-          "p50": 0.0019170111045241356,
-          "mean": 0.0019282193130089177,
+          "min": 0.001125037670135498,
+          "p50": 0.0019578728824853897,
+          "mean": 0.0020253549640377364,
           "p95": null,
-          "max": 0.002708984538912773
+          "max": 0.0030829105526208878
         },
         "stock": {
           "n": 18,
-          "min": 0.13579195365309715,
-          "p50": 0.19204209093004465,
-          "mean": 0.1914145088651114,
+          "min": 0.13583293184638023,
+          "p50": 0.19462499767541885,
+          "mean": 0.2020879312314921,
           "p95": null,
-          "max": 0.2794169122353196
+          "max": 0.35583297722041607
         },
         "ranking": {
           "n": 18,
-          "min": 0.07225002627819777,
-          "p50": 0.10008295066654682,
-          "mean": 0.1016526689959897,
+          "min": 0.07500010542571545,
+          "p50": 0.09833392687141895,
+          "mean": 0.10179866674459642,
           "p95": null,
-          "max": 0.1300839940086007
+          "max": 0.14770915731787682
         }
       }
     },
@@ -240,8 +240,8 @@
         ],
         "responses": [
           "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900"
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900"
         ],
         "final": {
           "context": {
@@ -423,40 +423,40 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.3888888888888889,
-            "mrr": 0.5
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
-                "SAC-0388",
                 "SAC-0451",
-                "SAC-0733",
+                "SAC-0388",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.8613566455634184,
-              "utility_ndcg": 0.5012658353418872
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0602",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -464,13 +464,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -597,40 +597,40 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.3888888888888889,
-            "mrr": 0.5
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
-                "SAC-0388",
                 "SAC-0451",
-                "SAC-0733",
+                "SAC-0388",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.8613566455634184,
-              "utility_ndcg": 0.5012658353418872
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0602",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -638,13 +638,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -771,40 +771,40 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.3888888888888889,
-            "mrr": 0.5
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
-                "SAC-0388",
                 "SAC-0451",
-                "SAC-0733",
+                "SAC-0388",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.8613566455634184,
-              "utility_ndcg": 0.5012658353418872
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0602",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -812,13 +812,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -985,9 +985,9 @@
           "n": 3
         },
         "mrr": {
-          "mean": 0.5,
-          "min": 0.5,
-          "max": 0.5,
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
           "n": 3
         }
       },
@@ -998,42 +998,42 @@
           "SAC-0451"
         ],
         "tau_semantic_hybrid": {
-          "mean": 0.07142857142857142,
-          "min": 0.07142857142857142,
-          "max": 0.07142857142857142,
+          "mean": 0.7142857142857143,
+          "min": 0.7142857142857143,
+          "max": 0.7142857142857143,
           "n": 3
         },
         "semantic": {
           "first": [
             {
-              "id": "SAC-0417",
+              "id": "SAC-0233",
               "repetitions": 3
             }
           ],
           "style_ndcg": {
-            "mean": 0.8613566455634184,
-            "min": 0.8613566455634184,
-            "max": 0.8613566455634184,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 3
           },
           "utility_ndcg": {
-            "mean": 0.5012658353418872,
-            "min": 0.5012658353418872,
-            "max": 0.5012658353418872,
+            "mean": 0.6934264036172708,
+            "min": 0.6934264036172708,
+            "max": 0.6934264036172708,
             "n": 3
           }
         },
         "context": {
           "first": [
             {
-              "id": "SAC-0388",
+              "id": "SAC-0451",
               "repetitions": 3
             }
           ],
           "style_ndcg": {
-            "mean": 0.9357847944877143,
-            "min": 0.9357847944877143,
-            "max": 0.9357847944877143,
+            "mean": 0.9520727775370875,
+            "min": 0.9520727775370875,
+            "max": 0.9520727775370875,
             "n": 3
           },
           "utility_ndcg": {
@@ -1051,9 +1051,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.9357847944877143,
-            "min": 0.9357847944877143,
-            "max": 0.9357847944877143,
+            "mean": 0.9520727775370875,
+            "min": 0.9520727775370875,
+            "max": 0.9520727775370875,
             "n": 3
           },
           "utility_ndcg": {
@@ -2271,53 +2271,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -2437,53 +2437,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -2603,53 +2603,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -2798,15 +2798,15 @@
           "n": 3
         },
         "recall": {
-          "mean": 0.8333333333333334,
-          "min": 0.8333333333333334,
-          "max": 0.8333333333333334,
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
           "n": 3
         },
         "precision": {
-          "mean": 0.38461538461538464,
-          "min": 0.38461538461538464,
-          "max": 0.38461538461538464,
+          "mean": 0.4615384615384615,
+          "min": 0.46153846153846156,
+          "max": 0.46153846153846156,
           "n": 3
         },
         "mrr": {
@@ -2820,22 +2820,22 @@
         "repetitions": 3,
         "viable": [],
         "tau_semantic_hybrid": {
-          "mean": 0.07142857142857142,
-          "min": 0.07142857142857142,
-          "max": 0.07142857142857142,
+          "mean": 0.42857142857142855,
+          "min": 0.42857142857142855,
+          "max": 0.42857142857142855,
           "n": 3
         },
         "semantic": {
           "first": [
             {
-              "id": "SAC-0417",
+              "id": "SAC-0233",
               "repetitions": 3
             }
           ],
           "style_ndcg": {
-            "mean": 0.7012869951253081,
-            "min": 0.7012869951253081,
-            "max": 0.7012869951253081,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 3
           },
           "utility_ndcg": null
@@ -2843,14 +2843,14 @@
         "context": {
           "first": [
             {
-              "id": "SAC-0388",
+              "id": "SAC-0233",
               "repetitions": 3
             }
           ],
           "style_ndcg": {
-            "mean": 0.9520727775370875,
-            "min": 0.9520727775370875,
-            "max": 0.9520727775370875,
+            "mean": 0.9719643720954755,
+            "min": 0.9719643720954755,
+            "max": 0.9719643720954755,
             "n": 3
           },
           "utility_ndcg": null
@@ -2863,9 +2863,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.9100193356803009,
-            "min": 0.9100193356803009,
-            "max": 0.9100193356803009,
+            "mean": 0.9719643720954755,
+            "min": 0.9719643720954755,
+            "max": 0.9719643720954755,
             "n": 3
           },
           "utility_ndcg": null
@@ -2963,9 +2963,9 @@
           "recommend"
         ],
         "responses": [
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150"
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Saco tropical azul marino: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\n**Por qué combina:** Saco mezcla lino verde botella: talle 50 en stock, entra en tu presupuesto, es de verano, es apto para un casamiento de noche, es verde como pediste. Casamiento de noche: saco oscuro con camisa clara; corbata opcional en verano; evitar blanco total como invitado. (GUIA-07) En verano: lino, mezcla lino y tropical. Terciopelo y lana gruesa son de invierno. (GUIA-03) Con pantalón negro funcionan azul marino, gris carbón y verdes profundos; evitar beige y marrón claro de noche. (GUIA-12)\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150"
         ],
         "final": {
           "context": {
@@ -3147,53 +3147,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -3320,53 +3320,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -3493,53 +3493,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -3706,9 +3706,9 @@
           "n": 3
         },
         "mrr": {
-          "mean": 0.3333333333333333,
-          "min": 0.3333333333333333,
-          "max": 0.3333333333333333,
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
           "n": 3
         }
       },
@@ -3718,28 +3718,28 @@
           "SAC-0451"
         ],
         "tau_semantic_hybrid": {
-          "mean": 0.0,
-          "min": 0.0,
-          "max": 0.0,
+          "mean": 0.35714285714285715,
+          "min": 0.35714285714285715,
+          "max": 0.35714285714285715,
           "n": 3
         },
         "semantic": {
           "first": [
             {
-              "id": "SAC-0417",
+              "id": "SAC-0451",
               "repetitions": 3
             }
           ],
           "style_ndcg": {
-            "mean": 0.8133798430940041,
-            "min": 0.813379843094004,
-            "max": 0.813379843094004,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 3
           },
           "utility_ndcg": {
-            "mean": 0.6309297535714574,
-            "min": 0.6309297535714574,
-            "max": 0.6309297535714574,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 3
           }
         },
@@ -3751,9 +3751,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.9903929125301808,
-            "min": 0.9903929125301808,
-            "max": 0.9903929125301808,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 3
           },
           "utility_ndcg": {
@@ -3771,9 +3771,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.8807824012671631,
-            "min": 0.8807824012671632,
-            "max": 0.8807824012671632,
+            "mean": 0.8903894887369824,
+            "min": 0.8903894887369824,
+            "max": 0.8903894887369824,
             "n": 3
           },
           "utility_ndcg": {

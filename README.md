@@ -134,13 +134,13 @@ El benchmark corre los 5 casos que pide el enunciado: típico, dato faltante, ev
 Las corridas del informe:
 
 - [`final-offline`](eval/results/final-offline/report.md): 3 repeticiones sin LLM, 5/5 casos con cada check en 3/3. Sin LLM el agente es determinista, así que funciona como regresión.
-- [`final-groq`](eval/results/final-groq/report.md): 8 repeticiones con `qwen/qwen3.8-27b`, 5/5 casos con cada check en 8/8. Con 8 de 8 sin fallas, la tasa de falla por caso que no se puede descartar con 95% de confianza es del 31%. En 5 de los 72 turnos falló la llamada al LLM y leyeron las reglas.
+- [`final-groq`](eval/results/final-groq/report.md): 8 repeticiones con `qwen/qwen3.8-27b`, 5/5 casos con cada check en 8/8. Con 8 de 8 sin fallas, la tasa de falla por caso que no se puede descartar con 95% de confianza es del 31%. No falló ninguna de las 112 llamadas al LLM, así que en los 72 turnos el LLM leyó el pedido.
 
-En los dos casos con una opción viable, el orden semántico ubica primero un saco sin stock en talle 50 en todas las repeticiones, y el híbrido ubica primero uno viable (`docs/INFORME.md`, sección 6).
+En los dos casos con una opción viable, el híbrido ubica primero un saco viable en todas las repeticiones. El semántico, que no mira el stock, ubica primero uno sin stock en talle 50 en `typical_case` y el viable en `preference_change` (`docs/INFORME.md`, sección 6).
 
 **Ajustes del panel de administración.** Lo que se guarda desde el panel vive en `admin_settings.json`, dentro del storage, y git lo ignora: una corrida que lo usa no se puede repetir desde el commit. Por eso, si el asistente corre con secciones del panel cuyos valores difieren de los del código, el benchmark no corre, las nombra y termina con exit code 2. Una sección guardada sin cambios no cuenta. Para correr igual, pasá `--allow-admin-overrides`: el reporte marca la corrida. Por la misma razón, el commit que anota el reporte lleva `-dirty` si había cambios sin commitear en `src/`, `eval/`, `data/` o `run.py`.
 
-Para repetir la evaluación con Groq, configurá `GROQ_API_KEY` en `.env` y ejecutá el comando de abajo. Usa unos 140.000 tokens, que entran una vez por día en el plan gratuito (200.000 por día). Con 8.000 tokens por minuto, casi todos los turnos esperan reintentos por 429 (65 de 72 en `final-groq`), así que tarda unos 17 minutos: 72 turnos de 14 s en promedio.
+Para repetir la evaluación con Groq, configurá `GROQ_API_KEY` en `.env` y ejecutá el comando de abajo. Usa unos 150.000 tokens, que entran una vez por día en el plan gratuito (200.000 por día). Con 8.000 tokens por minuto, casi todos los turnos esperan reintentos por 429 (69 de 72 en `final-groq`), así que tarda unos 14 minutos: 72 turnos de 11 s en promedio.
 
 ```bash
 DATA_DIR=data STORAGE_DIR=storage AGENT_LLM=on python eval/run_benchmark.py --assistant src.agent:OutfitAssistant --repetitions 8 --run-id final-groq

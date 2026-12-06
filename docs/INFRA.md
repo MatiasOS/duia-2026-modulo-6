@@ -61,10 +61,11 @@ Cada `SearchHit` trae `id`, `kind` (`sheet` o `guide`), `text` y `score` (simili
 
 | Aspecto | Valor |
 | --- | --- |
-| Qué se indexa | la `description` de cada producto (`kind=sheet`) y el `text` de cada guía (`kind=guide`) |
+| Qué se indexa | de cada producto (`kind=sheet`), su `description` y una línea por ocasión escrita con sus atributos (`src/infra/representations.py`); de cada guía (`kind=guide`), su `text` |
+| Varios vectores | un registro por vector; la búsqueda devuelve cada fuente una vez, con su `description` y el puntaje del vector más cercano; los empates se ordenan por id |
 | Id | el de la fuente: `SAC-0388`, `CAM-1102`, `GUIA-07` |
 | Metadatos | `kind` siempre; en fichas, además `type`, `season`, `color_name` |
-| Chunking | ninguno: cada texto mide unos 100 caracteres |
+| Chunking | ninguno: ningún texto pasa de 71 tokens (el modelo lee 128) |
 | Modelo | `paraphrase-multilingual-MiniLM-L12-v2`, 384 dimensiones, embeddings normalizados |
 | Métrica | coseno; `score = 1 − distancia` |
 | Filtros | `kind` y `product_type`, aplicados dentro de la búsqueda vectorial |
@@ -74,6 +75,7 @@ Dos reglas que vienen del curso (`RAG_Chroma_Colab.ipynb`, filminas Clase 2):
 - La métrica (coseno) y el nombre del modelo se fijan cuando `rebuild` crea la colección; Chroma los conserva al reabrirla, y `test_the_index_persists_and_keeps_the_cosine_metric` lo verifica.
 - El mismo modelo indexa y consulta. La colección guarda el nombre del modelo y lanza `EmbeddingModelMismatchError` si se abre con otro: hay que reconstruir con `python3 -m src.infra.build --index-only`.
 - Si el índice falta o está vacío (por ejemplo, tras un build cortado), leerlo lanza `IndexNotBuiltError`, el asistente no arranca y hay que correr `python3 -m src.infra.build`. Un build que falla al calcular los embeddings deja el índice anterior intacto.
+- Un índice armado antes de que una fuente pudiera tener varios vectores se rechaza con `IndexNotBuiltError`; `run.py` lo reconstruye solo.
 
 ### Scores observados
 

@@ -52,6 +52,8 @@ Agrupado en dos contextos: dominio (vestuario) y evaluación.
 - **NDCG@k** — calidad de un ranking con relevancia graduada, descontada por posición.
 - **MRR** — qué tan arriba aparece el primer resultado relevante.
 - **Recall@k / Precision@k** — métricas clásicas de recuperación.
+- **viable@k** — fracción de pedidos con al menos un producto relevante y comprable (stock en el talle, dentro del presupuesto) entre los k primeros recuperados.
+- **Set de ajuste** — consultas propias, etiquetadas por atributos del catálogo, con las que se eligen los parámetros del RAG: se elige en una parte y se controla en otra reservada (`holdout`). No es el benchmark ni su ground truth.
 - **τ de Kendall** — similitud entre dos ordenamientos del mismo conjunto (de -1 a +1).
 - **Fairness por grupo** — comparar una métrica entre subgrupos (aquí, por talle).
 - **Calibración del juez** — comparar los veredictos del juez LLM contra ejemplos etiquetados a mano antes de confiar en él.

@@ -11,7 +11,7 @@ from src.agent import rules
 from src.agent.ranking import requested_types
 from src.agent.understanding import (EXTRACTION_PROMPT, LLMReader, Understanding, _schema, apply, combine, understand,
                                      validate)
-from src.rag.retriever import build_query
+from src.rag.retriever import facet_queries
 
 try:
     import langgraph  # noqa: F401
@@ -266,14 +266,14 @@ class CombineTest(unittest.TestCase):
         self.assertEqual(list(merged.own_garments), ["shirt", "trousers", "shoes", "jacket"])
         self.assertEqual(merged.own_garments["trousers"], "pantalón negro de vestir")
 
-    def test_the_retrieval_query_lists_the_own_garments_in_a_fixed_order(self):
+    def test_the_facet_questions_list_the_own_garments_in_a_fixed_order(self):
         message = "Casamiento de noche. Busco un saco talle 50 para mi pantalón negro y mis zapatos Oxford negros."
         by_llm = rules.Reading(own_garments={"trousers": "pantalón negro", "shoes": "zapatos Oxford negros"})
         merged, _ = combine(rules.read(message), by_llm)
         result = apply(RequestContext(), merged, {}, "", False)
         own = [result.own_descriptions[g] for g in result.context.own_garments]
-        self.assertEqual(build_query(result.context, "", own),
-                         "saco para casamiento de noche con pantalón negro y zapatos Oxford negros")
+        asked = [facet for facet in facet_queries(result.context, "", own) if facet.startswith("own:")]
+        self.assertEqual(asked, ["own:pantalón negro", "own:zapatos Oxford negros"])
 
     def test_rules_win_on_formats_and_the_llm_fills_the_gaps(self):
         by_rules = rules.Reading(budget=280000, sizes={"jacket": 50})

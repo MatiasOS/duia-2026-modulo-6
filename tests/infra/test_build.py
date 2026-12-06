@@ -18,7 +18,7 @@ from src.infra import build, manifest
 from src.infra import config as infra_config
 from src.infra.build import storage_ready
 from src.infra.config import ROOT, load_settings
-from src.infra.corpus_index import CorpusIndex
+from src.infra.corpus_index import COLLECTION_NAME, CorpusIndex
 from tests.infra.broken_data import BROKEN_DATA, break_data
 from tests.storage import constant_embedding, failed_build_storage, offline_storage, seed_copy
 
@@ -65,6 +65,18 @@ class StorageReadyTests(unittest.TestCase):
             (data / "guides.json").write_text('{"guides": []}', encoding="utf-8")
             settings = offline_storage(Path(folder) / "storage", data_dir=data)
             self.assertEqual(manifest.differences(settings), [])
+            self.assertFalse(storage_ready(settings))
+
+    def test_an_index_of_the_older_layout_is_not_ready(self):
+        """Built before a source could have several vectors: run.py rebuilds it."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            settings = offline_storage(Path(folder))
+            client = chromadb.PersistentClient(
+                path=str(settings.chroma_dir), settings=chromadb.Settings(anonymized_telemetry=False)
+            )
+            collection = client.get_collection(COLLECTION_NAME, embedding_function=None)
+            collection.modify(metadata={"embedding_model": settings.embedding_model, "note": "older layout"})
+            client.close()
             self.assertFalse(storage_ready(settings))
 
     def test_an_empty_folder_is_not_ready_and_stays_empty(self):

@@ -41,8 +41,7 @@ from src.infra.corpus_index import CorpusIndex, IndexNotBuiltError
 from src.infra.manifest import StorageMismatchError
 from src.infra.stock_db import build_stock_db
 from src.rag.generator import LLMConfigurationError
-from src.rag.prompt import money
-from src.rag.retriever import SHEETS_PER_GARMENT
+from src.rag.prompt import PROMPT_VERSION, money
 from tests.groq_fakes import GroqRejectsKey, GroqUnreachable
 from tests.storage import constant_embedding, failed_build_storage, model_download_fails, offline_storage, seed_copy
 
@@ -168,10 +167,11 @@ class AssistantTest(unittest.TestCase):
         state, _ = self.offline.run_turn(state, "Casamiento de noche, quiero un saco talle 50")
         jacket = state["details"]["options"][0][0]["id"]
         state, _ = self.offline.run_turn(state, f"Me quedo con el {jacket}")
-        state, turn = self.offline.run_turn(state, "Ahora quiero también una camisa talle M")
+        few = 2
+        with mock.patch.object(self.offline.retriever, "sheets_per_garment", few):
+            state, turn = self.offline.run_turn(state, "Ahora quiero también una camisa talle M")
         self.assertEqual(state["locked_products"].get("jacket"), jacket)
-        closest = self.offline.retriever.search(turn.retrieval_query, SHEETS_PER_GARMENT, kind="sheet",
-                                                product_type="jacket")
+        closest = self.offline.retriever.search(turn.retrieval_query, few, kind="sheet", product_type="jacket")
         self.assertNotIn(jacket, [c.id for c in closest])
         self.assertIn(jacket, [c.id for c in turn.retrieved_contexts])
         self.assert_scored_against_the_query(turn)
@@ -525,12 +525,12 @@ class AssistantTest(unittest.TestCase):
             "Vamos con el saco mezcla lino negro. ¿Qué pantalones combinan con ese saco?",
             "talle 42",
             "¿No tenés uno negro?",
-            "Elijo pantalón de gabardina negro slim. ¿Qué camisas tenés blancas?",
+            "Elijo el pantalón de vestir tropical negro. ¿Qué camisas tenés blancas?",
             "talle M",
         ):
             state, turn = assistant.run_turn(state, message)
         self.assertEqual(turn.decision, "recommend")
-        locked = {"jacket": "SAC-1003", "trousers": "PAN-4037"}
+        locked = {"jacket": "SAC-1003", "trousers": "PAN-4005"}
         self.assertEqual(state["locked_products"], locked)
         options = state["details"]["options"]
         self.assertEqual(len(options), 3)
@@ -694,14 +694,14 @@ class DescribeTest(unittest.TestCase):
         again = self.start().describe()
         self.assertRegex(running["prompt_hash"], r"^[0-9a-f]{12}$")
         self.assertEqual(again["prompt_hash"], running["prompt_hash"])
-        self.assertEqual(running["prompt_version"], "rag-v1")
+        self.assertEqual(running["prompt_version"], PROMPT_VERSION)
         self.assertEqual(running["admin_overrides"], [])
 
     def test_a_different_answer_prompt_changes_the_hash_and_the_version(self):
         repo = self.repo_hash()
         running = self.running_with_prompts(answer_system="Answer in one word.")
         self.assertNotEqual(running["prompt_hash"], repo)
-        self.assertEqual(running["prompt_version"], "rag-v1+custom")
+        self.assertEqual(running["prompt_version"], f"{PROMPT_VERSION}+custom")
         self.assertEqual(running["admin_overrides"], ["prompts"])
 
     def test_a_different_extraction_prompt_changes_the_hash(self):
@@ -711,7 +711,7 @@ class DescribeTest(unittest.TestCase):
         running = self.running_with_prompts(answer_system=admin_settings.defaults()["prompts"]["answer_system"],
                                             extraction=extraction)
         self.assertNotIn(running["prompt_hash"], {repo, answer})
-        self.assertEqual(running["prompt_version"], "rag-v1+custom")
+        self.assertEqual(running["prompt_version"], f"{PROMPT_VERSION}+custom")
 
     def test_saving_the_prompts_untouched_does_not_mark_the_run(self):
         repo = self.repo_hash()
@@ -720,7 +720,7 @@ class DescribeTest(unittest.TestCase):
         assistant.reload()
         running = assistant.describe()
         self.assertEqual(running["prompt_hash"], repo)
-        self.assertEqual(running["prompt_version"], "rag-v1")
+        self.assertEqual(running["prompt_version"], PROMPT_VERSION)
         self.assertEqual(running["admin_overrides"], [])
         self.assertEqual(assistant.admin.changed_sections(), ["prompts"])
 

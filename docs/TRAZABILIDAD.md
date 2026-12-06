@@ -22,7 +22,7 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 | 4 | Mostrar id, talle disponible y precio de cada producto | `conformance.real_products`; tabla de la página | Agustín | listo |
 | 4 | Explicar cómo el conjunto responde al evento y a las preferencias | juez `explains_fit` | Agustín | listo: explicación del LLM o de la plantilla; juez sobre `final-groq`: `yes` en las 16 trazas donde aplica |
 | Ext. | Ordenar candidatos con un puntaje de compatibilidad | `Turn.rankings`, `Turn.candidates`; `conformance.rankings` | Agustín | listo |
-| Ext. | Comparar el ordenamiento con la búsqueda semántica | τ de Kendall, NDCG de estilo y de utilidad, % con el primero viable | Matías | listo: semántico 0% vs. híbrido 100% |
+| Ext. | Comparar el ordenamiento con la búsqueda semántica | τ de Kendall, NDCG de estilo y de utilidad, % con el primero viable | Matías | listo: semántico 50% vs. híbrido 100% |
 | Ext. | Análisis de explicaciones o fairness | cobertura del catálogo por talle; puntajes por candidato (pestaña Ranking de la página) | Matías + Agustín | listo |
 
 ## Requisitos comunes
@@ -85,6 +85,6 @@ Dueños (`README.md`): Matías (evaluación), Jesús (datos y RAG), Agustín (ch
 - El oráculo modela un evento (`night_wedding`) y una prenda buscada (`jacket`) con complementos.
 - La fairness mide lo que ofrece el catálogo por talle, no cómo trata el agente a cada grupo.
 - Con 8 de 8 repeticiones sin fallas en `final-groq`, la tasa de falla por caso que no se puede descartar con 95% de confianza es del 31%. Las 3 repeticiones offline solo confirman que el agente es determinista sin LLM.
-- En `final-groq`, 5 de 72 turnos cayeron a reglas porque falló la llamada al LLM: esos turnos no midieron al LLM.
-- El juez (`gpt-6-luna`) no es determinista a temperatura 0, y su `right_action` da por incorrecto pedir el talle o declarar falta de evidencia. Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión manual (`eval/judge/manual_review.md`). RAGAS, DeepEval y el juez propio miden distinto con el mismo nombre de métrica (`docs/INFORME.md` §7).
+- En `final-groq` ningún turno cayó a reglas (0 de 72). Un 429 que agota la espera haría caer uno, y ese turno no mediría al LLM.
+- El juez (`gpt-6-luna`) no es determinista a temperatura 0, su `right_action` da por incorrecto pedir el talle o declarar falta de evidencia, y su `relevant_evidence` acepta evidencia que no cubre el evento. Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión manual (`eval/judge/manual_review.md`). RAGAS, DeepEval y el juez propio miden distinto con el mismo nombre de métrica (`docs/INFORME.md` §7).
 - El seed no tiene datos de co-compra: "usuarios similares" no se puede implementar ni evaluar sin ampliarlo.

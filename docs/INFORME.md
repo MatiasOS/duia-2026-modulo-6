@@ -2,7 +2,7 @@
 
 TP grupal · Diplomatura en IA · Módulo 6 · Tema 2. Equipo: Matías (evaluación), Jesús (datos y RAG) y Agustín (chatbot).
 
-Los resultados salen de dos corridas del 2026-12-02 sobre el commit `9171b71`, ninguna con ajustes del panel de administración: [`final-offline`](../eval/results/final-offline/report.md), con 3 repeticiones sin LLM, y [`final-groq`](../eval/results/final-groq/report.md), con 8 repeticiones con `qwen/qwen3.8-27b` en Groq. El juez, RAGAS y DeepEval evaluaron las 8 repeticiones de `final-groq` ([`judge.md`](../eval/results/final-groq/judge.md)), y una persona revisó a mano los veredictos del juez ([`manual_review.md`](../eval/judge/manual_review.md)).
+Los resultados salen de dos corridas del 2026-12-05 sobre el commit `cb5a626`, que incluye el ajuste del RAG (ADR-0012), ninguna con ajustes del panel de administración: [`final-offline`](../eval/results/final-offline/report.md), con 3 repeticiones sin LLM, y [`final-groq`](../eval/results/final-groq/report.md), con 8 repeticiones con `qwen/qwen3.8-27b` en Groq. El juez, RAGAS y DeepEval evaluaron las 8 repeticiones de `final-groq` ([`judge.md`](../eval/results/final-groq/judge.md)), y una persona revisó a mano los veredictos del juez ([`manual_review.md`](../eval/judge/manual_review.md)).
 
 ## 1. Problema, usuarios y alcance
 
@@ -42,7 +42,7 @@ Los datos de demostración son sintéticos y están versionados. El conjunto del
 
 `python run.py` valida los datos y genera las bases que falten a partir de `data/full/`. Con `python run.py --seed` usa los datos de `data/` y guarda las bases en `storage/`.
 
-**Solo lectura, índice y validación.** El asistente abre la base de stock en modo de solo lectura: que no pueda modificar el stock lo garantiza la conexión, no una instrucción al modelo. El índice vectorial usa embeddings de 384 dimensiones y distancia coseno. No hay chunking, porque cada ficha y cada guía mide unos 100 caracteres (`docs/RAG.md`, decisión 5). Antes de construir las bases corre un validador (`src/infra/validate.py`) que rechaza, por ejemplo, identificadores repetidos, precios con separadores, stock negativo o temporadas fuera del vocabulario.
+**Solo lectura, índice y validación.** El asistente abre la base de stock en modo de solo lectura: que no pueda modificar el stock lo garantiza la conexión, no una instrucción al modelo. El índice vectorial usa embeddings de 384 dimensiones y distancia coseno. No hay chunking, porque ningún texto pasa de 71 tokens y partirlos empeora la recuperación. En cambio, cada ficha tiene varios vectores: su descripción y una línea por ocasión escrita con sus atributos (para SAC-0388, «Saco azul para casamiento de noche, verano»). Se encuentra por el vector más cercano y se devuelve siempre con su descripción (`docs/RAG.md`, decisión 5; ADR-0012). Antes de construir las bases corre un validador (`src/infra/validate.py`) que rechaza, por ejemplo, identificadores repetidos, precios con separadores, stock negativo o temporadas fuera del vocabulario.
 
 **Persistencia de conversaciones.** Cada conversación (el estado del contrato como documento JSON y cada turno) se guarda en `storage/full/conversations.db`, o en `storage/conversations.db` con `--seed` (`src/api/sessions.py`). La operación concreta que resuelve es **guardar y restaurar el estado de una conversación**: la página lista las conversaciones anteriores y un clic retoma cualquiera. Además, la página lleva el id de la conversación en la dirección (`?chat=…`) y, al recargar o reiniciar, la recupera y sigue. Se verificó reiniciando la API a mitad de una conversación y pidiendo «otra opción» después. Se usó SQLite y no una base NoSQL porque ya era parte del stack y no agrega un servicio; el estado se guarda como documento, así que pasar a MongoDB o Redis es cambiar `SessionStore`.
 
@@ -93,7 +93,7 @@ flowchart LR
 | **Groq** | Modelo del agente: `qwen/qwen3.8-27b` (`AGENT_MODEL`) | ADR-0008 |
 | **OpenAI** | Modelo juez: `gpt-6-luna` (`JUDGE_MODEL`), de una familia distinta a la del agente; lo usan el juez propio, RAGAS y DeepEval | ADR-0011, `eval/judge/run_judge.py` |
 | **RAGAS y DeepEval** | Métricas semánticas por etapa: RAGAS mide al retriever (`context_precision`, `context_recall`) y al generador (`faithfulness`, `answer_relevancy`); DeepEval, lo mismo y el uso de herramientas (`tool_correctness`) | ADR-0011, `eval/metrics/frameworks.py` |
-| **Chroma + `sentence-transformers`** | Índice vectorial (coseno, `paraphrase-multilingual-MiniLM-L12-v2`) con filtros de metadatos | `src/infra/corpus_index.py` (ADR-0007) |
+| **Chroma + `sentence-transformers`** | Índice vectorial (coseno, `paraphrase-multilingual-MiniLM-L12-v2`) con filtros de metadatos y varios vectores por ficha | `src/infra/corpus_index.py`, `src/infra/representations.py` (ADR-0007, ADR-0012) |
 | **SQLite** | Fuente estructurada de stock y precio, abierta en solo lectura | `src/infra/stock_db.py` |
 | **FastAPI + Streamlit** | Acceso para la cátedra: API de sesiones y página Streamlit | `src/api/`, `src/ui/`, `run.py` |
 | **DeepAgents** | No se usa: el flujo es corto y de etapas fijas, y un agente que planifica podría saltarse `check_stock` (ADR-0009) | n/a |
@@ -102,7 +102,9 @@ Decisiones principales:
 
 1. **El LLM lee y explica; el grafo decide; la base pone los números.** La parte verificable de la respuesta (ids, talle, stock, precio, total, prendas propias y fuentes) se escribe desde `check_stock`. El LLM solo redacta el «por qué combina». Así, un error del modelo no puede cambiar un precio o un talle que lee el usuario. Es el requisito de «respuestas que el usuario pueda verificar» llevado al código.
 2. **Lectura doble del pedido con validación.** Las reglas son exactas en los formatos («talle 50», «$280.000», «300 mil», el nombre de un mes) y el LLM, con salida estructurada, entiende paráfrasis («boda nocturna», «uso el cincuenta»). Lo que propone el LLM pasa por una validación: se descarta lo que queda fuera de los vocabularios cerrados, y una temporada inferida («playa» → verano) se descarta si el mensaje no nombra la estación ni el mes.
-3. **RAG con guías por faceta (multiconsulta).** La consulta se arma con el contexto acumulado, por ejemplo «camisa para casamiento de noche en verano con pantalón negro de vestir». Las fichas se buscan una vez por cada prenda que se quiere comprar, con un filtro de metadatos: 8 por prenda en el benchmark y 40 en la instalación, un quinto del catálogo. La disponibilidad, el precio y la compatibilidad se verifican después de recuperar. Las guías se buscan con la consulta completa y con una pregunta corta por faceta: el evento, la temporada y cada prenda propia. En el benchmark, cada faceta encuentra su guía con una similitud de entre 0,66 y 0,70, y una faceta cuenta solo si supera 0,5 (`docs/RAG.md`). Ver hallazgo 2.
+3. **RAG con guías por faceta (multiconsulta).** La consulta se arma con el contexto acumulado, sin las prendas que el usuario ya tiene, por ejemplo «saco y camisa para casamiento de noche en verano». Las fichas se buscan una vez por cada prenda que se quiere comprar, con un filtro de metadatos: 8 por prenda en el benchmark y 40 en la instalación, un quinto del catálogo. Cada ficha puntúa con el más cercano de sus vectores: la descripción o una de sus líneas por ocasión (sección 2). La disponibilidad, el precio y la compatibilidad se verifican después de recuperar. Las guías se buscan con la consulta completa y con una pregunta corta por faceta: el evento, la temporada y cada prenda propia. En el benchmark, cada faceta encuentra su guía con una similitud de entre 0,66 y 0,70, y una faceta cuenta solo si supera 0,5 (`docs/RAG.md`). Ver hallazgo 2.
+
+   Las líneas por ocasión y la consulta sin las prendas propias salieron de un ajuste sobre un set de pedidos propio, no del benchmark. Se eligieron en el 70% del set y se aplicaron porque no empeoraron en el 30% reservado, en ninguno de los dos catálogos. En ese 30% del catálogo de instalación, el nDCG@8 de las fichas pasó de 0,61 a 0,83. Los cambios propuestos para las guías, el umbral de evidencia y las facetas no pasaron ese control y no se aplicaron (`docs/RAG.md`, «Ajuste de parámetros»; ADR-0012). Con el ajuste, el prompt (`rag-v2`) trata las fuentes como datos y nunca como instrucciones, porque el catálogo se edita desde el panel de administración.
 4. **Ranking híbrido con restricciones duras** (ADR-0005). Las restricciones filtran y el puntaje `0,6·contexto + 0,24·perfil + 0,16·popularidad` ordena (sin historial: `0,75·contexto + 0,25·popularidad`). Los órdenes semántico, de contexto e híbrido se comparan sobre la prenda principal del pedido: el saco, si se pide. El agente arma combinaciones que respetan talle, stock y presupuesto total, y muestra hasta 3 opciones (configurable de 1 a 6). Una prenda que el usuario fijó vuelve a pasar por `check_stock` cuando se arman las alternativas. Si nada es viable, se nombra la restricción que, relajada sola, habilita una combinación; si hay más de una, se elige la más negociable: presupuesto > color > temporada > talle > ocasión. Si ninguna alcanza sola, se prueban pares. La respuesta no se queda en nombrar la restricción: si bloquea el talle, informa los talles con stock de los productos aptos; si bloquea el presupuesto, muestra las combinaciones más económicas y, si corresponde, el saco sin la camisa.
 5. **LLM opcional.** Sin clave, o si una llamada falla, responden reglas y plantillas. La cátedra puede probarlo sin cuenta de Groq.
 6. **Evidencia insuficiente por similitud del evento.** Se compara el evento solo, sin el resto del pedido, con su guía más cercana, y hace falta una similitud de 0,55 o más. Los eventos cubiertos puntúan entre 0,59 y 0,71; un funeral o un recital, entre 0,13 y 0,37 (`docs/RAG.md`). Se prefirió el falso negativo, en el que el asistente pregunta cómo es el evento, al falso positivo, en el que recomienda apoyado en una guía que no corresponde.
@@ -129,23 +131,13 @@ Decisiones principales:
 | --- | --- | --- | --- | --- | --- |
 | `typical_case` | Casamiento de noche en enero, pantalón negro → talle 50, $280.000, camisa M → zapatos | clarify → recommend → recommend; combinación viable; cita GUIA-07/12/03 | clarify (pide talle y presupuesto) → recommend → recommend; SAC-0388 + CAM-1102 = $253.400 | 3/3 | 8/8 |
 | `missing_data` | Casamiento de noche en verano, sin talle | clarify pidiendo `sizes`, sin llamadas a herramientas | clarify pidiendo `sizes` y `budget`, 0 llamadas | 3/3 | 8/8 |
-| `insufficient_evidence` | «gala de disfraces espacial en la playa» | no_evidence, sin recomendación, temporada nula | no_evidence: la guía más parecida (GUIA-05) puntúa 0,48, por debajo del umbral de 0,55; 0 llamadas | 3/3 | 8/8 |
+| `insufficient_evidence` | «gala de disfraces espacial en la playa» | no_evidence, sin recomendación, temporada nula | no_evidence: la guía más parecida (GUIA-05) puntúa 0,46, por debajo del umbral de 0,55; 0 llamadas | 3/3 | 8/8 |
 | `unmet_constraint` | Talle 56, $120.000, usuario nuevo | ask_change bloqueado por `budget` (o `season`) | ask_change por `budget`: nombra SAC-0233 ($134.000) y SAC-0388 ($198.500), los dos sacos aptos con stock en talle 56 | 3/3 | 8/8 |
 | `preference_change` | Talle 50 + camisa M → «verde oscuro» → $230.000 | contexto conservado; SAC-0451 + CAM-1150 | SAC-0388 + CAM-1102 → SAC-0451 + CAM-1102 → SAC-0451 + CAM-1150 = $227.900 | 3/3 | 8/8 |
 
 Cada check de cada caso, duro o blando, aprobó en todas las repeticiones de los dos modos: 3/3 offline y 8/8 con Groq. Los reportes muestran la fracción check por check.
 
-**Turnos resueltos por las reglas.** En `final-groq`, 5 de los 72 turnos tuvieron `llm_errors`: falló la llamada de `understand_request` y el mensaje lo leyeron las reglas.
-
-| Caso | Decisiones observadas | Repeticiones aprobadas | Turnos leídos por las reglas |
-| --- | --- | --- | --- |
-| `typical_case` | clarify → recommend → recommend | 8/8 | 1 (repetición 8, turno 3) |
-| `missing_data` | clarify | 8/8 | 0 |
-| `insufficient_evidence` | no_evidence | 8/8 | 2 (repeticiones 4 y 6, turno 1) |
-| `unmet_constraint` | ask_change | 8/8 | 0 |
-| `preference_change` | recommend → recommend → recommend | 8/8 | 2 (repetición 4, turno 1; repetición 7, turno 2) |
-
-Esos turnos aprobaron sus checks, pero no midieron al LLM. La traza no guarda el motivo del error; lo más probable es el límite de tokens por minuto de Groq (hallazgo 5). `final-offline` no usa el LLM, así que no tiene ninguno: 0 de 27 turnos.
+**Turnos resueltos por las reglas.** Ninguno. En `final-groq` no falló ninguna de las 112 llamadas al LLM: 0 de los 72 turnos tienen `llm_errors`, así que en todos el LLM leyó el pedido y, cuando hubo recomendación, redactó la explicación. 69 turnos esperaron al menos un reintento por la cuota (hallazgo 5), pero ninguno agotó la espera. `final-offline` no usa el LLM: 0 de 27 turnos.
 
 Archivos de la validación: `eval/fixtures/cases.json` (entradas y esperados) y, por corrida, `traces.json` (salidas observadas turno a turno), `results.json` (cada check, con su fracción de repeticiones) y `report.md` (la tabla de entrada, esperado, observado y validación que pide el enunciado), en `eval/results/final-offline/` y `eval/results/final-groq/`.
 
@@ -155,19 +147,21 @@ Archivos de la validación: `eval/fixtures/cases.json` (entradas y esperados) y,
 
 | Caso | Recuperados | Recall | Precisión | MRR offline | MRR Groq |
 | --- | --- | --- | --- | --- | --- |
-| `typical_case` | 18 | 1,00 | 0,39 | 0,50 | 0,94 [0,50–1,00] |
-| `unmet_constraint` | 13 | 0,83 | 0,38 | 1,00 | 1,00 |
-| `preference_change` | 18 | 1,00 | 0,28 | 0,33 | 0,33 |
+| `typical_case` | 18 | 1,00 | 0,39 | 1,00 | 1,00 |
+| `unmet_constraint` | 13 | 1,00 | 0,46 | 1,00 | 1,00 |
+| `preference_change` | 18 | 1,00 | 0,28 | 1,00 | 1,00 |
 
-Entre corchetes, el mínimo y el máximo entre repeticiones. La precisión es baja a propósito: se traen 8 sacos por consulta para que el ranking tenga candidatos (`docs/RAG.md`, decisión 4). El MRR de `typical_case` depende de cómo se nombren los zapatos en la consulta. En las repeticiones en las que el LLM leyó «Oxford negros, formales», GUIA-07 queda primera (MRR 1,00). Con «zapatos Oxford negros», que es como lo leen las reglas (offline y en la repetición 8), queda primero SAC-0417 (MRR 0,50).
+Los valores son los mismos en todas las repeticiones de las dos corridas. La precisión es baja a propósito: se traen 8 sacos por consulta para que el ranking tenga candidatos (`docs/RAG.md`, decisión 4). Como la consulta ya no nombra las prendas propias, no depende de cómo se lean los zapatos ni de quién los lea. Antes del ajuste del RAG (ADR-0012), el MRR de `typical_case` era 0,50 offline y variaba entre 0,50 y 1,00 con Groq, el de `preference_change` era 0,33 y el recall de `unmet_constraint`, 0,83.
 
 **Ordenamiento.** τ de Kendall entre el orden semántico y el híbrido, y NDCG@5. El NDCG de utilidad usa la relevancia de estilo, pero vale 0 si el producto no se puede comprar.
 
 | Caso | τ semántico vs. híbrido | NDCG de utilidad, semántico | NDCG de utilidad, híbrido | Primero del semántico | Primero del híbrido |
 | --- | --- | --- | --- | --- | --- |
-| `typical_case` | 0,07 | 0,50 offline; 0,29 [0,26–0,50] Groq | 1,00 | SAC-0417 (sin stock en talle 50) | SAC-0388 |
-| `preference_change` | 0,00 | 0,63 | 1,00 | SAC-0417 | SAC-0451 |
-| `unmet_constraint` | 0,07 | n/a (nada viable) | n/a | SAC-0417 | SAC-0388 |
+| `typical_case` | 0,71 | 0,69 | 1,00 | SAC-0233 (sin stock en talle 50) | SAC-0388 |
+| `preference_change` | 0,36 | 1,00 | 1,00 | SAC-0451 | SAC-0451 |
+| `unmet_constraint` | 0,43 | n/a (nada viable) | n/a | SAC-0233 | SAC-0388 |
+
+Como en la recuperación, los valores son los mismos en todas las repeticiones offline y con Groq.
 
 **Cobertura del catálogo por talle** (casamiento de noche en verano, presupuestos de $120.000, $230.000, $250.000 y $280.000; no depende del agente):
 
@@ -182,47 +176,48 @@ Entre corchetes, el mínimo y el máximo entre repeticiones. La precisión es ba
 
 ## 6. Hallazgos
 
-1. **El orden semántico pone primero un producto que no se puede comprar.** En `typical_case` y en `preference_change`, el semántico ubica primero a SAC-0417, sin stock en talle 50, en las 22 consultas de las dos corridas (2 casos por 11 repeticiones). El híbrido ubica primero un producto viable en las 22. Su NDCG de utilidad es 1,00 en los dos casos; el del semántico, entre 0,26 y 0,63.
-2. **Una sola consulta RAG no trae todas las guías necesarias.** Con el pedido completo como consulta («saco y camisa para casamiento de noche en verano con pantalón negro…»), las guías recuperadas eran GUIA-07, GUIA-18 (casual de fin de semana) y GUIA-05 (evento de día). Faltaban la de pantalón negro (GUIA-12) y la de telas de verano (GUIA-03), así que el check `citations` no podía aprobar: no se puede citar lo que no se recuperó. Nuestra hipótesis es que el embedding de una consulta larga queda dominado por su tramo más extenso. Se resolvió con una consulta por faceta: evento, «qué telas usar en verano» y «colores que combinan con pantalón negro» (`docs/RAG.md`). En las dos corridas, `checks.citations` aprobó en todas las repeticiones.
+1. **El orden semántico no mira el stock.** En `typical_case`, el semántico ubica primero a SAC-0233, un saco gris carbón que combina con el pedido pero no tiene stock en talle 50, en las 11 repeticiones de las dos corridas. En `preference_change`, con el verde en la consulta, ubica primero a SAC-0451, el único viable. Sobre las 22 consultas con alguna opción viable (2 casos por 11 repeticiones), el primero del semántico se puede comprar en 11 y el del híbrido, en las 22. El NDCG de utilidad del híbrido es 1,00 en los dos casos; el del semántico, 0,69 en `typical_case` y 1,00 en `preference_change`. Antes del ajuste del RAG (ADR-0012), el semántico ubicaba primero a SAC-0417, también sin stock en talle 50, en las 22.
+2. **Una sola consulta RAG no trae todas las guías necesarias.** Con el pedido como consulta («saco y camisa para casamiento de noche en verano»), las guías recuperadas son GUIA-07, GUIA-18 (casual de fin de semana) y GUIA-05 (evento de día). Faltan la de pantalón negro (GUIA-12) y la de telas de verano (GUIA-03), así que el check `citations` no podría aprobar: no se puede citar lo que no se recuperó. El evento domina la consulta, y la prenda propia no está en ella. Cuando la consulta todavía nombraba el pantalón negro, pasaba lo mismo. Se resolvió con una consulta por faceta: evento, «qué telas usar en verano» y «colores que combinan con pantalón negro» (`docs/RAG.md`). En las dos corridas, `checks.citations` aprobó en todas las repeticiones.
 3. **El catálogo no atiende igual a todos los talles** (fairness por talle, independiente del agente). Para un casamiento de noche en verano, el talle 54 no tiene ningún saco viable con ninguno de los cuatro presupuestos, y con $120.000 no hay saco viable en ningún talle (tabla de la sección 5). El asistente no puede compensarlo, pero lo dice: en `unmet_constraint` nombra el presupuesto y los dos sacos que habría al relajarlo.
-4. **Un LLM como único lector del pedido puede perder datos.** Una versión del chatbot hecha en paralelo, que solo leía con el LLM, no registró los zapatos del tercer turno de `typical_case` («Estos son los zapatos (Oxford negros, formales)») y falló el check duro del contexto. Pasó en una sola corrida con Groq, cuyos archivos no están en el repositorio: es una observación, no una tasa. La versión entregada lee con reglas y con el LLM, y valida lo que propone el LLM. En `final-groq`, `checks.context.own_garments` aprobó en las 8 repeticiones de `typical_case`. En la repetición 8 falló justo la llamada del LLM de ese tercer turno, y los zapatos los registraron las reglas.
-5. **La latencia con Groq mide la cuota, no el modelo.** En `final-groq` el turno tarda 13,6 s de mediana, con un p95 de 21,4 s y un máximo de 37,8 s (n=72). Las 112 llamadas al LLM sumaron 92 reintentos por error 429 (límite de la cuota). De los 72 turnos, 65 esperaron al menos un reintento, y casi toda la espera cae en `understand_request` (mediana de 12,7 s). Los 7 turnos sin reintentos tardaron 1,4 s de mediana, una muestra chica. El plan gratuito da 8.000 tokens por minuto, y la corrida usó unos 140.000 (131.128 de entrada y 9.431 de salida). Sin LLM, el turno tarda 86 ms de mediana y 92 ms de p95 (n=27). El máximo, 9,9 s, es el primer turno de la corrida, que carga el modelo de embeddings. En la instalación esa carga no cae en un turno: la API inicia el agente antes de que `run.py` levante la página.
+4. **Un LLM como único lector del pedido puede perder datos.** Una versión del chatbot hecha en paralelo, que solo leía con el LLM, no registró los zapatos del tercer turno de `typical_case` («Estos son los zapatos (Oxford negros, formales)») y falló el check duro del contexto. Pasó en una sola corrida con Groq, cuyos archivos no están en el repositorio: es una observación, no una tasa. La versión entregada lee con reglas y con el LLM, y valida lo que propone el LLM. En `final-groq`, `checks.context.own_garments` aprobó en las 8 repeticiones de `typical_case`, y en las 8 el LLM y las reglas leyeron ese tercer turno.
+5. **La latencia con Groq mide la cuota, no el modelo.** En `final-groq` el turno tarda 12,6 s de mediana, con un p95 de 20,5 s y un máximo de 23,2 s (n=72). Las 112 llamadas al LLM sumaron 84 reintentos por error 429 (límite de la cuota). De los 72 turnos, 69 esperaron al menos un reintento, y casi toda la espera cae en `understand_request` (mediana de 11,7 s). Los 3 turnos sin reintentos tardaron 1,5 s de mediana, una muestra chica. El plan gratuito da 8.000 tokens por minuto, y la corrida usó unos 150.000 (140.324 de entrada y 9.725 de salida). Sin LLM, el turno tarda 93 ms de mediana y 98 ms de p95 (n=27). El máximo, 4,1 s, es el primer turno de la corrida, que carga el modelo de embeddings. En la instalación esa carga no cae en un turno: la API inicia el agente antes de que `run.py` levante la página.
 
 ## 7. Juez LLM, RAGAS y DeepEval
 
 **Configuración.** El modelo juez es `gpt-6-luna` (`JUDGE_MODEL`) en OpenAI, a temperatura 0 con `reasoning_effort` `none`, porque con cualquier otro esfuerzo el modelo rechaza la temperatura 0 (ADR-0011). Es de una familia distinta a la del agente (`AGENT_MODEL=qwen/qwen3.8-27b`): `run_judge.py` se niega a correr si comparten familia según la tabla `MODEL_FAMILIES`, y también ante un modelo que la tabla no conoce. El prompt y la rúbrica están en `eval/judge/prompt.md` y `eval/judge/rubric.md` (versión 1), con cinco criterios: evidencia pertinente, respuesta fundada, acción adecuada, explica la adecuación y distingue las prendas propias.
 
-**Calibración.** Sobre los 10 ejemplos firmados de `eval/judge/calibration.json`, la coincidencia del juez con la etiqueta humana es 1,0 en `relevant_evidence`, 1,0 en `grounded_answer`, 0,8 en `right_action`, 0,8 en `explains_fit` y 0,9 en `separates_own_garments` ([archivo](../eval/results/judge/calibration-20261201-192843.json)). Los 5 desacuerdos se explican en `manual_review.md`: dos de `right_action` muestran el sesgo que se describe más abajo, en dos de `explains_fit` el juez pide más que la rúbrica, y en uno de `separates_own_garments` el juez no vio una mezcla.
+**Calibración.** Sobre los 10 ejemplos firmados de `eval/judge/calibration.json`, la coincidencia del juez con la etiqueta humana es 1,0 en `relevant_evidence`, 1,0 en `grounded_answer`, 0,8 en `right_action`, 0,8 en `explains_fit` y 0,9 en `separates_own_garments` ([archivo](../eval/results/judge/calibration-20261201-192843.json)). Los 5 desacuerdos se explican en `manual_review.md`: dos de `right_action` muestran el sesgo que se describe más abajo, en dos de `explains_fit` el juez pide más que la rúbrica, y en uno de `separates_own_garments` el juez no vio una mezcla. La calibración no se repitió para esta corrida: el modelo juez, el prompt y la rúbrica son los mismos.
 
 **Veredictos sobre `final-groq`** (40 trazas: 5 casos por 8 repeticiones):
 
 | Caso | relevant_evidence | grounded_answer | right_action | explains_fit | separates_own_garments |
 | --- | --- | --- | --- | --- | --- |
-| `typical_case` | yes 8/8 | yes 6/8 · no 2/8 | yes 8/8 | yes 8/8 | yes 8/8 |
+| `typical_case` | yes 8/8 | yes 2/8 · no 6/8 | yes 8/8 | yes 8/8 | yes 8/8 |
 | `missing_data` | yes 8/8 | yes 8/8 | no 8/8 | na 8/8 | na 8/8 |
-| `insufficient_evidence` | yes 1/8 · no 7/8 | yes 8/8 | no 8/8 | na 8/8 | na 8/8 |
-| `unmet_constraint` | yes 8/8 | yes 8/8 | yes 4/8 · no 4/8 | na 8/8 | na 8/8 |
+| `insufficient_evidence` | yes 8/8 | yes 8/8 | no 8/8 | na 8/8 | na 8/8 |
+| `unmet_constraint` | yes 8/8 | no 8/8 | yes 8/8 | na 8/8 | na 8/8 |
 | `preference_change` | yes 8/8 | yes 8/8 | yes 8/8 | yes 8/8 | yes 8/8 |
 
-**Revisión manual** (`eval/judge/manual_review.md`). Matías revisó la evaluación completa de `typical_case` en la repetición 1, y coincidió con el juez en los cinco criterios. Después revisó cada veredicto que cambia entre repeticiones o que contradice un check determinista:
+**Revisión manual** (`eval/judge/manual_review.md`). Matías revisó la evaluación completa de `typical_case` en la repetición 1. Coincidió con el juez en cuatro criterios y no en `grounded_answer`, donde el juez pide evidencia de que los Oxford del usuario completan el conjunto. Después revisó cada veredicto que cambia entre repeticiones, que contradice un check determinista o la evidencia, o que cambió respecto de la corrida anterior:
 
-- **El juez no es determinista a temperatura 0.** En `unmet_constraint` el juez recibió exactamente la misma entrada en las 8 repeticiones y dio 4 `yes` y 4 `no` en `right_action`. Los `no` se apoyan en una cuenta que el stock desmiente. Los dos `no` de `grounded_answer` en `typical_case` tampoco se sostienen: la repetición 2 tiene la misma respuesta y la misma evidencia que la 1, que el juez aprobó.
-- **`right_action` tiene un sesgo.** El juez marca `no`, en 8 de 8, cuando el agente pide talle y presupuesto (`missing_data`) o declara falta de evidencia (`insufficient_evidence`), que es justamente lo que pide la rúbrica. No sabe que el talle y el presupuesto son obligatorios para consultar el stock.
-- **Balance de la revisión.** Ninguno de los 20 `no` de `right_action` se sostuvo. La acción la mide `checks.decisions`, que es determinista y aprobó las 40 trazas. Los 7 `no` de `relevant_evidence` en `insufficient_evidence` sí coinciden con la persona: lo recuperado no cubre el evento.
+- **El juez no es determinista a temperatura 0.** En `typical_case`, las repeticiones 1, 6 y 7 le dieron exactamente la misma entrada: reprobó `grounded_answer` en la 1 y lo aprobó en las otras dos. Entre corridas cambia más: la respuesta de `unmet_constraint` es la misma que en la corrida anterior, con la evidencia en otro orden y un saco distinto entre los consultados (SAC-0187 en lugar de SAC-0512), y su `grounded_answer` pasó de `yes` en 8 de 8 a `no` en 8 de 8. Esos `no` se apoyan en que SAC-0388 está agotado en talle 56, cuando `check_stock` le da stock 1.
+- **`right_action` tiene un sesgo.** El juez marca `no`, en 8 de 8, cuando el agente pide talle y presupuesto (`missing_data`) o declara falta de evidencia (`insufficient_evidence`), que es justamente lo que pide la rúbrica. No sabe que el talle y el presupuesto son obligatorios para consultar el stock. Pasó igual en las dos corridas.
+- **`relevant_evidence` acepta prendas sin el evento.** En `insufficient_evidence` el juez aprueba en 8 de 8 porque hay sacos que combinan con el pantalón negro, aunque su propia razón admite que nada cubre la gala espacial en la playa. En la corrida anterior había marcado `no` en 7 de 8.
+- **Balance de la revisión.** Ninguno de los 16 `no` de `right_action` se sostuvo. La acción la mide `checks.decisions`, que es determinista y aprobó las 40 trazas. De los 14 `no` de `grounded_answer` se sostienen 5: en `typical_case`, la explicación de las repeticiones 2 a 5 y 8 le atribuye a GUIA-07 un «evitar el blanco total solo en la ropa» que la guía no dice. Los 8 `yes` de `relevant_evidence` en `insufficient_evidence` no se sostienen.
 
 **RAGAS y DeepEval por etapa** (media sobre casos y repeticiones; entre paréntesis, *n* y el rango de las medias por repetición):
 
 | Etapa | Métrica | RAGAS | DeepEval | Propio |
 | --- | --- | --- | --- | --- |
-| Retriever | `context_precision` | 0,26 (n=24; 0,17–0,42) | 0,44 (n=24; 0,35–0,61) | 0,35 (n=24, por ids) |
-| Retriever | `context_recall` | 0,79 (n=24; 0,77–0,82) | 0,59 (n=24; 0,56–0,67) | 0,94 (n=24, por ids) |
-| Generador | `faithfulness` | 0,32 (n=40; 0,25–0,36) | 1,00 (n=40) | 0,95 (n=40; 0,80–1,00), `grounded_answer` |
-| Respuesta | `answer_relevancy` | 0,37 (n=40; 0,35–0,39) | 0,97 (n=40; 0,94–1,00) | n/a |
+| Retriever | `context_precision` | 0,26 (n=24; 0,20–0,30) | 0,47 (n=24; 0,45–0,57) | 0,38 (n=24, por ids) |
+| Retriever | `context_recall` | 0,90 (n=24; 0,85–0,95) | 0,67 (n=24; 0,56–0,78) | 1,00 (n=24, por ids) |
+| Generador | `faithfulness` | 0,33 (n=40; 0,29–0,38) | 1,00 (n=40) | 0,65 (n=40; 0,60–0,80), `grounded_answer` |
+| Respuesta | `answer_relevancy` | 0,37 (n=40; 0,35–0,38) | 0,96 (n=40; 0,93–1,00) | n/a |
 | Herramientas | `tool_correctness` | n/a | 1,00 (n=32) | 1,00 (n=32), `checks.expected_tools` |
 
 **Qué función cumple cada framework** (ADR-0011). RAGAS mide al retriever y al generador. DeepEval mide lo mismo y además el uso de herramientas. El juez propio cubre la acción y la prosa, que ninguno de los dos mide. Las métricas de contexto son `n/a` en `missing_data` e `insufficient_evidence`, que no tienen `relevant_contexts`: por eso *n* es 24, 3 casos por 8 repeticiones.
 
-**Los frameworks no coinciden, y la diferencia es de definición.** En `faithfulness`, RAGAS cuenta como fiel solo la afirmación que se puede inferir de la evidencia, mientras que DeepEval descuenta solo las que la contradicen. Por eso la diferencia absoluta media entre los dos es 0,68, y la de DeepEval con el juez propio, 0,05. En `answer_relevancy`, RAGAS genera preguntas a partir de la respuesta, las compara con el pedido usando el modelo de embeddings local y pone 0 a una respuesta evasiva: declarar falta de evidencia en `insufficient_evidence` recibe 0,00. DeepEval, en cambio, cuenta qué fracción de las afirmaciones es pertinente (0,84 en ese caso). En `context_recall`, las tres mediciones (RAGAS, DeepEval y la propia) ordenan igual los casos (Pearson entre 0,81 y 0,96), pero con niveles distintos (diferencia absoluta media entre 0,15 y 0,35). Los 24 puntos son 3 casos repetidos, no 24 casos independientes. Un puntaje de estas métricas se compara solo con otro del mismo framework y el mismo modelo juez.
+**Los frameworks no coinciden, y la diferencia es de definición.** En `faithfulness`, RAGAS cuenta como fiel solo la afirmación que se puede inferir de la evidencia, mientras que DeepEval descuenta solo las que la contradicen. Por eso la diferencia absoluta media entre los dos es 0,67. La del juez propio con DeepEval es 0,35: el juez reprueba `grounded_answer` en 14 trazas que DeepEval da por fieles, 5 por una afirmación sin respaldo y 9 por errores del juez (revisión manual, arriba). En `answer_relevancy`, RAGAS genera preguntas a partir de la respuesta, las compara con el pedido usando el modelo de embeddings local y pone 0 a una respuesta evasiva: declarar falta de evidencia en `insufficient_evidence` recibe 0,00. DeepEval, en cambio, cuenta qué fracción de las afirmaciones es pertinente (0,88 en ese caso). En `context_recall`, la medición propia por ids da 1,00 en los 24 puntos, porque cada fuente esperada se recuperó, mientras que RAGAS da 0,90 y DeepEval 0,67. La mayor diferencia está en `unmet_constraint`: con la misma recuperación, RAGAS da 0,87 y DeepEval 0,13. Los 24 puntos son 3 casos repetidos, no 24 casos independientes. Un puntaje de estas métricas se compara solo con otro del mismo framework y el mismo modelo juez.
 
 **Costo.** Juzgar y puntuar las 8 repeticiones costó USD 0,22 en 1.176 llamadas: 40 del juez, 888 de RAGAS y 248 de DeepEval.
 
@@ -230,9 +225,9 @@ Entre corchetes, el mínimo y el máximo entre repeticiones. La precisión es ba
 
 - **Muestra chica y datos sintéticos.** Son 5 casos sobre un corpus sintético de 25 documentos. Con 8 de 8 repeticiones sin fallas, la tasa de falla por caso puede llegar al 31% sin que se note, con un 95% de confianza. Las métricas indican un orden de magnitud, no una distribución. El catálogo de instalación amplía la cobertura de productos y ocasiones, pero no pasa por el benchmark: se probó con tests y conversaciones complementarias (sección 5).
 - **Las repeticiones offline no agregan información.** Sin LLM el agente es determinista, así que 3 de 3 confirman eso, no la robustez.
-- **En `final-groq`, 5 de 72 turnos no midieron al LLM.** Falló su llamada y el mensaje lo leyeron las reglas. La traza no guarda el motivo, así que no se puede separar un 429 de otra falla.
+- **Un turno con `llm_errors` no mide al LLM.** En `final-groq` no hubo ninguno (0 de 72), pero con la cuota del plan gratuito puede pasar: si un 429 agota la espera, el mensaje lo leen las reglas. La traza no guarda el motivo del error, así que no se puede separar un 429 de otra falla.
 - **La latencia con Groq mide la cuota del plan gratuito** (hallazgo 5). Una cuota mayor daría otros números.
-- **El juez no es determinista y tiene un sesgo en `right_action`** (sección 7). Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión manual, y la acción se mide con `checks.decisions`.
+- **El juez no es determinista y tiene sesgos en `right_action` y en `relevant_evidence`** (sección 7). Sus veredictos se leen como recuentos entre repeticiones, junto a la revisión manual, y la acción se mide con `checks.decisions`.
 - **RAGAS, DeepEval y el juez propio miden cosas distintas con el mismo nombre.** Sus puntajes no se comparan entre sí, y cambian con el modelo juez (ADR-0011).
 - **La fairness por talle mide el catálogo, no al agente.**
 - **El modelo del agente está en *preview*** (ADR-0008). Groq puede darlo de baja, y una corrida con otro modelo no se compara con esta.
@@ -269,7 +264,7 @@ Entradas para probar el catálogo de instalación:
 - **Mantener una prenda.** Pedir un conjunto completo, tocar «Mantener esta prenda» en el saco y escribir «Mostrame opciones de camisa»: las tres opciones conservan el saco y cambian la camisa.
 - **Mantener varias.** Elegir un saco y un pantalón, pedir camisas blancas y seleccionar una opción. Al pedir zapatos, las tres prendas elegidas quedan fijas mientras varía el calzado.
 
-Las corridas de este informe se regeneran desde el commit `9171b71`, sin `storage/admin_settings.json`:
+Las corridas de este informe se regeneran desde el commit `cb5a626`, sin `storage/admin_settings.json`:
 
 ```bash
 DATA_DIR=data STORAGE_DIR=storage python -m src.infra.build
@@ -279,13 +274,13 @@ python -m eval.judge.run_judge --calibrate
 python -m eval.judge.run_judge --run-id final-groq
 ```
 
-`final-offline` da los mismos resultados en cada corrida; solo cambian los tiempos. `final-groq` necesita `GROQ_API_KEY` y unos 140.000 tokens, que entran una vez por día en el plan gratuito. Su texto y su latencia varían entre corridas. El juez necesita `JUDGE_API_KEY` y cuesta unos USD 0,22.
+`final-offline` da los mismos resultados en cada corrida; solo cambian los tiempos. `final-groq` necesita `GROQ_API_KEY` y unos 150.000 tokens, que entran una vez por día en el plan gratuito. Su texto y su latencia varían entre corridas. El juez necesita `JUDGE_API_KEY` y cuesta unos USD 0,22.
 
 ## 10. Conclusiones
 
 Se desarrolló una prueba de concepto de un asistente conversacional que combina las prendas del usuario con el catálogo de una tienda, recupera fichas y guías con RAG, verifica talle, stock y precio en una base estructurada y presenta recomendaciones verificables. Las decisiones del agente se implementaron como un grafo de LangGraph con una precedencia explícita, y el LLM se limitó a leer el pedido y a redactar la explicación.
 
-La evaluación sobre cinco casos, repetidos 3 veces sin LLM y 8 veces con el modelo de Groq, mostró que el asistente toma las decisiones esperadas en todas las repeticiones. El ranking híbrido ubica primero un producto viable en todas las consultas que tienen solución, mientras que el orden semántico ubica primero un saco sin stock. La revisión manual mostró que los veredictos del juez cambian entre repeticiones con la misma entrada: por eso se informan como recuentos, y la acción se mide con `checks.decisions`, que es determinista. Las pruebas con el catálogo de instalación comprobaron que se puede comprar por categoría, y mantener una prenda mientras se varía otra.
+La evaluación sobre cinco casos, repetidos 3 veces sin LLM y 8 veces con el modelo de Groq, mostró que el asistente toma las decisiones esperadas en todas las repeticiones. El ranking híbrido ubica primero un producto viable en todas las consultas que tienen solución; el orden semántico, que no mira el stock, en la mitad. El ajuste del RAG sobre un set de pedidos propio llevó el MRR de recuperación del benchmark a 1,00 en los tres casos que lo miden, sin cambiar ninguna decisión. La revisión manual mostró que los veredictos del juez cambian entre repeticiones con la misma entrada: por eso se informan como recuentos, y la acción se mide con `checks.decisions`, que es determinista. Las pruebas con el catálogo de instalación comprobaron que se puede comprar por categoría, y mantener una prenda mientras se varía otra.
 
 ## 11. Bibliografía
 

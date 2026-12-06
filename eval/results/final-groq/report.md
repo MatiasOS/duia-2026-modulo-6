@@ -1,8 +1,8 @@
 # Benchmark · Outfit assistant
 
-Run `final-groq` · 2026-12-02 14:03:47 · assistant `src.agent:OutfitAssistant` · 8 repetition(s) · Python 3.11.15 · commit `9171b71`
+Run `final-groq` · 2026-12-05 21:40:52 · assistant `src.agent:OutfitAssistant` · 8 repetition(s) · Python 3.11.15 · commit `cb5a626`
 
-Agent: llm `groq`, llm_mode `on`, llm_unavailable `None`, agent_model `qwen/qwen3.8-27b`, temperature `0.0`, max_tokens `1024`, prompt_version `rag-v1`, prompt_hash `2fa8cf6133f6`, embedding_model `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, admin_overrides `[]`
+Agent: llm `groq`, llm_mode `on`, llm_unavailable `None`, agent_model `qwen/qwen3.8-27b`, temperature `0.0`, max_tokens `1024`, prompt_version `rag-v2`, prompt_hash `c7b1cee85630`, embedding_model `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, admin_overrides `[]`
 
 **Result: 5/5 cases passed.** A case passes when every hard check (contract conformance and case checks) passes in every repetition. Soft checks are reported as DIFFERS and never fail a case.
 
@@ -124,7 +124,7 @@ Agent: llm `groq`, llm_mode `on`, llm_unavailable `None`, agent_model `qwen/qwen
 
 **Lo que ya tenés** (no se compra): pantalón negro de vestir
 
-El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
+El más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.
 
 **Por qué combina:** Para un casamiento de noche en verano, el saco tropical azul marino es ideal por ser una tela liviana y de color oscuro formal (GUIA-03, SAC-0388). Esta prenda crea un contraste perfecto con tu pantalón negro, una combinación recomendada para la noche (GUIA-12, SAC-0388). Además, la camisa blanca de lino-algodón es clara y liviana, cumpliendo con la guía de vestir camisa clara con saco oscuro en esta estación (GUIA-07, CAM-1102).
 
@@ -140,9 +140,9 @@ Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
 
 **Lo que ya tenés** (no se compra): pantalón negro de vestir, Oxford negros, formales
 
-El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
+El más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.
 
-**Por qué combina:** El saco tropical azul marino es ideal para el verano por su tela liviana y funciona perfectamente con tu pantalón negro de noche (SAC-0388, GUIA-03, GUIA-12). La camisa blanca de lino-algodón aporta el contraste claro necesario para un casamiento de noche, cumpliendo con la guía de vestir oscuro con clara (CAM-1102, GUIA-07). Tus Oxford negros formales completan el look sin necesidad de corbata, ya que es opcional en esta estación (GUIA-07).
+**Por qué combina:** El saco tropical azul marino es ideal para el verano por su tela liviana y funciona perfectamente con tu pantalón negro de noche (SAC-0388, GUIA-03, GUIA-12). La camisa blanca de lino-algodón aporta el contraste claro necesario para un casamiento de noche, cumpliendo con la guía de vestir oscuro con clara (CAM-1102, GUIA-07). Tus Oxford negros formales completan el look sin necesidad de corbata, ya que es opcional en verano (GUIA-07).
 
 Fuentes: GUIA-07, GUIA-03, GUIA-12, GUIA-05, SAC-0388, CAM-1102
 
@@ -589,9 +589,9 @@ Repetitions: how many of the repetitions that evaluated the check passed it. Det
 
 **Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
 
-El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.
+El más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.
 
-**Por qué combina:** Para tu casamiento de noche en verano, el saco tropical azul marino es ideal porque combina con tu pantalón negro y es una tela liviana apta para la estación (GUIA-03, GUIA-12). La camisa blanca de lino-algodón es clara y fresca, cumpliendo con la recomendación de usar camisa clara con saco oscuro en eventos nocturnos de verano (GUIA-07, CAM-1102). Este conjunto respeta el código de vestimenta evitando el blanco total y utilizando colores profundos que funcionan de noche (GUIA-07, GUIA-12).
+**Por qué combina:** Para un casamiento de noche en verano, el saco tropical azul marino es ideal por ser una tela liviana y un color oscuro formal que contrasta perfectamente con tu pantalón negro (GUIA-03, GUIA-12, SAC-0388). La camisa blanca de lino-algodón es clara y liviana, cumpliendo con la recomendación de usar camisa clara con saco oscuro para esta ocasión (GUIA-07, CAM-1102).
 
 Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
 
@@ -604,8 +604,6 @@ Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102
 **Total: $243.900** · tu presupuesto: $280.000
 
 **Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
-
-El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.
 
 **Por qué combina:** Sí, tenés el saco de mezcla de lino verde botella, que es liviano y perfecto para el verano (GUIA-03). Este tono verde profundo combina idealmente con tu pantalón negro para la noche (GUIA-12), y la camisa blanca clara es la opción recomendada para un casamiento de noche (GUIA-07).
 
@@ -620,8 +618,6 @@ Fuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102
 **Total: $227.900** · tu presupuesto: $230.000
 
 **Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros
-
-El más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.
 
 **Por qué combina:** Con ese presupuesto, el conjunto sigue siendo ideal porque el saco verde botella de lino es liviano y perfecto para el verano (GUIA-03, SAC-0451). Además, los verdes profundos combinan muy bien con tu pantalón negro para un casamiento de noche (GUIA-12, SAC-0451). La camisa blanca clara es apta para acompañar el saco oscuro en esta ocasión (GUIA-07, CAM-1150).
 
@@ -711,25 +707,25 @@ Repetitions: how many of the repetitions that evaluated the check passed it. Det
 
 ## Retrieval (final turn, against `relevant_contexts`)
 
-- typical_case: n=8 · 18 retrieved · recall 1.000 · precision 0.389 · MRR 0.938 [0.500–1.000]
-- unmet_constraint: n=8 · 13 retrieved · recall 0.833 · precision 0.385 · MRR 1.000
-- preference_change: n=8 · 18 retrieved · recall 1.000 · precision 0.278 · MRR 0.333
+- typical_case: n=8 · 18 retrieved · recall 1.000 · precision 0.389 · MRR 1.000
+- unmet_constraint: n=8 · 13 retrieved · recall 1.000 · precision 0.462 · MRR 1.000
+- preference_change: n=8 · 18 retrieved · recall 1.000 · precision 0.278 · MRR 1.000
 
 ## Ordering: semantic vs. context vs. hybrid (NDCG@5)
 
-- typical_case: n=8 · τ(semantic, hybrid) 0.071 · viable ['SAC-0388', 'SAC-0451']
-    - semantic: first SAC-0417 (8/8) · style NDCG 0.736 [0.718–0.861] · utility NDCG 0.294 [0.264–0.501]
-    - context: first SAC-0388 (8/8) · style NDCG 0.936 · utility NDCG 1.000
-    - hybrid: first SAC-0388 (8/8) · style NDCG 0.936 · utility NDCG 1.000
-- unmet_constraint: n=8 · τ(semantic, hybrid) 0.071 · viable none
-    - semantic: first SAC-0417 (8/8) · style NDCG 0.701 · utility NDCG n/a
-    - context: first SAC-0388 (8/8) · style NDCG 0.952 · utility NDCG n/a
-    - hybrid: first SAC-0388 (8/8) · style NDCG 0.910 · utility NDCG n/a
-- preference_change: n=8 · τ(semantic, hybrid) 0.000 · viable ['SAC-0451']
-    - semantic: first SAC-0417 (8/8) · style NDCG 0.813 · utility NDCG 0.631
-    - context: first SAC-0451 (8/8) · style NDCG 0.990 · utility NDCG 1.000
-    - hybrid: first SAC-0451 (8/8) · style NDCG 0.881 · utility NDCG 1.000
-- queries whose first item is viable (only where something is viable): semantic 0% · context 100% · hybrid 100%
+- typical_case: n=8 · τ(semantic, hybrid) 0.714 · viable ['SAC-0388', 'SAC-0451']
+    - semantic: first SAC-0233 (8/8) · style NDCG 1.000 · utility NDCG 0.693
+    - context: first SAC-0451 (8/8) · style NDCG 0.952 · utility NDCG 1.000
+    - hybrid: first SAC-0388 (8/8) · style NDCG 0.952 · utility NDCG 1.000
+- unmet_constraint: n=8 · τ(semantic, hybrid) 0.429 · viable none
+    - semantic: first SAC-0233 (8/8) · style NDCG 1.000 · utility NDCG n/a
+    - context: first SAC-0233 (8/8) · style NDCG 0.972 · utility NDCG n/a
+    - hybrid: first SAC-0388 (8/8) · style NDCG 0.972 · utility NDCG n/a
+- preference_change: n=8 · τ(semantic, hybrid) 0.357 · viable ['SAC-0451']
+    - semantic: first SAC-0451 (8/8) · style NDCG 1.000 · utility NDCG 1.000
+    - context: first SAC-0451 (8/8) · style NDCG 1.000 · utility NDCG 1.000
+    - hybrid: first SAC-0451 (8/8) · style NDCG 0.890 · utility NDCG 1.000
+- queries whose first item is viable (only where something is viable): semantic 50% · context 100% · hybrid 100%
 
 ## Catalog coverage by size (night wedding, summer)
 
@@ -744,13 +740,13 @@ Budget grid: [120000, 230000, 250000, 280000]. Agent-independent: it measures th
 
 ## Latency
 
-- turn (measured by the harness): n=72 · p50 13638.29 ms · mean 14044.28 ms · p95 21436.24 ms · max 37785.31 ms
-- understand_request (reported by the agent): n=72 · p50 12707.74 ms · mean 11591.48 ms · max 19893.42 ms
-- retrieval (reported by the agent): n=72 · p50 101.11 ms · mean 217.69 ms · max 8931.76 ms
-- generate_response (reported by the agent): n=72 · p50 804.96 ms · mean 2231.45 ms · max 21419.99 ms
-- profile (reported by the agent): n=48 · p50 0.00 ms · mean 0.00 ms · max 0.00 ms
-- stock (reported by the agent): n=48 · p50 0.19 ms · mean 0.20 ms · max 0.29 ms
-- ranking (reported by the agent): n=48 · p50 0.10 ms · mean 0.10 ms · max 0.13 ms
+- turn (measured by the harness): n=72 · p50 12592.09 ms · mean 11394.71 ms · p95 20541.22 ms · max 23166.67 ms
+- understand_request (reported by the agent): n=72 · p50 11740.93 ms · mean 9830.28 ms · max 17073.05 ms
+- retrieval (reported by the agent): n=72 · p50 99.82 ms · mean 143.70 ms · max 3772.65 ms
+- generate_response (reported by the agent): n=72 · p50 577.01 ms · mean 1417.59 ms · max 6116.43 ms
+- profile (reported by the agent): n=48 · p50 0.00 ms · mean 0.00 ms · max 0.01 ms
+- stock (reported by the agent): n=48 · p50 0.20 ms · mean 0.20 ms · max 0.34 ms
+- ranking (reported by the agent): n=48 · p50 0.10 ms · mean 0.10 ms · max 0.14 ms
 - p95 is reported from 20 samples on; with fewer it is just the maximum.
-- usage: input_tokens=131128, llm_calls=112, llm_errors=5, output_tokens=9431, retries=92
-- turns with `llm_errors` (the LLM failed and rules answered): 5 of 72
+- usage: input_tokens=140324, llm_calls=112, output_tokens=9725, retries=84
+- turns with `llm_errors` (the LLM failed and rules answered): 0 of 72

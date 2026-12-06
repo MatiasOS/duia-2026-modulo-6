@@ -1,11 +1,11 @@
 {
   "summary": {
     "run_id": "final-groq",
-    "date": "2026-12-02 14:03:47",
+    "date": "2026-12-05 21:40:52",
     "assistant": "src.agent:OutfitAssistant",
     "repetitions": 8,
     "python": "3.11.15",
-    "commit": "9171b71",
+    "commit": "cb5a626",
     "agent_meta": {
       "llm": "groq",
       "llm_mode": "on",
@@ -13,87 +13,86 @@
       "agent_model": "qwen/qwen3.8-27b",
       "temperature": 0.0,
       "max_tokens": 1024,
-      "prompt_version": "rag-v1",
-      "prompt_hash": "2fa8cf6133f6",
+      "prompt_version": "rag-v2",
+      "prompt_hash": "c7b1cee85630",
       "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
       "admin_overrides": []
     },
     "cases": 5,
     "cases_passed": 5,
     "first_viable": {
-      "semantic": 0.0,
+      "semantic": 0.5,
       "context": 1.0,
       "hybrid": 1.0
     },
     "latency": {
       "measured_turns": {
         "n": 72,
-        "min": 723.2910000020638,
-        "p50": 13638.293249998242,
-        "mean": 14044.278623791695,
-        "p95": 21436.236332985573,
-        "max": 37785.30641598627
+        "min": 1432.7943329699337,
+        "p50": 12592.089333105832,
+        "mean": 11394.705234312116,
+        "p95": 20541.222957894206,
+        "max": 23166.671958053485
       },
       "reported_stages": {
         "understand_request": {
           "n": 72,
-          "min": 638.3545419666916,
-          "p50": 12707.744457991794,
-          "mean": 11591.477154503486,
-          "p95": 16749.48925001081,
-          "max": 19893.42258393299
+          "min": 620.5948749557137,
+          "p50": 11740.93229090795,
+          "mean": 9830.281587314352,
+          "p95": 16013.795458013192,
+          "max": 17073.052916908637
         },
         "retrieval": {
           "n": 72,
-          "min": 47.41858295165002,
-          "p50": 101.10849991906434,
-          "mean": 217.68845365052888,
-          "p95": 117.07958299666643,
-          "max": 8931.760791921988
+          "min": 48.595374915748835,
+          "p50": 99.8207910452038,
+          "mean": 143.6973350484752,
+          "p95": 119.52787498012185,
+          "max": 3772.6487079635262
         },
         "generate_response": {
           "n": 72,
-          "min": 0.004417030140757561,
-          "p50": 804.9558750353754,
-          "mean": 2231.4486667649667,
-          "p95": 6011.321916943416,
-          "max": 21419.99283293262
+          "min": 0.004540896043181419,
+          "p50": 577.0101249217987,
+          "mean": 1417.5919420797275,
+          "p95": 5640.555707970634,
+          "max": 6116.426749853417
         },
         "profile": {
           "n": 48,
-          "min": 0.0009579816833138466,
-          "p50": 0.001750071533024311,
-          "mean": 0.0017604421979437272,
-          "p95": 0.002334010787308216,
-          "max": 0.0028329668566584587
+          "min": 0.00100000761449337,
+          "p50": 0.0016670674085617065,
+          "mean": 0.0018820234496767323,
+          "p95": 0.0028328504413366318,
+          "max": 0.007125083357095718
         },
         "stock": {
           "n": 48,
-          "min": 0.1449580304324627,
-          "p50": 0.1948750577867031,
-          "mean": 0.19525952666299418,
-          "p95": 0.22087502293288708,
-          "max": 0.2907909220084548
+          "min": 0.14187488704919815,
+          "p50": 0.19883294589817524,
+          "mean": 0.199982639363346,
+          "p95": 0.23791613057255745,
+          "max": 0.33666682429611683
         },
         "ranking": {
           "n": 48,
-          "min": 0.07770804222673178,
-          "p50": 0.10020902846008539,
-          "mean": 0.09980728888573746,
-          "p95": 0.11241692118346691,
-          "max": 0.1300000585615635
+          "min": 0.07545808330178261,
+          "p50": 0.09754206985235214,
+          "mean": 0.10163542659332354,
+          "p95": 0.13595796190202236,
+          "max": 0.13637496158480644
         }
       }
     },
     "usage": {
-      "input_tokens": 131128,
+      "input_tokens": 140324,
       "llm_calls": 112,
-      "llm_errors": 5,
-      "output_tokens": 9431,
-      "retries": 92
+      "output_tokens": 9725,
+      "retries": 84
     },
     "llm_error_turns": {
-      "turns": 5,
+      "turns": 0,
       "of": 72
     },
     "fairness_by_size": {
@@ -246,8 +245,8 @@
         ],
         "responses": [
           "Para buscarte opciones necesito saber qué talle de saco usás (por ejemplo, 50) y cuánto querés gastar como máximo. ¿Me lo contás?",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Para un casamiento de noche en verano, el saco tropical azul marino es ideal por ser una tela liviana y de color oscuro formal (GUIA-03, SAC-0388). Esta prenda crea un contraste perfecto con tu pantalón negro, una combinación recomendada para la noche (GUIA-12, SAC-0388). Además, la camisa blanca de lino-algodón es clara y liviana, cumpliendo con la guía de vestir camisa clara con saco oscuro en esta estación (GUIA-07, CAM-1102).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, Oxford negros, formales\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** El saco tropical azul marino es ideal para el verano por su tela liviana y funciona perfectamente con tu pantalón negro de noche (SAC-0388, GUIA-03, GUIA-12). La camisa blanca de lino-algodón aporta el contraste claro necesario para un casamiento de noche, cumpliendo con la guía de vestir oscuro con clara (CAM-1102, GUIA-07). Tus Oxford negros formales completan el look sin necesidad de corbata, ya que es opcional en esta estación (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, GUIA-05, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900"
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir\n\nEl más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Para un casamiento de noche en verano, el saco tropical azul marino es ideal por ser una tela liviana y de color oscuro formal (GUIA-03, SAC-0388). Esta prenda crea un contraste perfecto con tu pantalón negro, una combinación recomendada para la noche (GUIA-12, SAC-0388). Además, la camisa blanca de lino-algodón es clara y liviana, cumpliendo con la guía de vestir camisa clara con saco oscuro en esta estación (GUIA-07, CAM-1102).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro de vestir, Oxford negros, formales\n\nEl más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** El saco tropical azul marino es ideal para el verano por su tela liviana y funciona perfectamente con tu pantalón negro de noche (SAC-0388, GUIA-03, GUIA-12). La camisa blanca de lino-algodón aporta el contraste claro necesario para un casamiento de noche, cumpliendo con la guía de vestir oscuro con clara (CAM-1102, GUIA-07). Tus Oxford negros formales completan el look sin necesidad de corbata, ya que es opcional en verano (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, GUIA-05, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900"
         ],
         "final": {
           "context": {
@@ -433,37 +432,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -471,13 +470,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -607,37 +606,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -645,13 +644,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -781,37 +780,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -819,13 +818,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -955,37 +954,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -993,13 +992,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -1129,37 +1128,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -1167,13 +1166,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -1303,37 +1302,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -1341,13 +1340,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -1477,37 +1476,37 @@
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0733",
-                "SAC-0451"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.7175749781746813,
-              "utility_ndcg": 0.26406812257259094
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
+                "SAC-0602",
                 "SAC-0187",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -1515,13 +1514,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -1648,40 +1647,40 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.3888888888888889,
-            "mrr": 0.5
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.7142857142857143,
             "viable": [
               "SAC-0388",
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
                 "SAC-0233",
-                "SAC-0388",
                 "SAC-0451",
-                "SAC-0733",
+                "SAC-0388",
+                "SAC-0417",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0602",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.8613566455634184,
-              "utility_ndcg": 0.5012658353418872
+              "style_ndcg": 1.0,
+              "utility_ndcg": 0.6934264036172708
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0451",
+                "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0602",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             },
             "hybrid": {
@@ -1689,13 +1688,13 @@
                 "SAC-0388",
                 "SAC-0451",
                 "SAC-0233",
-                "SAC-0512",
                 "SAC-0417",
                 "SAC-0390",
                 "SAC-0187",
+                "SAC-0602",
                 "SAC-0733"
               ],
-              "style_ndcg": 0.9357847944877143,
+              "style_ndcg": 0.9520727775370875,
               "utility_ndcg": 1.0
             }
           },
@@ -1862,8 +1861,8 @@
           "n": 8
         },
         "mrr": {
-          "mean": 0.9375,
-          "min": 0.5,
+          "mean": 1.0,
+          "min": 1.0,
           "max": 1.0,
           "n": 8
         }
@@ -1875,42 +1874,42 @@
           "SAC-0451"
         ],
         "tau_semantic_hybrid": {
-          "mean": 0.07142857142857141,
-          "min": 0.07142857142857142,
-          "max": 0.07142857142857142,
+          "mean": 0.7142857142857143,
+          "min": 0.7142857142857143,
+          "max": 0.7142857142857143,
           "n": 8
         },
         "semantic": {
           "first": [
             {
-              "id": "SAC-0417",
+              "id": "SAC-0233",
               "repetitions": 8
             }
           ],
           "style_ndcg": {
-            "mean": 0.7355476865982735,
-            "min": 0.7175749781746813,
-            "max": 0.8613566455634184,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 8
           },
           "utility_ndcg": {
-            "mean": 0.29371783666875295,
-            "min": 0.26406812257259094,
-            "max": 0.5012658353418872,
+            "mean": 0.6934264036172708,
+            "min": 0.6934264036172708,
+            "max": 0.6934264036172708,
             "n": 8
           }
         },
         "context": {
           "first": [
             {
-              "id": "SAC-0388",
+              "id": "SAC-0451",
               "repetitions": 8
             }
           ],
           "style_ndcg": {
-            "mean": 0.9357847944877145,
-            "min": 0.9357847944877143,
-            "max": 0.9357847944877143,
+            "mean": 0.9520727775370875,
+            "min": 0.9520727775370875,
+            "max": 0.9520727775370875,
             "n": 8
           },
           "utility_ndcg": {
@@ -1928,9 +1927,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.9357847944877145,
-            "min": 0.9357847944877143,
-            "max": 0.9357847944877143,
+            "mean": 0.9520727775370875,
+            "min": 0.9520727775370875,
+            "max": 0.9520727775370875,
             "n": 8
           },
           "utility_ndcg": {
@@ -4208,53 +4207,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -4374,53 +4373,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -4540,53 +4539,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -4706,53 +4705,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -4872,53 +4871,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -5038,53 +5037,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -5204,53 +5203,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -5370,53 +5369,53 @@
           },
           "retrieval": {
             "retrieved": 13,
-            "recall": 0.8333333333333334,
-            "precision": 0.38461538461538464,
+            "recall": 1.0,
+            "precision": 0.46153846153846156,
             "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.07142857142857142,
+            "tau_semantic_hybrid": 0.42857142857142855,
             "viable": [],
             "semantic": {
               "order": [
-                "SAC-0417",
-                "SAC-0390",
-                "SAC-0388",
-                "SAC-0705",
                 "SAC-0233",
-                "SAC-0602",
                 "SAC-0451",
-                "SAC-0512"
+                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
+                "SAC-0602",
+                "SAC-0390",
+                "SAC-0705"
               ],
-              "style_ndcg": 0.7012869951253081,
+              "style_ndcg": 1.0,
               "utility_ndcg": null
             },
             "context": {
               "order": [
-                "SAC-0388",
                 "SAC-0233",
-                "SAC-0417",
+                "SAC-0388",
+                "SAC-0187",
                 "SAC-0451",
-                "SAC-0512",
+                "SAC-0417",
+                "SAC-0602",
                 "SAC-0390",
-                "SAC-0705",
-                "SAC-0602"
+                "SAC-0705"
               ],
-              "style_ndcg": 0.9520727775370875,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             },
             "hybrid": {
               "order": [
                 "SAC-0388",
                 "SAC-0233",
-                "SAC-0512",
+                "SAC-0187",
                 "SAC-0417",
                 "SAC-0451",
                 "SAC-0390",
                 "SAC-0705",
                 "SAC-0602"
               ],
-              "style_ndcg": 0.9100193356803009,
+              "style_ndcg": 0.9719643720954755,
               "utility_ndcg": null
             }
           },
@@ -5565,15 +5564,15 @@
           "n": 8
         },
         "recall": {
-          "mean": 0.8333333333333333,
-          "min": 0.8333333333333334,
-          "max": 0.8333333333333334,
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
           "n": 8
         },
         "precision": {
-          "mean": 0.38461538461538464,
-          "min": 0.38461538461538464,
-          "max": 0.38461538461538464,
+          "mean": 0.4615384615384616,
+          "min": 0.46153846153846156,
+          "max": 0.46153846153846156,
           "n": 8
         },
         "mrr": {
@@ -5587,22 +5586,22 @@
         "repetitions": 8,
         "viable": [],
         "tau_semantic_hybrid": {
-          "mean": 0.07142857142857141,
-          "min": 0.07142857142857142,
-          "max": 0.07142857142857142,
+          "mean": 0.4285714285714285,
+          "min": 0.42857142857142855,
+          "max": 0.42857142857142855,
           "n": 8
         },
         "semantic": {
           "first": [
             {
-              "id": "SAC-0417",
+              "id": "SAC-0233",
               "repetitions": 8
             }
           ],
           "style_ndcg": {
-            "mean": 0.7012869951253081,
-            "min": 0.7012869951253081,
-            "max": 0.7012869951253081,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 8
           },
           "utility_ndcg": null
@@ -5610,14 +5609,14 @@
         "context": {
           "first": [
             {
-              "id": "SAC-0388",
+              "id": "SAC-0233",
               "repetitions": 8
             }
           ],
           "style_ndcg": {
-            "mean": 0.9520727775370875,
-            "min": 0.9520727775370875,
-            "max": 0.9520727775370875,
+            "mean": 0.9719643720954754,
+            "min": 0.9719643720954755,
+            "max": 0.9719643720954755,
             "n": 8
           },
           "utility_ndcg": null
@@ -5630,9 +5629,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.9100193356803008,
-            "min": 0.9100193356803009,
-            "max": 0.9100193356803009,
+            "mean": 0.9719643720954754,
+            "min": 0.9719643720954755,
+            "max": 0.9719643720954755,
             "n": 8
           },
           "utility_ndcg": null
@@ -5730,9 +5729,9 @@
           "recommend"
         ],
         "responses": [
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Para tu casamiento de noche en verano, el saco tropical azul marino es ideal porque combina con tu pantalón negro y es una tela liviana apta para la estación (GUIA-03, GUIA-12). La camisa blanca de lino-algodón es clara y fresca, cumpliendo con la recomendación de usar camisa clara con saco oscuro en eventos nocturnos de verano (GUIA-07, CAM-1102). Este conjunto respeta el código de vestimenta evitando el blanco total y utilizando colores profundos que funcionan de noche (GUIA-07, GUIA-12).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Sí, tenés el saco de mezcla de lino verde botella, que es liviano y perfecto para el verano (GUIA-03). Este tono verde profundo combina idealmente con tu pantalón negro para la noche (GUIA-12), y la camisa blanca clara es la opción recomendada para un casamiento de noche (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
-          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0417 (Saco lino azul noche), queda afuera: no hay stock en talle 50 y es azul, no verde.\n\n**Por qué combina:** Con ese presupuesto, el conjunto sigue siendo ideal porque el saco verde botella de lino es liviano y perfecto para el verano (GUIA-03, SAC-0451). Además, los verdes profundos combinan muy bien con tu pantalón negro para un casamiento de noche (GUIA-12, SAC-0451). La camisa blanca clara es apta para acompañar el saco oscuro en esta ocasión (GUIA-07, CAM-1150).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150"
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0388** · Saco tropical azul marino · talle 50 · $198.500 (3 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $253.400** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\nEl más parecido a tu pedido, SAC-0233 (Saco lino gris carbón), queda afuera: no hay stock en talle 50.\n\n**Por qué combina:** Para un casamiento de noche en verano, el saco tropical azul marino es ideal por ser una tela liviana y un color oscuro formal que contrasta perfectamente con tu pantalón negro (GUIA-03, GUIA-12, SAC-0388). La camisa blanca de lino-algodón es clara y liviana, cumpliendo con la recomendación de usar camisa clara con saco oscuro para esta ocasión (GUIA-07, CAM-1102).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0388, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1102** Camisa lino-algodón blanca (talle M, $54.900) · total $243.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1102** · Camisa lino-algodón blanca · talle M · $54.900 (12 en stock)\n\n**Total: $243.900** · tu presupuesto: $280.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\n**Por qué combina:** Sí, tenés el saco de mezcla de lino verde botella, que es liviano y perfecto para el verano (GUIA-03). Este tono verde profundo combina idealmente con tu pantalón negro para la noche (GUIA-12), y la camisa blanca clara es la opción recomendada para un casamiento de noche (GUIA-07).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1102\n\n**Otras opciones** (también verificadas):\n- Opción 2: **SAC-0451** Saco mezcla lino verde botella (talle 50, $189.000) + **CAM-1150** Camisa algodón blanca (talle M, $38.900) · total $227.900",
+          "**Del catálogo** (verificado contra el stock):\n- **SAC-0451** · Saco mezcla lino verde botella · talle 50 · $189.000 (2 en stock)\n- **CAM-1150** · Camisa algodón blanca · talle M · $38.900 (7 en stock)\n\n**Total: $227.900** · tu presupuesto: $230.000\n\n**Lo que ya tenés** (no se compra): pantalón negro, zapatos Oxford negros\n\n**Por qué combina:** Con ese presupuesto, el conjunto sigue siendo ideal porque el saco verde botella de lino es liviano y perfecto para el verano (GUIA-03, SAC-0451). Además, los verdes profundos combinan muy bien con tu pantalón negro para un casamiento de noche (GUIA-12, SAC-0451). La camisa blanca clara es apta para acompañar el saco oscuro en esta ocasión (GUIA-07, CAM-1150).\n\nFuentes: GUIA-07, GUIA-03, GUIA-12, SAC-0451, CAM-1150"
         ],
         "final": {
           "context": {
@@ -5914,53 +5913,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -6087,53 +6086,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -6260,53 +6259,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -6385,7 +6384,7 @@
             },
             "context.sizes": {
               "passed": true,
-              "detail": "observed {'shirt': 'M', 'jacket': '50'}, expected {'jacket': '50', 'shirt': 'M'}",
+              "detail": "observed {'jacket': '50', 'shirt': 'M'}, expected {'jacket': '50', 'shirt': 'M'}",
               "hard": true
             },
             "context.budget": {
@@ -6433,53 +6432,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -6606,53 +6605,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -6779,53 +6778,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -6952,53 +6951,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -7125,53 +7124,53 @@
             "retrieved": 18,
             "recall": 1.0,
             "precision": 0.2777777777777778,
-            "mrr": 0.3333333333333333
+            "mrr": 1.0
           },
           "ranking": {
-            "tau_semantic_hybrid": 0.0,
+            "tau_semantic_hybrid": 0.35714285714285715,
             "viable": [
               "SAC-0451"
             ],
             "semantic": {
               "order": [
-                "SAC-0417",
                 "SAC-0451",
-                "SAC-0390",
                 "SAC-0233",
+                "SAC-0417",
                 "SAC-0388",
-                "SAC-0733",
                 "SAC-0187",
-                "SAC-0512"
+                "SAC-0390",
+                "SAC-0761",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.813379843094004,
-              "utility_ndcg": 0.6309297535714574
+              "style_ndcg": 1.0,
+              "utility_ndcg": 1.0
             },
             "context": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
+                "SAC-0233",
                 "SAC-0417",
                 "SAC-0390",
-                "SAC-0233",
-                "SAC-0512",
-                "SAC-0733",
-                "SAC-0187"
+                "SAC-0761",
+                "SAC-0187",
+                "SAC-0733"
               ],
-              "style_ndcg": 0.9903929125301808,
+              "style_ndcg": 1.0,
               "utility_ndcg": 1.0
             },
             "hybrid": {
               "order": [
                 "SAC-0451",
                 "SAC-0388",
-                "SAC-0512",
                 "SAC-0390",
                 "SAC-0233",
+                "SAC-0761",
                 "SAC-0187",
                 "SAC-0733",
                 "SAC-0417"
               ],
-              "style_ndcg": 0.8807824012671632,
+              "style_ndcg": 0.8903894887369824,
               "utility_ndcg": 1.0
             }
           },
@@ -7338,9 +7337,9 @@
           "n": 8
         },
         "mrr": {
-          "mean": 0.3333333333333333,
-          "min": 0.3333333333333333,
-          "max": 0.3333333333333333,
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
           "n": 8
         }
       },
@@ -7350,28 +7349,28 @@
           "SAC-0451"
         ],
         "tau_semantic_hybrid": {
-          "mean": 0.0,
-          "min": 0.0,
-          "max": 0.0,
+          "mean": 0.35714285714285715,
+          "min": 0.35714285714285715,
+          "max": 0.35714285714285715,
           "n": 8
         },
         "semantic": {
           "first": [
             {
-              "id": "SAC-0417",
+              "id": "SAC-0451",
               "repetitions": 8
             }
           ],
           "style_ndcg": {
-            "mean": 0.8133798430940039,
-            "min": 0.813379843094004,
-            "max": 0.813379843094004,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 8
           },
           "utility_ndcg": {
-            "mean": 0.6309297535714574,
-            "min": 0.6309297535714574,
-            "max": 0.6309297535714574,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 8
           }
         },
@@ -7383,9 +7382,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.9903929125301809,
-            "min": 0.9903929125301808,
-            "max": 0.9903929125301808,
+            "mean": 1.0,
+            "min": 1.0,
+            "max": 1.0,
             "n": 8
           },
           "utility_ndcg": {
@@ -7403,9 +7402,9 @@
             }
           ],
           "style_ndcg": {
-            "mean": 0.8807824012671633,
-            "min": 0.8807824012671632,
-            "max": 0.8807824012671632,
+            "mean": 0.8903894887369824,
+            "min": 0.8903894887369824,
+            "max": 0.8903894887369824,
             "n": 8
           },
           "utility_ndcg": {
